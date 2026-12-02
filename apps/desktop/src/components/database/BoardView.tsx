@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type * as Y from "yjs";
 import {
   closestCenter,
@@ -11,13 +11,13 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
 } from "@dnd-kit/core";
 import {
   arrayMove,
   horizontalListSortingStrategy,
   SortableContext,
   useSortable,
-  verticalListSortingStrategy,
   type SortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -31,7 +31,7 @@ import {
   type PropertyDefinition,
   type SelectOption,
 } from "@revia/core";
-import { createRow, filterPrefill, type Row } from "../../lib/database";
+import { createRow, filterPrefill, queryViewRows, type Row } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
 import { Popover } from "../ui/Popover";
 import { PageIcon } from "../PageIcon";
@@ -43,6 +43,38 @@ const NONE = "__none";
 const columnKey = (optionId: string) => `col:${optionId}`;
 
 type Column = { key: string; option: SelectOption | undefined; name: string; color: string; rows: Row[] };
+
+/** Where the dragged card would land: a column and an index among that column's other cards. */
+type DropTarget = { columnKey: string; index: number };
+
+/**
+ * Reads the drop target under the pointer from the rendered board: the horizontally nearest
+ * column, then the number of its cards whose middle is above the pointer. The dragged card's
+ * placeholder is skipped, and inserting it only pushes cards further from the pointer, so the
+ * result does not flicker.
+ */
+function dropTargetAt(board: HTMLElement, point: { x: number; y: number }, activeId: string): DropTarget | null {
+  let nearest: HTMLElement | null = null;
+  let distance = Infinity;
+  for (const column of board.querySelectorAll<HTMLElement>("[data-board-column]")) {
+    const { left, right } = column.getBoundingClientRect();
+    const d = Math.max(left - point.x, point.x - right, 0);
+    if (d < distance) {
+      nearest = column;
+      distance = d;
+    }
+  }
+  if (!nearest) return null;
+  let index = 0;
+  for (const card of nearest.querySelectorAll<HTMLElement>("[data-board-card]")) {
+    if (card.dataset.boardCard === activeId) continue;
+    const { top, height } = card.getBoundingClientRect();
+    // Measure where the card is laid out, not where a running slide animation draws it.
+    const { m42: slide } = new DOMMatrix(getComputedStyle(card).transform);
+    if (point.y > top - slide + height / 2) index++;
+  }
+  return { columnKey: nearest.dataset.boardColumn!, index };
+}
 
 /** Column drags only land on columns; card drags keep the corner-based detection. */
 const collisionDetection: CollisionDetection = (args) => {
@@ -70,7 +102,9 @@ export function BoardView({
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const pointer = useRef({ x: 0, y: 0 });
   const groupBy = properties.find((p) => p.id === view.groupBy && isOptionType(p.type) && p.type !== "multiSelect");
 
   if (!groupBy) {
@@ -110,11 +144,39 @@ export function BoardView({
   const columnOfRow = (rowId: string) => columns.find((c) => c.rows.some((r) => r.page.id === rowId));
   const cardProperties = properties.filter((p) => p.id !== groupBy.id && !view.hiddenProperties.includes(p.id));
   const activeRow = rows.find((r) => r.page.id === activeId);
-  // While a card is dragged, `over` resolves to the nearest droppable, which is a card whenever
-  // the column has any; a column's own `isOver` is then false. Derive the target column from
-  // either the column itself or the card under the pointer.
-  const dropColumnKey =
-    activeRow && overId ? (columns.find((c) => c.key === overId) ?? columnOfRow(overId))?.key ?? null : null;
+  /** The index the card will really take: sorted views ignore where the pointer is. */
+  const resolveTarget = (target: DropTarget, row: Row): DropTarget => {
+    if (view.sorts.length === 0) return target;
+    const column = columns.find((c) => c.key === target.columnKey)!;
+    let index = column.rows.findIndex((r) => r.page.id === row.page.id);
+    if (index < 0) {
+      const moved = { ...row, values: { ...row.values, [groupBy.id]: column.option?.id } };
+      index = queryViewRows([...column.rows, moved], properties, view).findIndex((r) => r.page.id === row.page.id);
+    }
+    return { columnKey: target.columnKey, index: index < 0 ? column.rows.length : index };
+  };
+
+  const onDragMove = ({ active }: DragMoveEvent) => {
+    if (active.data.current?.type === "column" || !boardRef.current) return;
+    const row = rows.find((r) => r.page.id === active.id);
+    const found = row && dropTargetAt(boardRef.current, pointer.current, row.page.id);
+    if (!row || !found) return;
+    const next = resolveTarget(found, row);
+    setDropTarget((prev) => (prev?.columnKey === next.columnKey && prev.index === next.index ? prev : next));
+  };
+
+  /** A column's cards as shown: during a card drag, the dragged card sits at the drop target. */
+  const shownRows = (column: Column): Row[] => {
+    if (!activeRow || !dropTarget) return column.rows;
+    const others = column.rows.filter((r) => r !== activeRow);
+    if (column.key === dropTarget.columnKey) others.splice(dropTarget.index, 0, activeRow);
+    return others;
+  };
+
+  const endDrag = () => {
+    setActiveId(null);
+    setDropTarget(null);
+  };
 
   const moveColumn = (activeKey: string, overKey: string) => {
     const oldIndex = optionKeys.indexOf(activeKey);
@@ -131,32 +193,21 @@ export function BoardView({
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    setActiveId(null);
-    setOverId(null);
-    if (!over) return;
+    endDrag();
     if (active.data.current?.type === "column") {
-      moveColumn(String(active.id), String(over.id));
+      if (over) moveColumn(String(active.id), String(over.id));
       return;
     }
     const rowId = String(active.id);
     const from = columnOfRow(rowId);
-    const sorted = view.sorts.length > 0;
-    const to = columns.find((c) => c.key === over.id) ?? columnOfRow(String(over.id));
-    if (!from || !to) return;
+    const to = columns.find((c) => c.key === dropTarget?.columnKey);
+    if (!from || !to || !dropTarget) return;
 
-    let ids = to.rows.map((r) => r.page.id);
-    if (from.key === to.key) {
-      // A sorted view has no manual order inside a column.
-      if (sorted) return;
-      const oldIndex = ids.indexOf(rowId);
-      const newIndex = over.id === to.key ? ids.length - 1 : ids.indexOf(String(over.id));
-      if (oldIndex === newIndex) return;
-      ids = arrayMove(ids, oldIndex, newIndex);
-    } else {
-      const overIndex = ids.indexOf(String(over.id));
-      ids.splice(overIndex >= 0 ? overIndex : ids.length, 0, rowId);
-    }
+    const ids = to.rows.map((r) => r.page.id).filter((id) => id !== rowId);
+    ids.splice(dropTarget.index, 0, rowId);
     const index = ids.indexOf(rowId);
+    // Dropped where it started (always the case within a column of a sorted view).
+    if (from.key === to.key && from.rows[index]?.page.id === rowId) return;
     undoableRows(databaseId, doc, () =>
       moveRow(doc, rowId, {
         afterId: ids[index - 1] ?? null,
@@ -182,21 +233,23 @@ export function BoardView({
       {view.sorts.length > 0 && <p className="mb-2 text-[12px] text-faint">Sorted: drag to reorder is off within columns.</p>}
       <DndContext
         sensors={sensors}
-        collisionDetection={collisionDetection}
-        onDragStart={({ active }) => setActiveId(String(active.id))}
-        onDragOver={({ over }) => setOverId(over ? String(over.id) : null)}
-        onDragCancel={() => {
-          setActiveId(null);
-          setOverId(null);
+        collisionDetection={(args) => {
+          if (args.pointerCoordinates) pointer.current = args.pointerCoordinates;
+          return collisionDetection(args);
         }}
+        onDragStart={({ active }) => setActiveId(String(active.id))}
+        onDragMove={onDragMove}
+        onDragCancel={endDrag}
         onDragEnd={onDragEnd}
       >
-        <div className="flex items-start gap-3.5 overflow-x-auto pb-4">
+        <div ref={boardRef} className="flex items-start gap-3.5 overflow-x-auto pb-4">
           <SortableContext items={optionKeys} strategy={horizontalListSortingStrategy}>
             {columns.map((column) => {
+              const shown = shownRows(column);
+              // Cards make room by being rendered in preview order, so no sorting transforms.
               const cards = (
-                <SortableContext items={column.rows.map((r) => r.page.id)} strategy={view.sorts.length > 0 ? noShift : verticalListSortingStrategy}>
-                  {column.rows.map((row) => (
+                <SortableContext items={shown.map((r) => r.page.id)} strategy={noShift}>
+                  {shown.map((row) => (
                     <SortableCard key={row.page.id} row={row} properties={cardProperties} tint={column.option?.color} onOpen={onOpen} />
                   ))}
                 </SortableContext>
@@ -205,14 +258,15 @@ export function BoardView({
                 <SortableColumn
                   key={column.key}
                   column={column}
-                  highlight={dropColumnKey === column.key}
+                  count={shown.length}
+                  highlight={dropTarget?.columnKey === column.key}
                   onAdd={() => addCard(column)}
                   menu={<ColumnMenu databaseId={databaseId} doc={doc} property={groupBy} option={column.option} />}
                 >
                   {cards}
                 </SortableColumn>
               ) : (
-                <StaticColumn key={column.key} column={column} highlight={dropColumnKey === column.key} onAdd={() => addCard(column)}>
+                <StaticColumn key={column.key} column={column} count={shown.length} highlight={dropTarget?.columnKey === column.key} onAdd={() => addCard(column)}>
                   {cards}
                 </StaticColumn>
               );
@@ -241,18 +295,20 @@ const noShift: SortingStrategy = () => null;
 /** The "No X" column: a drop target for cards, not reorderable. */
 function StaticColumn({
   column,
+  count,
   highlight,
   onAdd,
   children,
 }: {
   column: Column;
+  count: number;
   highlight: boolean;
   onAdd: () => void;
   children: ReactNode;
 }) {
   const { setNodeRef } = useDroppable({ id: column.key });
   return (
-    <ColumnShell column={column} nodeRef={setNodeRef} highlight={highlight} onAdd={onAdd}>
+    <ColumnShell column={column} count={count} nodeRef={setNodeRef} highlight={highlight} onAdd={onAdd}>
       {children}
     </ColumnShell>
   );
@@ -261,12 +317,14 @@ function StaticColumn({
 /** An option's column: a drop target for cards that is dragged by its header. */
 function SortableColumn({
   column,
+  count,
   highlight,
   menu,
   onAdd,
   children,
 }: {
   column: Column;
+  count: number;
   highlight: boolean;
   menu: ReactNode;
   onAdd: () => void;
@@ -279,6 +337,7 @@ function SortableColumn({
   return (
     <ColumnShell
       column={column}
+      count={count}
       nodeRef={setNodeRef}
       highlight={highlight}
       onAdd={onAdd}
@@ -294,6 +353,7 @@ function SortableColumn({
 
 function ColumnShell({
   column,
+  count,
   nodeRef,
   highlight,
   onAdd,
@@ -304,6 +364,7 @@ function ColumnShell({
   children,
 }: {
   column: Column;
+  count: number;
   nodeRef: (node: HTMLElement | null) => void;
   highlight: boolean;
   onAdd: () => void;
@@ -316,6 +377,7 @@ function ColumnShell({
   return (
     <section
       ref={nodeRef}
+      data-board-column={column.key}
       style={{ ...style, "--c": colorHex(column.color) } as CSSProperties}
       className={`group/column flex w-72 shrink-0 flex-col gap-2 rounded-card border bg-[color-mix(in_srgb,var(--panel)_70%,transparent)] p-2.5 transition-colors ${
         highlight ? "border-[color-mix(in_srgb,var(--c)_55%,transparent)]" : "border-line"
@@ -333,7 +395,7 @@ function ColumnShell({
         >
           <span className="size-2 shrink-0 rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" />
           <span className="truncate">{column.name || "Untitled"}</span>
-          <span className="text-xs font-medium text-faint">{column.rows.length}</span>
+          <span className="text-xs font-medium text-faint">{count}</span>
         </span>
         <span className="flex shrink-0 items-center">
           {menu}
@@ -409,7 +471,9 @@ function SortableCard({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={isDragging ? "opacity-30" : ""}
+      // While dragged, this is the preview of where the card will land.
+      className={isDragging ? "rounded-[10px] outline-1 outline-dashed outline-[color-mix(in_srgb,var(--c)_70%,transparent)] *:opacity-40" : ""}
+      data-board-card={row.page.id}
       {...attributes}
       {...listeners}
       data-peek-opener
