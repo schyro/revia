@@ -14,7 +14,11 @@ import { MentionMenu } from "./editor/MentionMenu";
 import { SlashMenu } from "./editor/SlashMenu";
 import { editorSchema } from "./editor/schema";
 
-export type EditorHandle = { focus(): void };
+export type EditorHandle = {
+  focus(): void;
+  /** Focuses with the caret at the end of the content. */
+  focusEnd(): void;
+};
 
 type Props = { doc: Y.Doc; provider?: YProvider | null; ref?: Ref<EditorHandle> };
 
@@ -87,7 +91,28 @@ function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider |
     [doc, provider],
   );
 
-  useImperativeHandle(ref, () => ({ focus: () => editor.focus() }), [editor]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => editor.focus(),
+      focusEnd: () => {
+        let last = editor.document[editor.document.length - 1];
+        if (!last) return editor.focus();
+        // A toggle's children may be collapsed, so the caret stays on the toggle's own line.
+        while (last.children.length > 0 && last.type !== "toggleListItem" && !("isToggleable" in last.props && last.props.isToggleable)) {
+          last = last.children[last.children.length - 1]!;
+        }
+        // Blocks without a text line (image, divider, table) get a new paragraph after them.
+        if (!Array.isArray(last.content)) {
+          const topLevel = editor.document[editor.document.length - 1]!;
+          last = editor.insertBlocks([{ type: "paragraph" }], topLevel, "after")[0]!;
+        }
+        editor.setTextCursorPosition(last, "end");
+        editor.focus();
+      },
+    }),
+    [editor],
+  );
 
   const containerRef = useRef<HTMLDivElement>(null);
   const getView = useCallback(() => {

@@ -7,6 +7,7 @@ import { usePageDoc } from "../../lib/page-doc";
 import { undoableRows } from "../../lib/undo";
 import { usePage, workspaceDoc } from "../../lib/workspace";
 import { Editor, type EditorHandle } from "../Editor";
+import { focusEditorOnBlankClick } from "../editor/blank-click";
 import { windowControlsInset } from "../WindowControls";
 import { PropertyList } from "./PropertyList";
 
@@ -45,6 +46,7 @@ export function RowPeek({
   const pageDoc = usePageDoc(rowId);
   const editorRef = useRef<EditorHandle>(null);
   const asideRef = useRef<HTMLElement>(null);
+  const editorAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -116,7 +118,10 @@ export function RowPeek({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-10 pt-8 pb-24">
+      <div
+        className="flex-1 overflow-y-auto px-10 pt-8 pb-24"
+        onMouseDown={(e) => focusEditorOnBlankClick(e, editorAreaRef.current, editorRef)}
+      >
         <input
           key={rowId}
           autoFocus={page.title === ""}
@@ -136,7 +141,7 @@ export function RowPeek({
         <div className="mt-5 border-b border-line pb-4">
           <PropertyList doc={doc} properties={properties} rowId={rowId} values={values} />
         </div>
-        <div className="mt-4">{pageDoc ? <Editor key={rowId} ref={editorRef} doc={pageDoc.doc} provider={pageDoc.provider} /> : null}</div>
+        <div ref={editorAreaRef} className="mt-4">{pageDoc ? <Editor key={rowId} ref={editorRef} doc={pageDoc.doc} provider={pageDoc.provider} /> : null}</div>
       </div>
     </aside>
   );

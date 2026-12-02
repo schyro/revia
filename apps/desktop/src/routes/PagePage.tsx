@@ -11,6 +11,7 @@ import { useDoc } from "../lib/docs";
 import { DatabaseContent } from "../components/database/DatabaseContent";
 import { PropertyList } from "../components/database/PropertyList";
 import { Editor, type EditorHandle } from "../components/Editor";
+import { focusEditorOnBlankClick } from "../components/editor/blank-click";
 import { useDatabaseDoc, useDatabaseState } from "../lib/database";
 import { usePageDoc } from "../lib/page-doc";
 import { windowControlsInset } from "../components/WindowControls";
@@ -159,12 +160,18 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
 function DocumentBody({ page, databaseId }: { page: PageMeta; databaseId: string | null }) {
   const doc = usePageDoc(page.id);
   const editorRef = useRef<EditorHandle>(null);
+  const editorAreaRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="mx-auto max-w-(--page-width) px-12 pt-14 pb-32">
-      <TitleInput page={page} databaseId={databaseId} onEnter={() => editorRef.current?.focus()} />
-      {databaseId && <RowProperties databaseId={databaseId} rowId={page.id} />}
-      <div className="mt-4">{doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : null}</div>
+    // Fills the scroll area so that blank clicks below and beside the content reach the editor.
+    <div className="min-h-full" onMouseDown={(e) => focusEditorOnBlankClick(e, editorAreaRef.current, editorRef)}>
+      <div className="mx-auto max-w-(--page-width) px-12 pt-14 pb-32">
+        <TitleInput page={page} databaseId={databaseId} onEnter={() => editorRef.current?.focus()} />
+        {databaseId && <RowProperties databaseId={databaseId} rowId={page.id} />}
+        <div ref={editorAreaRef} className="mt-4">
+          {doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : null}
+        </div>
+      </div>
     </div>
   );
 }
