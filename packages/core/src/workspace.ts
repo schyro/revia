@@ -1,0 +1,187 @@
+import * as Y from "yjs";
+import { PageMeta } from "./schema";
+import { rankBetween, sortByRank } from "./order";
+
+// The core tsconfig has neither DOM nor Node typings; every supported runtime provides this global.
+declare const crypto: { randomUUID(): string };
+
+// Each page is its own nested Y.Map so concurrent edits to different fields merge.
+type PageMap = Y.Map<unknown>;
+
+function pagesMap(doc: Y.Doc): Y.Map<PageMap> {
+  return doc.getMap<PageMap>("pages");
+}
+
+function requirePage(doc: Y.Doc, id: string): PageMap {
+  const page = pagesMap(doc).get(id);
+  if (!page) throw new Error(`Page not found: ${id}`);
+  return page;
+}
+
+/** Reads every page, skipping entries that fail validation. */
+export function readPages(doc: Y.Doc): PageMeta[] {
+  const result: PageMeta[] = [];
+  pagesMap(doc).forEach((page) => {
+    const parsed = PageMeta.safeParse(page.toJSON());
+    if (parsed.success) result.push(parsed.data);
+  });
+  return result;
+}
+
+/**
+ * Returns the children of `parentId` in rank order. Archived pages and template pages
+ * are hidden by default.
+ */
+export function childrenOf(
+  pages: PageMeta[],
+  parentId: string | null,
+  opts: { includeArchived?: boolean; includeTemplates?: boolean } = {},
+): PageMeta[] {
+  return sortByRank(
+    pages.filter(
+      (p) =>
+        p.parentId === parentId &&
+        (opts.includeArchived || !p.archived) &&
+        (opts.includeTemplates || !p.isTemplate),
+    ),
+  );
+}
+
+/** Returns the ids of every page below `id`, at any depth. */
+export function descendantIds(pages: PageMeta[], id: string): Set<string> {
+  const result = new Set<string>();
+  const stack = [id];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    for (const page of pages) {
+      if (page.parentId === current && !result.has(page.id)) {
+        result.add(page.id);
+        stack.push(page.id);
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Picks a rank among `siblings` (already sorted, without the page being placed).
+ * Placed after `afterId`, before `beforeId`, or at the end when neither is given.
+ */
+function rankAmong(
+  siblings: PageMeta[],
+  beforeId?: string | null,
+  afterId?: string | null,
+): string {
+  if (afterId) {
+    const index = siblings.findIndex((p) => p.id === afterId);
+    if (index >= 0) {
+      return rankBetween(siblings[index]?.rank ?? null, siblings[index + 1]?.rank ?? null);
+    }
+  }
+  if (beforeId) {
+    const index = siblings.findIndex((p) => p.id === beforeId);
+    if (index >= 0) {
+      return rankBetween(siblings[index - 1]?.rank ?? null, siblings[index]?.rank ?? null);
+    }
+  }
+  return rankBetween(siblings[siblings.length - 1]?.rank ?? null, null);
+}
+
+export function createPage(
+  doc: Y.Doc,
+  input: {
+    title?: string;
+    parentId: string | null;
+    kind: "page" | "database";
+    createdBy: string;
+    icon?: string;
+    afterId?: string | null;
+    /** Creates a template page (hidden from the tree and views; see templates.ts). */
+    isTemplate?: boolean;
+  },
+): string {
+  const id = crypto.randomUUID();
+  doc.transact(() => {
+    const siblings = childrenOf(readPages(doc), input.parentId, { includeArchived: true, includeTemplates: true });
+    const page: PageMap = new Y.Map<unknown>();
+    pagesMap(doc).set(id, page);
+    page.set("id", id);
+    page.set("title", input.title ?? "");
+    if (input.icon !== undefined) page.set("icon", input.icon);
+    page.set("parentId", input.parentId);
+    page.set("rank", rankAmong(siblings, null, input.afterId));
+    page.set("kind", input.kind);
+    page.set("createdAt", Date.now());
+    page.set("createdBy", input.createdBy);
+    page.set("archived", false);
+    if (input.isTemplate) page.set("isTemplate", true);
+  });
+  return id;
+}
+
+/** Marks a page as a template or turns it back into a normal page. */
+export function setTemplate(doc: Y.Doc, id: string, isTemplate: boolean): void {
+  doc.transact(() => {
+    const page = requirePage(doc, id);
+    if (isTemplate) page.set("isTemplate", true);
+    else page.delete("isTemplate");
+  });
+}
+
+export function updatePage(
+  doc: Y.Doc,
+  id: string,
+  patch: Partial<Pick<PageMeta, "title" | "icon" | "archived">>,
+): void {
+  doc.transact(() => {
+    const page = requirePage(doc, id);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) page.delete(key);
+      else page.set(key, value);
+    }
+  });
+}
+
+/**
+ * Records that a page's content (its page doc, or for a database its database doc)
+ * changed at `at` (ms), so other clients re-sync just that page. Never
+ * moves the value backwards, which keeps concurrent writers from flapping. Returns
+ * false when the page is missing or already newer.
+ */
+export function touchPage(doc: Y.Doc, id: string, at: number): boolean {
+  const page = pagesMap(doc).get(id);
+  if (!page) return false;
+  const current = page.get("updatedAt");
+  if (typeof current === "number" && current >= at) return false;
+  page.set("updatedAt", at);
+  return true;
+}
+
+export function movePage(
+  doc: Y.Doc,
+  id: string,
+  target: { parentId: string | null; beforeId?: string | null; afterId?: string | null },
+): void {
+  doc.transact(() => {
+    const page = requirePage(doc, id);
+    const pages = readPages(doc);
+    if (target.parentId !== null) {
+      if (target.parentId === id || descendantIds(pages, id).has(target.parentId)) {
+        throw new Error("Cannot move a page into itself or one of its descendants");
+      }
+    }
+    const siblings = childrenOf(pages, target.parentId, { includeArchived: true, includeTemplates: true }).filter(
+      (p) => p.id !== id,
+    );
+    page.set("parentId", target.parentId);
+    page.set("rank", rankAmong(siblings, target.beforeId, target.afterId));
+  });
+}
+
+/** Calls `cb` after any change to any page. Returns an unsubscribe function. */
+export function observePages(doc: Y.Doc, cb: () => void): () => void {
+  const pages = pagesMap(doc);
+  const handler = () => cb();
+  pages.observeDeep(handler);
+  return () => pages.unobserveDeep(handler);
+}

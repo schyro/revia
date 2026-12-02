@@ -1,0 +1,224 @@
+import { useState, type CSSProperties } from "react";
+import type * as Y from "yjs";
+import {
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { Plus } from "lucide-react";
+import { moveRow, readValue, updateView, type DatabaseView, type PropertyDefinition } from "@revia/core";
+import { createRow, filterPrefill, type Row } from "../../lib/database";
+import { colorHex, isOptionType } from "./meta";
+import { ValueView } from "./PropertyValue";
+
+const NONE = "__none";
+const columnKey = (optionId: string) => `col:${optionId}`;
+
+type Column = { key: string; optionId: string | undefined; name: string; color: string; rows: Row[] };
+
+export function BoardView({
+  databaseId,
+  doc,
+  view,
+  properties,
+  rows,
+  onOpen,
+}: {
+  databaseId: string;
+  doc: Y.Doc;
+  view: DatabaseView;
+  properties: PropertyDefinition[];
+  rows: Row[];
+  onOpen: (rowId: string) => void;
+}) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const groupBy = properties.find((p) => p.id === view.groupBy && isOptionType(p.type) && p.type !== "multiSelect");
+
+  if (!groupBy) {
+    const candidates = properties.filter((p) => p.type === "select" || p.type === "status");
+    return (
+      <div className="grid place-items-center rounded-card border border-dashed border-line-strong p-10 text-center text-sm text-muted">
+        <div>
+          <p>Choose a select or status property to group cards by.</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {candidates.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => updateView(doc, view.id, { groupBy: p.id })}
+                className="rounded-full border border-line-strong px-3 py-1 text-[13px] text-fg hover:bg-hover"
+              >
+                {p.name}
+              </button>
+            ))}
+            {candidates.length === 0 && <span className="text-faint">Add a Select or Status property first.</span>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const options = groupBy.options ?? [];
+  const valueOf = (row: Row) => readValue(groupBy, row.values[groupBy.id]) as string | undefined;
+  const noneRows = rows.filter((row) => valueOf(row) === undefined);
+  const columns: Column[] = [
+    ...(noneRows.length > 0 || options.length === 0
+      ? [{ key: columnKey(NONE), optionId: undefined, name: `No ${groupBy.name}`, color: "gray", rows: noneRows }]
+      : []),
+    ...options.map((o) => ({ key: columnKey(o.id), optionId: o.id, name: o.name, color: o.color, rows: rows.filter((r) => valueOf(r) === o.id) })),
+  ];
+  const columnOfRow = (rowId: string) => columns.find((c) => c.rows.some((r) => r.page.id === rowId));
+  const cardProperties = properties.filter((p) => p.id !== groupBy.id && !view.hiddenProperties.includes(p.id));
+  const activeRow = rows.find((r) => r.page.id === activeId);
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setActiveId(null);
+    if (!over) return;
+    const rowId = String(active.id);
+    const from = columnOfRow(rowId);
+    const sorted = view.sorts.length > 0;
+    const to = columns.find((c) => c.key === over.id) ?? columnOfRow(String(over.id));
+    if (!from || !to) return;
+
+    let ids = to.rows.map((r) => r.page.id);
+    if (from.key === to.key) {
+      // A sorted view has no manual order inside a column.
+      if (sorted) return;
+      const oldIndex = ids.indexOf(rowId);
+      const newIndex = over.id === to.key ? ids.length - 1 : ids.indexOf(String(over.id));
+      if (oldIndex === newIndex) return;
+      ids = arrayMove(ids, oldIndex, newIndex);
+    } else {
+      const overIndex = ids.indexOf(String(over.id));
+      ids.splice(overIndex >= 0 ? overIndex : ids.length, 0, rowId);
+    }
+    const index = ids.indexOf(rowId);
+    moveRow(doc, rowId, {
+      afterId: ids[index - 1] ?? null,
+      beforeId: ids[index + 1] ?? null,
+      values: from.key === to.key ? undefined : { [groupBy.id]: to.optionId },
+    });
+  };
+
+  const addCard = (column: Column) => {
+    const last = column.rows[column.rows.length - 1];
+    const id = createRow(databaseId, doc, {
+      afterId: last?.page.id ?? null,
+      values: { ...filterPrefill(view, properties), ...(column.optionId ? { [groupBy.id]: column.optionId } : {}) },
+    });
+    onOpen(id);
+  };
+
+  return (
+    <>
+      {view.sorts.length > 0 && <p className="mb-2 text-[12px] text-faint">Sorted: drag to reorder is off within columns.</p>}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={({ active }) => setActiveId(String(active.id))}
+        onDragCancel={() => setActiveId(null)}
+        onDragEnd={onDragEnd}
+      >
+        <div className="flex items-start gap-3.5 overflow-x-auto pb-4">
+          {columns.map((column) => (
+            <BoardColumn key={column.key} column={column} onAdd={() => addCard(column)}>
+              <SortableContext items={column.rows.map((r) => r.page.id)} strategy={view.sorts.length > 0 ? noShift : verticalListSortingStrategy}>
+                {column.rows.map((row) => (
+                  <SortableCard key={row.page.id} row={row} properties={cardProperties} onOpen={onOpen} />
+                ))}
+              </SortableContext>
+            </BoardColumn>
+          ))}
+        </div>
+        <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
+          {activeRow ? <Card row={activeRow} properties={cardProperties} lifted /> : null}
+        </DragOverlay>
+      </DndContext>
+    </>
+  );
+}
+
+const noShift: SortingStrategy = () => null;
+
+function BoardColumn({ column, onAdd, children }: { column: Column; onAdd: () => void; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.key });
+  return (
+    <section
+      ref={setNodeRef}
+      style={{ "--c": colorHex(column.color) } as CSSProperties}
+      className={`flex w-72 shrink-0 flex-col gap-2 rounded-card border bg-[color-mix(in_srgb,var(--panel)_70%,transparent)] p-2.5 transition-colors ${
+        isOver ? "border-[color-mix(in_srgb,var(--c)_55%,transparent)]" : "border-line"
+      } [background-image:linear-gradient(180deg,color-mix(in_srgb,var(--c)_7%,transparent),transparent_120px)]`}
+    >
+      <header className="flex items-center gap-2 px-1.5 pt-0.5 pb-1 text-[13px] font-semibold">
+        <span className="size-2 rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" />
+        <span className="truncate">{column.name}</span>
+        <span className="text-xs font-medium text-faint">{column.rows.length}</span>
+        <button
+          type="button"
+          onClick={onAdd}
+          title="New card"
+          aria-label={`New card in ${column.name}`}
+          className="ml-auto grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+        >
+          <Plus className="size-4" />
+        </button>
+      </header>
+      {children}
+      <button
+        type="button"
+        onClick={onAdd}
+        className="flex items-center gap-1.5 rounded-[10px] px-2 py-1.5 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
+      >
+        <Plus className="size-3.5" /> New
+      </button>
+    </section>
+  );
+}
+
+function SortableCard({ row, properties, onOpen }: { row: Row; properties: PropertyDefinition[]; onOpen: (id: string) => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: row.page.id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={isDragging ? "opacity-30" : ""}
+      {...attributes}
+      {...listeners}
+      onClick={() => onOpen(row.page.id)}
+    >
+      <Card row={row} properties={properties} />
+    </div>
+  );
+}
+
+function Card({ row, properties, lifted }: { row: Row; properties: PropertyDefinition[]; lifted?: boolean }) {
+  const shown = properties.filter((p) => readValue(p, row.values[p.id]) !== undefined);
+  return (
+    <article
+      className={`cursor-pointer rounded-[10px] border border-line bg-panel-2 px-3 py-2.5 transition-colors hover:border-line-strong ${
+        lifted ? "rotate-[1.5deg] border-line-strong shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)]" : ""
+      }`}
+    >
+      <div className="flex items-start gap-1.5 text-[13.5px] leading-snug font-medium">
+        {row.page.icon && <span>{row.page.icon}</span>}
+        <span className={row.page.title ? "" : "text-faint"}>{row.page.title || "Untitled"}</span>
+      </div>
+      {shown.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {shown.map((p) => (
+            <ValueView key={p.id} property={p} raw={row.values[p.id]} />
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}

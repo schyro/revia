@@ -1,0 +1,279 @@
+import { useCallback, useState } from "react";
+import { ChevronDown, Copy, Eye, Pencil, Plus, SquareKanban, Table2, Trash } from "lucide-react";
+import {
+  addView,
+  duplicateView,
+  initDatabase,
+  removeView,
+  updateView,
+  type DatabaseView,
+  type PageMeta,
+} from "@revia/core";
+import { createRow, filterPrefill, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
+import { usePages } from "../../lib/workspace";
+import { createRowTemplate, instantiate, rowTemplatesOf } from "../../lib/templates";
+import { MenuItem, MenuLabel, MenuSeparator, Popover } from "../ui/Popover";
+import { BoardView } from "./BoardView";
+import { RowPeek } from "./RowPeek";
+import { TableView } from "./TableView";
+import { ViewFilterMenu } from "./ViewFilterMenu";
+import { ViewSortMenu } from "./ViewSortMenu";
+
+const viewIcon = { board: SquareKanban, table: Table2 };
+
+/** View tabs, toolbar, the active board/table view, and the row side peek. */
+export function DatabaseContent({ page }: { page: PageMeta }) {
+  const doc = useDatabaseDoc(page.id);
+  const state = useDatabaseState(doc);
+  const allRows = useRows(page.id, state);
+  const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  const [peekId, setPeekId] = useState<string | null>(null);
+  const closePeek = useCallback(() => setPeekId(null), []);
+  const pages = usePages();
+
+  if (!doc || !state) return null;
+
+  if (state.views.length === 0) {
+    return (
+      <div className="rounded-card border border-dashed border-line-strong p-10 text-center text-sm text-muted">
+        <p>This database has no views yet.</p>
+        <div className="mt-3 flex justify-center gap-2">
+          <button type="button" onClick={() => initDatabase(doc, { template: "kanban" })} className="bg-accent-gradient rounded-[10px] px-3 py-1.5 text-[13px] font-semibold text-white">
+            Set up as kanban
+          </button>
+          <button type="button" onClick={() => initDatabase(doc, { template: "empty" })} className="rounded-[10px] border border-line-strong px-3 py-1.5 text-[13px] text-fg hover:bg-hover">
+            Start empty
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const view = state.views.find((v) => v.id === activeViewId) ?? state.views[0]!;
+  const rows = queryViewRows(allRows, state.properties, view);
+  // The peeked row stays open even when an edit makes it fall out of the filters. Templates
+  // are not in `allRows`, so the peek takes the page and values directly.
+  const peekPage = peekId ? pages.find((p) => p.id === peekId && p.parentId === page.id) : undefined;
+  const templates = rowTemplatesOf(pages, page.id).filter((t) => !t.archived);
+
+  const newRow = () => {
+    const first = rows[0];
+    const id = createRow(page.id, doc, { beforeId: first?.page.id ?? null, values: filterPrefill(view, state.properties) });
+    setPeekId(id);
+  };
+
+  const applyTemplate = (templateId: string) => {
+    void instantiate(templateId, {
+      kind: "row",
+      databaseId: page.id,
+      doc,
+      beforeId: rows[0]?.page.id ?? null,
+      defaults: filterPrefill(view, state.properties),
+    })
+      .then(setPeekId)
+      .catch((error: unknown) => console.error("Could not create a row from the template", error));
+  };
+
+  return (
+    <>
+      <div className="mb-4 flex items-center gap-1 border-b border-line">
+        {state.views.map((v) => (
+          <ViewTab key={v.id} view={v} active={v.id === view.id} onSelect={() => setActiveViewId(v.id)} doc={doc} properties={state.properties} canDelete={state.views.length > 1} onDuplicated={setActiveViewId} />
+        ))}
+        <Popover
+          trigger={(props) => (
+            <button type="button" {...props} title="Add view" aria-label="Add view" className="mb-1 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg">
+              <Plus className="size-4" />
+            </button>
+          )}
+        >
+          {(close) => (
+            <>
+              <MenuLabel>Add view</MenuLabel>
+              {(["board", "table"] as const).map((type) => {
+                const Icon = viewIcon[type];
+                return (
+                  <MenuItem
+                    key={type}
+                    onClick={() => {
+                      const groupBy = state.properties.find((p) => p.type === "status" || p.type === "select")?.id ?? null;
+                      setActiveViewId(addView(doc, { name: type === "board" ? "Board" : "Table", type, groupBy: type === "board" ? groupBy : null }));
+                      close();
+                    }}
+                  >
+                    <Icon className="size-3.5 text-muted" /> {type === "board" ? "Board" : "Table"}
+                  </MenuItem>
+                );
+              })}
+            </>
+          )}
+        </Popover>
+        <span className="flex-1" />
+        <ViewFilterMenu doc={doc} view={view} properties={state.properties} />
+        <ViewSortMenu doc={doc} view={view} properties={state.properties} />
+        {view.hiddenProperties.length > 0 && (
+          <button
+            type="button"
+            onClick={() => updateView(doc, view.id, { hiddenProperties: [] })}
+            className="mb-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg"
+          >
+            <Eye className="size-3.5" /> Show {view.hiddenProperties.length} hidden
+          </button>
+        )}
+        <div className="bg-accent-gradient mb-1.5 ml-1 flex items-stretch rounded-[9px] text-[13px] font-semibold text-white shadow-[0_8px_20px_-10px_var(--accent)]">
+          <button type="button" onClick={newRow} className="flex items-center gap-1 rounded-l-[9px] py-1.5 pr-2 pl-3">
+            <Plus className="size-3.5" /> New
+          </button>
+          <Popover
+            placement="bottom-end"
+            trigger={(props) => (
+              <button type="button" {...props} title="Templates" aria-label="Row templates" className="flex items-center rounded-r-[9px] border-l border-white/25 px-1.5">
+                <ChevronDown className="size-3.5" />
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="w-60">
+                <MenuLabel>Templates</MenuLabel>
+                {templates.length === 0 && <p className="px-2.5 py-1 text-[12.5px] text-faint">No templates yet.</p>}
+                {templates.map((template) => (
+                  <div key={template.id} className="flex items-center gap-0.5">
+                    <div className="min-w-0 flex-1">
+                      <MenuItem
+                        onClick={() => {
+                          close();
+                          applyTemplate(template.id);
+                        }}
+                      >
+                        <span className="grid size-3.5 place-items-center text-[12px]">{template.icon}</span>
+                        <span className="min-w-0 flex-1 truncate">{template.title || "Untitled"}</span>
+                      </MenuItem>
+                    </div>
+                    <button
+                      type="button"
+                      title="Edit template"
+                      aria-label={`Edit template ${template.title || "Untitled"}`}
+                      onClick={() => {
+                        close();
+                        setPeekId(template.id);
+                      }}
+                      className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+                    >
+                      <Pencil className="size-3.5" />
+                    </button>
+                  </div>
+                ))}
+                <MenuSeparator />
+                <MenuItem
+                  onClick={() => {
+                    close();
+                    setPeekId(createRowTemplate(page.id, doc));
+                  }}
+                >
+                  <Plus className="size-3.5 text-muted" /> New template
+                </MenuItem>
+              </div>
+            )}
+          </Popover>
+        </div>
+      </div>
+
+      {view.type === "board" ? (
+        <BoardView databaseId={page.id} doc={doc} view={view} properties={state.properties} rows={rows} onOpen={setPeekId} />
+      ) : (
+        <TableView databaseId={page.id} doc={doc} view={view} properties={state.properties} rows={rows} onOpen={setPeekId} />
+      )}
+
+      {peekPage && (
+        <RowPeek rowId={peekPage.id} doc={doc} properties={state.properties} values={state.rows.get(peekPage.id)?.values ?? {}} onClose={closePeek} />
+      )}
+    </>
+  );
+}
+
+function ViewTab({
+  view,
+  active,
+  onSelect,
+  doc,
+  properties,
+  canDelete,
+  onDuplicated,
+}: {
+  view: DatabaseView;
+  active: boolean;
+  onSelect: () => void;
+  doc: NonNullable<ReturnType<typeof useDatabaseDoc>>;
+  properties: { id: string; name: string; type: string }[];
+  canDelete: boolean;
+  onDuplicated: (id: string) => void;
+}) {
+  const Icon = viewIcon[view.type];
+  const tabClass = `-mb-px flex items-center gap-1.5 border-b-2 px-2.5 pt-1 pb-2 text-[13px] ${
+    active ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg"
+  }`;
+
+  if (!active) {
+    return (
+      <button type="button" onClick={onSelect} className={tabClass}>
+        <Icon className="size-3.5" /> {view.name}
+      </button>
+    );
+  }
+
+  const groupable = properties.filter((p) => p.type === "status" || p.type === "select");
+  return (
+    <Popover
+      trigger={(props) => (
+        <button type="button" {...props} className={tabClass}>
+          <Icon className="size-3.5" /> {view.name}
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="w-56">
+          <input
+            autoFocus
+            value={view.name}
+            onChange={(e) => updateView(doc, view.id, { name: e.target.value })}
+            onKeyDown={(e) => e.key === "Enter" && close()}
+            aria-label="View name"
+            className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none focus:border-accent"
+          />
+          {view.type === "board" && (
+            <>
+              <MenuLabel>Group by</MenuLabel>
+              {groupable.map((p) => (
+                <MenuItem key={p.id} active={view.groupBy === p.id} onClick={() => updateView(doc, view.id, { groupBy: p.id })}>
+                  {p.name}
+                </MenuItem>
+              ))}
+            </>
+          )}
+          <MenuSeparator />
+          <MenuItem
+            onClick={() => {
+              onDuplicated(duplicateView(doc, view.id));
+              close();
+            }}
+          >
+            <Copy className="size-3.5 text-muted" /> Duplicate view
+          </MenuItem>
+          {canDelete && (
+            <>
+              <MenuItem
+                danger
+                onClick={() => {
+                  removeView(doc, view.id);
+                  close();
+                }}
+              >
+                <Trash className="size-3.5" /> Delete view
+              </MenuItem>
+            </>
+          )}
+        </div>
+      )}
+    </Popover>
+  );
+}

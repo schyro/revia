@@ -1,0 +1,175 @@
+import type { ReactNode } from "react";
+import type * as Y from "yjs";
+import { BellRing, Check, CircleCheck, EyeOff, Plus, Trash } from "lucide-react";
+import {
+  addProperty,
+  readDatabaseSettings,
+  readProperties,
+  removeProperty,
+  resolveDueProperty,
+  setDueProperty,
+  updateOption,
+  updateProperty,
+  updateView,
+  optionColors,
+  type DatabaseView,
+  type PropertyDefinition,
+} from "@revia/core";
+import { MenuItem, MenuLabel, MenuSeparator, Popover } from "../ui/Popover";
+import { isOptionType, propertyTypeMeta, selectableTypes } from "./meta";
+import { ColorDot } from "./OptionChip";
+import { useSession } from "../../lib/session";
+
+/** Header menu of a property: rename, change type, edit options, hide, delete. */
+export function PropertyMenu({
+  doc,
+  property,
+  view,
+  trigger,
+}: {
+  doc: Y.Doc;
+  property: PropertyDefinition;
+  view?: DatabaseView;
+  trigger: (props: Record<string, unknown>) => ReactNode;
+}) {
+  const inTeamspace = useSession((s) => s.activeRepoId !== null);
+  const isDue =
+    property.type === "date" &&
+    resolveDueProperty(readProperties(doc), readDatabaseSettings(doc))?.id === property.id;
+  return (
+    <Popover trigger={(props) => trigger(props)}>
+      {(close) => (
+        <div className="w-64">
+          <input
+            autoFocus
+            value={property.name}
+            onChange={(e) => updateProperty(doc, property.id, { name: e.target.value })}
+            onKeyDown={(e) => e.key === "Enter" && close()}
+            aria-label="Property name"
+            className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none focus:border-accent"
+          />
+          <MenuLabel>Type</MenuLabel>
+          <div className="grid grid-cols-2 gap-0.5">
+            {selectableTypes(inTeamspace).map((type) => {
+              const { label, Icon } = propertyTypeMeta[type];
+              return (
+                <MenuItem key={type} active={property.type === type} onClick={() => updateProperty(doc, property.id, { type })}>
+                  <Icon className="size-3.5 text-muted" /> {label}
+                </MenuItem>
+              );
+            })}
+          </div>
+
+          {property.type === "date" && (
+            <>
+              <MenuSeparator />
+              <MenuItem active={isDue} onClick={() => setDueProperty(doc, isDue ? null : property.id)}>
+                <BellRing className="size-3.5 text-muted" /> Use as due date
+                {isDue && <Check className="ml-auto size-3.5 text-accent" />}
+              </MenuItem>
+              <p className="px-2.5 pb-1 text-[11px] text-faint">Reminds people assigned to a row on its due date.</p>
+            </>
+          )}
+
+          {isOptionType(property.type) && (property.options?.length ?? 0) > 0 && (
+            <>
+              <MenuLabel>Options</MenuLabel>
+              {property.options?.map((option) => (
+                <div key={option.id} className="flex items-center gap-2 px-2 py-0.5">
+                  <button
+                    type="button"
+                    title="Change color"
+                    aria-label={`Change color of ${option.name}`}
+                    onClick={() => {
+                      const index = optionColors.indexOf(option.color as (typeof optionColors)[number]);
+                      const next = optionColors[(index + 1) % optionColors.length] ?? "gray";
+                      updateOption(doc, property.id, option.id, { color: next });
+                    }}
+                    className="grid size-5 place-items-center rounded hover:bg-hover"
+                  >
+                    <ColorDot color={option.color} />
+                  </button>
+                  <input
+                    value={option.name}
+                    onChange={(e) => updateOption(doc, property.id, option.id, { name: e.target.value })}
+                    aria-label="Option name"
+                    className="min-w-0 flex-1 rounded-[6px] bg-transparent px-1.5 py-1 text-[13px] outline-none hover:bg-hover focus:bg-panel"
+                  />
+                  {property.type === "status" && (
+                    <button
+                      type="button"
+                      title="Counts as done"
+                      aria-label={`${option.name} counts as done`}
+                      aria-pressed={option.complete === true}
+                      onClick={() => updateOption(doc, property.id, option.id, { complete: !option.complete })}
+                      className={`grid size-6 place-items-center rounded hover:bg-hover ${
+                        option.complete ? "text-accent" : "text-faint"
+                      }`}
+                    >
+                      <CircleCheck className="size-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </>
+          )}
+
+          <MenuSeparator />
+          {view && (
+            <MenuItem
+              onClick={() => {
+                updateView(doc, view.id, { hiddenProperties: [...view.hiddenProperties, property.id] });
+                close();
+              }}
+            >
+              <EyeOff className="size-3.5 text-muted" /> Hide in this view
+            </MenuItem>
+          )}
+          <MenuItem
+            danger
+            onClick={() => {
+              removeProperty(doc, property.id);
+              close();
+            }}
+          >
+            <Trash className="size-3.5" /> Delete property
+          </MenuItem>
+        </div>
+      )}
+    </Popover>
+  );
+}
+
+/** "+" button that adds a property of the chosen type. */
+export function AddPropertyButton({ doc, className = "" }: { doc: Y.Doc; className?: string }) {
+  const inTeamspace = useSession((s) => s.activeRepoId !== null);
+  return (
+    <Popover
+      trigger={(props) => (
+        <button type="button" {...props} title="Add property" aria-label="Add property" className={className}>
+          <Plus className="size-4" />
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="w-52">
+          <MenuLabel>Add property</MenuLabel>
+          {selectableTypes(inTeamspace).map((type) => {
+            const { label, Icon } = propertyTypeMeta[type];
+            return (
+              <MenuItem
+                key={type}
+                onClick={() => {
+                  addProperty(doc, { name: label, type });
+                  close();
+                }}
+              >
+                <Icon className="size-3.5 text-muted" /> {label}
+              </MenuItem>
+            );
+          })}
+        </div>
+      )}
+    </Popover>
+  );
+}

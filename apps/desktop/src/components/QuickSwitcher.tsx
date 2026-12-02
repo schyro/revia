@@ -1,0 +1,283 @@
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
+import { FileText, Search, SquareKanban } from "lucide-react";
+import { templateTreeIds, type PageMeta } from "@revia/core";
+import { loadRecentPages, recordRecentPage } from "../lib/recent-pages";
+import { indexScope } from "../lib/search-index";
+import { searchPages, type SearchResult } from "../lib/search";
+import { ancestorsOf, usePages } from "../lib/workspace";
+
+const OPEN_EVENT = "revia:open-quick-switcher";
+const RECENT_SHOWN = 8;
+const DEBOUNCE_MS = 120;
+
+/** Opens the quick switcher from anywhere (for example the sidebar). */
+export function openQuickSwitcher(): void {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
+const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
+export const quickSwitcherHint = isMac ? "⌘K" : "Ctrl+K";
+
+type Row = { page: PageMeta; snippet: SearchResult["snippet"] };
+
+export function QuickSwitcher() {
+  const [open, setOpen] = useState(false);
+  const [focusTick, setFocusTick] = useState(0);
+  const pages = usePages();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  // Track the pages the user opens.
+  useEffect(() => {
+    const match = /^\/p\/([^/]+)/.exec(pathname);
+    if (match) recordRecentPage(indexScope(), decodeURIComponent(match[1]));
+  }, [pathname]);
+
+  useEffect(() => {
+    const show = () => {
+      setOpen(true);
+      setFocusTick((n) => n + 1);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return;
+      const k = event.key.toLowerCase();
+      if (k !== "k" && k !== "p") return;
+      event.preventDefault();
+      event.stopPropagation();
+      show();
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener(OPEN_EVENT, show);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener(OPEN_EVENT, show);
+    };
+  }, []);
+
+  const close = useCallback(() => setOpen(false), []);
+  if (!open) return null;
+  return <Panel pages={pages} focusTick={focusTick} onClose={close} />;
+}
+
+function Panel({ pages, focusTick, onClose }: { pages: PageMeta[]; focusTick: number; onClose: () => void }) {
+  const navigate = useNavigate();
+  const { refs, context } = useFloating({ open: true, onOpenChange: (next) => !next && onClose() });
+  const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "mousedown" }), useRole(context, { role: "dialog" })]);
+
+  const [query, setQuery] = useState("");
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [results, setResults] = useState<SearchResult[] | null>(null);
+  const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
+  const requestRef = useRef(0);
+
+  // Focus and select the text on open and whenever the shortcut is pressed again.
+  useEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [focusTick]);
+
+  const trimmed = query.trim();
+  const recents = useMemo<Row[]>(() => {
+    const byId = new Map(pages.map((p) => [p.id, p]));
+    const hidden = templateTreeIds(pages);
+    return loadRecentPages(indexScope())
+      .map((id) => byId.get(id))
+      .filter((p): p is PageMeta => !!p && !p.archived && !hidden.has(p.id))
+      .slice(0, RECENT_SHOWN)
+      .map((page) => ({ page, snippet: null }));
+    // Recents are read once per open.
+  }, []);
+
+  useEffect(() => {
+    const request = ++requestRef.current;
+    if (!trimmed) {
+      setResults(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      searchPages(trimmed, pagesRef.current, { includeArchived })
+        .then((found) => {
+          if (request !== requestRef.current) return;
+          setResults(found);
+          setActive(0);
+        })
+        .catch((error: unknown) => {
+          console.error("Search failed", error);
+          if (request === requestRef.current) setResults([]);
+        });
+    }, DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [trimmed, includeArchived]);
+
+  const rows: Row[] = trimmed ? (results ?? []).map((r) => ({ page: r.page, snippet: r.snippet })) : recents;
+  const loading = trimmed !== "" && results === null;
+
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-row="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active, rows]);
+
+  const openRow = (row: Row | undefined) => {
+    if (!row) return;
+    onClose();
+    void navigate({ to: "/p/$pageId", params: { pageId: row.page.id } });
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (rows.length === 0) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive((i) => (i + step + rows.length) % rows.length);
+    } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      openRow(rows[active]);
+    }
+  };
+
+  return (
+    <FloatingPortal>
+      <FloatingOverlay lockScroll className="z-50 flex justify-center bg-black/40 px-6 pt-[12vh] backdrop-blur-[2px]">
+        <FloatingFocusManager context={context} initialFocus={inputRef}>
+          <div
+            ref={refs.setFloating}
+            {...getFloatingProps({ onKeyDown })}
+            aria-label="Search pages"
+            className="flex h-fit max-h-[70vh] w-[640px] max-w-full flex-col overflow-hidden rounded-[14px] border border-line-strong bg-panel text-fg shadow-[0_30px_80px_-30px_rgba(0,0,0,0.7)]"
+          >
+            <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+              <Search className="size-4 shrink-0 text-faint" />
+              <input
+                ref={inputRef}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActive(0);
+                }}
+                placeholder="Search pages and content"
+                spellCheck={false}
+                className="min-w-0 flex-1 bg-transparent text-[15px] !outline-none placeholder:text-faint"
+              />
+            </div>
+
+            <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-1.5" style={{ maxHeight: "60vh" }}>
+              {!trimmed && rows.length > 0 && (
+                <div className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold tracking-wider text-faint uppercase">Recent</div>
+              )}
+              {!trimmed && rows.length === 0 && <Empty>No recent pages yet. Type to search.</Empty>}
+              {trimmed && !loading && rows.length === 0 && <Empty>No results</Empty>}
+              {rows.map((row, i) => (
+                <ResultRow
+                  key={row.page.id}
+                  index={i}
+                  row={row}
+                  all={pages}
+                  active={i === active}
+                  onHover={() => setActive(i)}
+                  onOpen={() => openRow(row)}
+                />
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2 text-[12px] text-faint">
+              <span>
+                <Kbd>{"↑↓"}</Kbd> to move <span className="mx-1.5">&middot;</span> <Kbd>Enter</Kbd> to open{" "}
+                <span className="mx-1.5">&middot;</span> <Kbd>Esc</Kbd> to close
+              </span>
+              <label className="flex cursor-pointer items-center gap-1.5 select-none hover:text-muted">
+                <input
+                  type="checkbox"
+                  checked={includeArchived}
+                  onChange={(e) => setIncludeArchived(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                Include archived
+              </label>
+            </div>
+          </div>
+        </FloatingFocusManager>
+      </FloatingOverlay>
+    </FloatingPortal>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <div className="px-3 py-8 text-center text-[13px] text-faint">{children}</div>;
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="rounded border border-line bg-panel-2 px-1 py-px font-sans text-[11px] text-muted">{children}</kbd>;
+}
+
+function ResultRow({
+  row,
+  all,
+  index,
+  active,
+  onHover,
+  onOpen,
+}: {
+  row: Row;
+  all: PageMeta[];
+  index: number;
+  active: boolean;
+  onHover: () => void;
+  onOpen: () => void;
+}) {
+  const { page, snippet } = row;
+  const crumbs = useMemo(
+    () =>
+      ancestorsOf(all, page)
+        .map((p) => p.title || "Untitled")
+        .join(" / "),
+    [all, page],
+  );
+  const Icon = page.kind === "database" ? SquareKanban : FileText;
+
+  return (
+    <div
+      data-row={index}
+      role="option"
+      aria-selected={active}
+      onMouseMove={onHover}
+      onClick={onOpen}
+      className={`flex cursor-pointer items-start gap-2.5 rounded-control px-2.5 py-2 ${active ? "bg-panel-2" : ""}`}
+    >
+      <span className="mt-px grid size-5 shrink-0 place-items-center text-[15px] leading-none">
+        {page.icon ? page.icon : <Icon className="size-4 text-muted" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2">
+          <span className="truncate text-[13.5px]">{page.title || "Untitled"}</span>
+          {page.archived && (
+            <span className="shrink-0 rounded-sm border border-line px-1 text-[10.5px] text-faint uppercase">Archived</span>
+          )}
+          {crumbs && <span className="min-w-0 truncate text-[12px] text-faint">{crumbs}</span>}
+        </div>
+        {snippet && <div className="mt-0.5 line-clamp-2 text-[12.5px] text-muted">{renderSnippet(snippet)}</div>}
+      </div>
+    </div>
+  );
+}
+
+function renderSnippet(snippet: NonNullable<SearchResult["snippet"]>) {
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  const ranges = [...snippet.highlights].sort((a, b) => a[0] - b[0]);
+  ranges.forEach(([start, end], i) => {
+    if (start < cursor) return;
+    if (start > cursor) parts.push(<Fragment key={`t${i}`}>{snippet.text.slice(cursor, start)}</Fragment>);
+    parts.push(
+      <mark key={`m${i}`} className="rounded-sm bg-accent/20 text-fg">
+        {snippet.text.slice(start, end)}
+      </mark>,
+    );
+    cursor = end;
+  });
+  if (cursor < snippet.text.length) parts.push(<Fragment key="tail">{snippet.text.slice(cursor)}</Fragment>);
+  return parts;
+}

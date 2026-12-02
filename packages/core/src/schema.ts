@@ -1,0 +1,119 @@
+import { z } from "zod";
+
+// Data read from Yjs is validated with these schemas. They are loose objects so
+// that fields written by newer clients survive a round trip through older ones.
+
+export const propertyTypes = [
+  "text",
+  "number",
+  "select",
+  "multiSelect",
+  "status",
+  "date",
+  "person",
+  "checkbox",
+  "url",
+] as const;
+
+export const PropertyType = z.enum(propertyTypes);
+export type PropertyType = z.infer<typeof PropertyType>;
+
+export const optionColors = [
+  "gray",
+  "brown",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+  "pink",
+  "red",
+] as const;
+
+export const SelectOption = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  color: z.string(),
+  /** Status options only: rows in this option count as done (no due-date reminders). */
+  complete: z.boolean().optional(),
+});
+export type SelectOption = z.infer<typeof SelectOption>;
+
+export const PropertyDefinition = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  type: PropertyType,
+  rank: z.string(),
+  options: z.array(SelectOption).optional(),
+});
+export type PropertyDefinition = z.infer<typeof PropertyDefinition>;
+
+/** Property id used by filters and sorts for the row title, which lives in the workspace doc. */
+export const TITLE_PROPERTY = "title";
+
+/**
+ * One filter condition of a view. `op` is a plain string, not an enum, so a view
+ * written by a newer client with an unknown operator still parses; evaluation
+ * ignores conditions it does not understand.
+ */
+export const ViewFilter = z.looseObject({
+  id: z.string(),
+  propertyId: z.string(),
+  op: z.string(),
+  value: z.unknown().optional(),
+});
+export type ViewFilter = z.infer<typeof ViewFilter>;
+
+export const ViewSort = z.looseObject({
+  propertyId: z.string(),
+  direction: z.enum(["asc", "desc"]),
+});
+export type ViewSort = z.infer<typeof ViewSort>;
+
+export const DatabaseView = z.looseObject({
+  id: z.string(),
+  name: z.string(),
+  type: z.enum(["board", "table"]),
+  rank: z.string(),
+  groupBy: z.string().nullable().optional(),
+  hiddenProperties: z.array(z.string()).default([]),
+  /** Conditions that all must match (AND). */
+  filters: z.array(ViewFilter).catch([]).default([]),
+  /** Applied in order; the first entry is the primary sort. Empty = manual order (row rank). */
+  sorts: z.array(ViewSort).catch([]).default([]),
+});
+export type DatabaseView = z.infer<typeof DatabaseView>;
+
+/** Database-wide settings, in the database doc's `settings` map. */
+export const DatabaseSettings = z.looseObject({
+  /**
+   * Date property used for due-date reminders. Missing: a date property named "Due",
+   * else the first date property. Null: reminders are off for this database.
+   */
+  dueProperty: z.string().nullable().optional(),
+});
+export type DatabaseSettings = z.infer<typeof DatabaseSettings>;
+
+export const PageMeta = z.looseObject({
+  id: z.string(),
+  title: z.string(),
+  icon: z.string().optional(),
+  parentId: z.string().nullable(),
+  rank: z.string(),
+  kind: z.enum(["page", "database"]),
+  createdAt: z.number(),
+  createdBy: z.string(),
+  archived: z.boolean().default(false),
+  /** Template pages are hidden from the tree, views, search and reminders; see templates.ts. */
+  isTemplate: z.boolean().optional(),
+  /** Last content change (ms, throttled). Lets clients re-sync only pages that changed. */
+  updatedAt: z.number().optional(),
+});
+export type PageMeta = z.infer<typeof PageMeta>;
+
+/** Yjs document names: one workspace doc per teamspace, one doc per page, one doc per database. */
+export const docName = {
+  workspace: (workspaceId: string) => `workspace:${workspaceId}`,
+  page: (pageId: string) => `page:${pageId}`,
+  database: (databaseId: string) => `database:${databaseId}`,
+};

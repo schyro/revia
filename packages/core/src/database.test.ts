@@ -1,0 +1,458 @@
+import { describe, expect, it } from "vitest";
+import * as Y from "yjs";
+import {
+  addOption,
+  addProperty,
+  addView,
+  duplicateView,
+  ensureRow,
+  initDatabase,
+  moveProperty,
+  moveRow,
+  observeDatabase,
+  readDatabaseSettings,
+  readProperties,
+  readRows,
+  readValue,
+  readViews,
+  removeOption,
+  removeProperty,
+  removeRow,
+  removeView,
+  setDueProperty,
+  setValue,
+  updateOption,
+  updateProperty,
+  updateView,
+} from "./database";
+import { optionColors, type PropertyDefinition } from "./schema";
+
+const names = (doc: Y.Doc) => readProperties(doc).map((p) => p.name);
+
+const rowOrder = (doc: Y.Doc) =>
+  [...readRows(doc)]
+    .sort(([, a], [, b]) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0))
+    .map(([id]) => id);
+
+const sync = (a: Y.Doc, b: Y.Doc) => {
+  Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+  Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
+};
+
+describe("initDatabase", () => {
+  it("seeds the kanban template", () => {
+    const doc = new Y.Doc();
+    initDatabase(doc, { template: "kanban" });
+    const props = readProperties(doc);
+    expect(props.map((p) => [p.name, p.type])).toEqual([
+      ["Status", "status"],
+      ["Priority", "select"],
+      ["Tags", "multiSelect"],
+      ["Due", "date"],
+    ]);
+    expect(props[0]?.options?.map((o) => [o.name, o.color])).toEqual([
+      ["To do", "gray"],
+      ["In progress", "blue"],
+      ["Done", "green"],
+    ]);
+    expect(props[1]?.options?.map((o) => [o.name, o.color])).toEqual([
+      ["High", "red"],
+      ["Medium", "yellow"],
+      ["Low", "green"],
+    ]);
+    expect(props[2]?.options).toEqual([]);
+    expect(props[3]?.options).toBeUndefined();
+    const views = readViews(doc);
+    expect(views.map((v) => [v.name, v.type])).toEqual([
+      ["Board", "board"],
+      ["Table", "table"],
+    ]);
+    expect(views[0]?.groupBy).toBe(props[0]?.id);
+    expect(views[0]?.hiddenProperties).toEqual([]);
+  });
+
+  it("seeds only a table view for the empty template", () => {
+    const doc = new Y.Doc();
+    initDatabase(doc, { template: "empty" });
+    expect(readProperties(doc)).toEqual([]);
+    expect(readViews(doc).map((v) => v.name)).toEqual(["Table"]);
+  });
+
+  it("is a no-op when the doc already has content", () => {
+    const doc = new Y.Doc();
+    initDatabase(doc, { template: "kanban" });
+    initDatabase(doc, { template: "kanban" });
+    expect(readProperties(doc)).toHaveLength(4);
+    expect(readViews(doc)).toHaveLength(2);
+
+    const withProperty = new Y.Doc();
+    addProperty(withProperty, { name: "x", type: "text" });
+    initDatabase(withProperty, { template: "empty" });
+    expect(readViews(withProperty)).toEqual([]);
+  });
+});
+
+describe("properties", () => {
+  it("adds at the end, after a given property, and with empty options for select types", () => {
+    const doc = new Y.Doc();
+    const a = addProperty(doc, { name: "a", type: "text" });
+    addProperty(doc, { name: "b", type: "select" });
+    addProperty(doc, { name: "c", type: "number", afterId: a });
+    expect(names(doc)).toEqual(["a", "c", "b"]);
+    expect(readProperties(doc).find((p) => p.name === "b")?.options).toEqual([]);
+    expect(readProperties(doc).find((p) => p.name === "a")?.options).toBeUndefined();
+  });
+
+  it("updates name and type, adding options only when switching to a select type", () => {
+    const doc = new Y.Doc();
+    const id = addProperty(doc, { name: "a", type: "text" });
+    updateProperty(doc, id, { name: "renamed", type: "status" });
+    expect(readProperties(doc)[0]).toMatchObject({ name: "renamed", type: "status", options: [] });
+    const option = addOption(doc, id, { name: "x" });
+    updateProperty(doc, id, { type: "select" });
+    expect(readProperties(doc)[0]?.options?.map((o) => o.id)).toEqual([option]);
+    updateProperty(doc, id, { type: "text" });
+    expect(readProperties(doc)[0]?.options?.map((o) => o.id)).toEqual([option]);
+  });
+
+  it("moves before and after another property", () => {
+    const doc = new Y.Doc();
+    const a = addProperty(doc, { name: "a", type: "text" });
+    const b = addProperty(doc, { name: "b", type: "text" });
+    const c = addProperty(doc, { name: "c", type: "text" });
+    moveProperty(doc, c, { beforeId: a });
+    expect(names(doc)).toEqual(["c", "a", "b"]);
+    moveProperty(doc, c, { afterId: a });
+    expect(names(doc)).toEqual(["a", "c", "b"]);
+    moveProperty(doc, a, { afterId: b });
+    expect(names(doc)).toEqual(["c", "b", "a"]);
+  });
+
+  it("removes a property, clears view references and keeps row values", () => {
+    const doc = new Y.Doc();
+    const a = addProperty(doc, { name: "a", type: "text" });
+    const b = addProperty(doc, { name: "b", type: "text" });
+    const grouped = addView(doc, { name: "g", type: "board", groupBy: a });
+    const other = addView(doc, { name: "o", type: "board", groupBy: b });
+    updateView(doc, grouped, { hiddenProperties: [a, b] });
+    setValue(doc, "r1", a, "kept");
+    removeProperty(doc, a);
+    expect(names(doc)).toEqual(["b"]);
+    const views = readViews(doc);
+    expect(views.find((v) => v.id === grouped)).toMatchObject({
+      groupBy: null,
+      hiddenProperties: [b],
+    });
+    expect(views.find((v) => v.id === other)?.groupBy).toBe(b);
+    expect(readRows(doc).get("r1")?.values).toEqual({ [a]: "kept" });
+  });
+});
+
+describe("options", () => {
+  it("cycles default colors by option count and accepts an explicit color", () => {
+    const doc = new Y.Doc();
+    const id = addProperty(doc, { name: "s", type: "select" });
+    for (let i = 0; i < optionColors.length + 1; i++) addOption(doc, id, { name: `o${i}` });
+    addOption(doc, id, { name: "custom", color: "pink" });
+    const options = readProperties(doc)[0]?.options ?? [];
+    expect(options.slice(0, optionColors.length + 1).map((o) => o.color)).toEqual([
+      ...optionColors,
+      optionColors[0],
+    ]);
+    expect(options[options.length - 1]?.color).toBe("pink");
+  });
+
+  it("updates an option", () => {
+    const doc = new Y.Doc();
+    const id = addProperty(doc, { name: "s", type: "select" });
+    const o = addOption(doc, id, { name: "a", color: "red" });
+    updateOption(doc, id, o, { name: "b" });
+    expect(readProperties(doc)[0]?.options).toEqual([{ id: o, name: "b", color: "red" }]);
+    updateOption(doc, id, o, { color: "blue" });
+    expect(readProperties(doc)[0]?.options).toEqual([{ id: o, name: "b", color: "blue" }]);
+  });
+
+  it("removing an option clears it from select and multiSelect row values", () => {
+    const doc = new Y.Doc();
+    const sel = addProperty(doc, { name: "s", type: "select" });
+    const multi = addProperty(doc, { name: "m", type: "multiSelect" });
+    const s1 = addOption(doc, sel, { name: "s1" });
+    const s2 = addOption(doc, sel, { name: "s2" });
+    const m1 = addOption(doc, multi, { name: "m1" });
+    const m2 = addOption(doc, multi, { name: "m2" });
+    setValue(doc, "r1", sel, s1);
+    setValue(doc, "r1", multi, [m1, m2]);
+    setValue(doc, "r2", sel, s2);
+    removeOption(doc, sel, s1);
+    removeOption(doc, multi, m1);
+    const rows = readRows(doc);
+    expect(rows.get("r1")?.values).toEqual({ [multi]: [m2] });
+    expect(rows.get("r2")?.values).toEqual({ [sel]: s2 });
+    expect(readProperties(doc).find((p) => p.id === sel)?.options?.map((o) => o.id)).toEqual([s2]);
+  });
+});
+
+describe("views", () => {
+  it("adds, updates and removes views in rank order", () => {
+    const doc = new Y.Doc();
+    const a = addView(doc, { name: "a", type: "table" });
+    const b = addView(doc, { name: "b", type: "board", groupBy: "p" });
+    expect(readViews(doc).map((v) => v.name)).toEqual(["a", "b"]);
+    updateView(doc, a, { name: "renamed", groupBy: "q", hiddenProperties: ["x"] });
+    expect(readViews(doc)[0]).toMatchObject({
+      name: "renamed",
+      groupBy: "q",
+      hiddenProperties: ["x"],
+    });
+    removeView(doc, b);
+    expect(readViews(doc).map((v) => v.id)).toEqual([a]);
+  });
+
+  it("stores filters and sorts", () => {
+    const doc = new Y.Doc();
+    const a = addView(doc, { name: "a", type: "table" });
+    expect(readViews(doc)[0]).toMatchObject({ filters: [], sorts: [] });
+    updateView(doc, a, {
+      filters: [{ id: "f1", propertyId: "title", op: "contains", value: "x" }],
+      sorts: [{ propertyId: "title", direction: "desc" }],
+    });
+    expect(readViews(doc)[0]).toMatchObject({
+      filters: [{ id: "f1", propertyId: "title", op: "contains", value: "x" }],
+      sorts: [{ propertyId: "title", direction: "desc" }],
+    });
+  });
+
+  it("duplicates a view right after the source", () => {
+    const doc = new Y.Doc();
+    const a = addView(doc, { name: "a", type: "board", groupBy: "p" });
+    const b = addView(doc, { name: "b", type: "table" });
+    updateView(doc, a, {
+      hiddenProperties: ["h"],
+      filters: [{ id: "f1", propertyId: "p", op: "isAnyOf", value: ["o"] }],
+      sorts: [{ propertyId: "title", direction: "asc" }],
+    });
+    const copy = duplicateView(doc, a);
+    const views = readViews(doc);
+    expect(views.map((v) => v.id)).toEqual([a, copy, b]);
+    expect(views[1]).toMatchObject({
+      name: "a copy",
+      type: "board",
+      groupBy: "p",
+      hiddenProperties: ["h"],
+      filters: [{ id: "f1", propertyId: "p", op: "isAnyOf", value: ["o"] }],
+      sorts: [{ propertyId: "title", direction: "asc" }],
+    });
+    // Editing the copy leaves the source alone.
+    updateView(doc, copy, { sorts: [] });
+    expect(readViews(doc)[0]?.sorts).toHaveLength(1);
+    // Duplicating the last view appends.
+    const last = duplicateView(doc, b);
+    expect(readViews(doc).map((v) => v.id)).toEqual([a, copy, b, last]);
+    expect(() => duplicateView(doc, "missing")).toThrow();
+  });
+});
+
+describe("rows", () => {
+  it("ensureRow appends and is idempotent", () => {
+    const doc = new Y.Doc();
+    ensureRow(doc, "a");
+    ensureRow(doc, "b");
+    const rank = readRows(doc).get("a")?.rank;
+    ensureRow(doc, "a");
+    expect(readRows(doc).get("a")?.rank).toBe(rank);
+    expect(rowOrder(doc)).toEqual(["a", "b"]);
+  });
+
+  it("setValue creates the row, and undefined deletes the key", () => {
+    const doc = new Y.Doc();
+    setValue(doc, "r", "p", "hello");
+    setValue(doc, "r", "q", 3);
+    expect(readRows(doc).get("r")?.values).toEqual({ p: "hello", q: 3 });
+    setValue(doc, "r", "p", undefined);
+    expect(readRows(doc).get("r")?.values).toEqual({ q: 3 });
+  });
+
+  it("moveRow places a row between two rows, at the end, and applies values in one update", () => {
+    const doc = new Y.Doc();
+    const status = addProperty(doc, { name: "Status", type: "status" });
+    const done = addOption(doc, status, { name: "Done" });
+    ensureRow(doc, "a");
+    ensureRow(doc, "b");
+    ensureRow(doc, "c");
+
+    let updates = 0;
+    doc.on("update", () => updates++);
+    moveRow(doc, "c", { afterId: "a", beforeId: "b", values: { [status]: done } });
+    expect(updates).toBe(1);
+    expect(rowOrder(doc)).toEqual(["a", "c", "b"]);
+    expect(readRows(doc).get("c")?.values).toEqual({ [status]: done });
+
+    moveRow(doc, "a", {});
+    expect(rowOrder(doc)).toEqual(["c", "b", "a"]);
+
+    moveRow(doc, "a", { beforeId: "c" });
+    expect(rowOrder(doc)).toEqual(["a", "c", "b"]);
+
+    moveRow(doc, "new", { afterId: "b" });
+    expect(rowOrder(doc)).toEqual(["a", "c", "b", "new"]);
+  });
+
+  it("removeRow deletes the entry", () => {
+    const doc = new Y.Doc();
+    ensureRow(doc, "a");
+    removeRow(doc, "a");
+    expect(readRows(doc).size).toBe(0);
+  });
+
+  it("converges when two docs move different rows and set different values", () => {
+    const a = new Y.Doc();
+    const prop1 = addProperty(a, { name: "p1", type: "text" });
+    const prop2 = addProperty(a, { name: "p2", type: "text" });
+    ensureRow(a, "r1");
+    ensureRow(a, "r2");
+    ensureRow(a, "r3");
+    const b = new Y.Doc();
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+
+    moveRow(a, "r3", { beforeId: "r1" });
+    setValue(a, "r1", prop1, "from a");
+    moveRow(b, "r1", {});
+    setValue(b, "r1", prop2, "from b");
+    sync(a, b);
+
+    expect(rowOrder(a)).toEqual(rowOrder(b));
+    expect(rowOrder(a)).toEqual(["r3", "r2", "r1"]);
+    expect(readRows(a).get("r1")?.values).toEqual({ [prop1]: "from a", [prop2]: "from b" });
+    expect(readRows(b)).toEqual(readRows(a));
+  });
+});
+
+describe("observeDatabase", () => {
+  it("fires for properties, views and rows until unsubscribed", () => {
+    const doc = new Y.Doc();
+    let calls = 0;
+    const off = observeDatabase(doc, () => calls++);
+    const p = addProperty(doc, { name: "a", type: "text" });
+    addView(doc, { name: "v", type: "table" });
+    setValue(doc, "r", p, "x");
+    expect(calls).toBe(3);
+    off();
+    setValue(doc, "r", p, "y");
+    expect(calls).toBe(3);
+  });
+});
+
+describe("readValue", () => {
+  const prop = (type: PropertyDefinition["type"], optionIds: string[] = []): PropertyDefinition => ({
+    id: "p",
+    name: "p",
+    type,
+    rank: "a0",
+    options: optionIds.map((id) => ({ id, name: id, color: "gray" })),
+  });
+
+  it("coerces text, url, number, date, checkbox and person", () => {
+    expect(readValue(prop("text"), "x")).toBe("x");
+    expect(readValue(prop("text"), 1)).toBeUndefined();
+    expect(readValue(prop("url"), "https://a.b")).toBe("https://a.b");
+    expect(readValue(prop("url"), null)).toBeUndefined();
+    expect(readValue(prop("number"), 4.5)).toBe(4.5);
+    expect(readValue(prop("number"), Infinity)).toBeUndefined();
+    expect(readValue(prop("number"), NaN)).toBeUndefined();
+    expect(readValue(prop("number"), "4")).toBeUndefined();
+    expect(readValue(prop("date"), "2026-12-01")).toBe("2026-12-01");
+    expect(readValue(prop("date"), "2026-12-01T10:00")).toBeUndefined();
+    expect(readValue(prop("date"), 5)).toBeUndefined();
+    expect(readValue(prop("checkbox"), true)).toBe(true);
+    expect(readValue(prop("checkbox"), false)).toBe(false);
+    expect(readValue(prop("checkbox"), "true")).toBeUndefined();
+    expect(readValue(prop("person"), ["u1", "u2"])).toEqual(["u1", "u2"]);
+    expect(readValue(prop("person"), "u1")).toBeUndefined();
+    expect(readValue(prop("person"), ["u1", 7])).toEqual(["u1"]);
+    expect(readValue(prop("person"), [])).toBeUndefined();
+  });
+
+  it("accepts select and status values only when the option exists", () => {
+    for (const type of ["select", "status"] as const) {
+      expect(readValue(prop(type, ["a", "b"]), "a")).toBe("a");
+      expect(readValue(prop(type, ["a", "b"]), "gone")).toBeUndefined();
+      expect(readValue(prop(type, ["a"]), ["a"])).toBeUndefined();
+    }
+  });
+
+  it("filters multiSelect to existing options and returns undefined when empty", () => {
+    const p = prop("multiSelect", ["a", "b"]);
+    expect(readValue(p, ["a", "gone", "b"])).toEqual(["a", "b"]);
+    expect(readValue(p, ["gone"])).toBeUndefined();
+    expect(readValue(p, [])).toBeUndefined();
+    expect(readValue(p, "a")).toBeUndefined();
+  });
+});
+
+describe("settings and complete options", () => {
+  it("marks Done as complete in the kanban template", () => {
+    const doc = new Y.Doc();
+    initDatabase(doc, { template: "kanban" });
+    const options = readProperties(doc)[0]?.options ?? [];
+    expect(options.map((o) => [o.name, o.complete === true])).toEqual([
+      ["To do", false],
+      ["In progress", false],
+      ["Done", true],
+    ]);
+  });
+
+  it("updateOption sets complete and keeps other fields", () => {
+    const doc = new Y.Doc();
+    const status = addProperty(doc, { name: "S", type: "status" });
+    const id = addOption(doc, status, { name: "Done", color: "green" });
+    updateOption(doc, status, id, { complete: true });
+    updateOption(doc, status, id, { name: "Shipped" });
+    expect(readProperties(doc)[0]?.options?.[0]).toMatchObject({ name: "Shipped", color: "green", complete: true });
+    updateOption(doc, status, id, { complete: false });
+    expect(readProperties(doc)[0]?.options?.[0]?.complete).toBe(false);
+  });
+
+  it("reads and writes the due property, with null kept distinct from missing", () => {
+    const doc = new Y.Doc();
+    expect(readDatabaseSettings(doc)).toEqual({});
+    setDueProperty(doc, "p1");
+    expect(readDatabaseSettings(doc).dueProperty).toBe("p1");
+    setDueProperty(doc, null);
+    expect(readDatabaseSettings(doc).dueProperty).toBeNull();
+  });
+
+  it("keeps unknown settings fields", () => {
+    const doc = new Y.Doc();
+    doc.getMap("settings").set("future", 7);
+    setDueProperty(doc, "p1");
+    expect(readDatabaseSettings(doc)).toMatchObject({ future: 7, dueProperty: "p1" });
+  });
+
+  it("removeProperty clears an explicit due property but keeps null", () => {
+    const doc = new Y.Doc();
+    const a = addProperty(doc, { name: "A", type: "date" });
+    setDueProperty(doc, a);
+    removeProperty(doc, a);
+    expect(readDatabaseSettings(doc).dueProperty).toBeUndefined();
+    setDueProperty(doc, null);
+    removeProperty(doc, addProperty(doc, { name: "B", type: "date" }));
+    expect(readDatabaseSettings(doc).dueProperty).toBeNull();
+  });
+
+  it("observeDatabase fires on settings changes", () => {
+    const doc = new Y.Doc();
+    let calls = 0;
+    const stop = observeDatabase(doc, () => calls++);
+    setDueProperty(doc, null);
+    stop();
+    expect(calls).toBe(1);
+  });
+
+  it("syncs settings between docs", () => {
+    const a = new Y.Doc();
+    const b = new Y.Doc();
+    setDueProperty(a, "x");
+    sync(a, b);
+    expect(readDatabaseSettings(b).dueProperty).toBe("x");
+  });
+});

@@ -1,0 +1,103 @@
+import { useEffect, useRef } from "react";
+import type * as Y from "yjs";
+import { useNavigate } from "@tanstack/react-router";
+import { Archive, Maximize2, X } from "lucide-react";
+import { updatePage, type PropertyDefinition } from "@revia/core";
+import { usePageDoc } from "../../lib/page-doc";
+import { usePage, workspaceDoc } from "../../lib/workspace";
+import { Editor, type EditorHandle } from "../Editor";
+import { PropertyList } from "./PropertyList";
+
+/** Side panel that shows a row's properties and content next to the board or table. */
+export function RowPeek({
+  rowId,
+  doc,
+  properties,
+  values,
+  onClose,
+}: {
+  rowId: string;
+  doc: Y.Doc;
+  properties: PropertyDefinition[];
+  values: Record<string, unknown>;
+  onClose: () => void;
+}) {
+  const navigate = useNavigate();
+  const page = usePage(rowId);
+  const pageDoc = usePageDoc(rowId);
+  const editorRef = useRef<EditorHandle>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Escape closes an open popover first; only close the panel when none is open.
+      if (e.key === "Escape" && !document.querySelector("[data-floating-ui-portal] > *")) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (page?.archived) onClose();
+  }, [page?.archived, onClose]);
+
+  if (!page) return null;
+
+  const button = "grid size-7 place-items-center rounded-md text-muted hover:bg-hover hover:text-fg";
+
+  return (
+    <aside
+      aria-label="Row details"
+      className="fixed inset-y-0 right-0 z-40 flex w-[min(600px,62vw)] animate-[peek-in_180ms_cubic-bezier(0.2,0,0,1)] flex-col border-l border-line-strong bg-panel shadow-[-24px_0_60px_-30px_rgba(0,0,0,0.6)]"
+    >
+      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-3">
+        <button type="button" title="Close" aria-label="Close" onClick={onClose} className={button}>
+          <X className="size-4" />
+        </button>
+        <button
+          type="button"
+          title="Open as full page"
+          aria-label="Open as full page"
+          onClick={() => void navigate({ to: "/p/$pageId", params: { pageId: rowId } })}
+          className={button}
+        >
+          <Maximize2 className="size-3.5" />
+        </button>
+        {page.isTemplate && (
+          <span className="ml-2 rounded-full border border-line-strong px-2 py-0.5 text-[11px] text-faint">Template</span>
+        )}
+        <span className="flex-1" />
+        <button
+          type="button"
+          title="Archive"
+          aria-label="Archive"
+          onClick={() => updatePage(workspaceDoc, rowId, { archived: true })}
+          className={button}
+        >
+          <Archive className="size-3.5" />
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-10 pt-8 pb-24">
+        <input
+          key={rowId}
+          autoFocus={page.title === ""}
+          value={page.title}
+          onChange={(e) => updatePage(workspaceDoc, rowId, { title: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              editorRef.current?.focus();
+            }
+          }}
+          placeholder="Untitled"
+          aria-label="Row title"
+          className="w-full bg-transparent text-[28px] leading-tight font-bold tracking-tight outline-none placeholder:text-faint"
+        />
+        <div className="mt-5 border-b border-line pb-4">
+          <PropertyList doc={doc} properties={properties} rowId={rowId} values={values} />
+        </div>
+        <div className="mt-4">{pageDoc ? <Editor key={rowId} ref={editorRef} doc={pageDoc.doc} provider={pageDoc.provider} /> : null}</div>
+      </div>
+    </aside>
+  );
+}

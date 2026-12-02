@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain guard: only install versions published at least 7 days ago.
+minimumReleaseAge: 10080
+
+# Dependencies allowed to run install scripts.
+allowBuilds:
+  esbuild: true
+  workerd: true

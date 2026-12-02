@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "revia-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "durable_objects": {
+    "bindings": [
+      // One instance per Yjs doc; partyserver routes /parties/doc-room/<docName> here.
+      { "name": "DocRoom", "class_name": "DocRoom" },
+      // Single instance that tracks docs changed since the last backup.
+      { "name": "BackupRegistry", "class_name": "BackupRegistry" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DocRoom", "BackupRegistry"] }],
+  // Hourly backup to the private data repo.
+  "triggers": { "crons": ["0 * * * *"] }
+  // Secrets (`wrangler secret put`, or `.dev.vars` locally): TICKET_SECRET,
+  // GITHUB_APP_CLIENT_ID (the backup signs its JWT with it; not secret, but
+  // deployment-specific) and GITHUB_APP_PRIVATE_KEY.
+}

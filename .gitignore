@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.local
+*.log
+.env
+.dev.vars
+.wrangler/
+target/
+.DS_Store
+.idea/
+
+# Private notes and agent config, kept out of the public repo
+/docs/
+CLAUDE.md
+.claude/

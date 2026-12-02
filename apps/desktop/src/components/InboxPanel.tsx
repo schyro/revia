@@ -1,0 +1,161 @@
+import { useNavigate } from "@tanstack/react-router";
+import { CalendarClock, FileText, X } from "lucide-react";
+import type { PageMeta } from "@revia/core";
+import { dismissDue, markAllMentionsRead, markMentionRead, useInbox, type InboxItem } from "../lib/inbox";
+import { memberAvatar, useMembers } from "../lib/members";
+import { useSession } from "../lib/session";
+import { usePages } from "../lib/workspace";
+import { formatDate } from "./database/meta";
+import { Avatar } from "./SyncBadge";
+
+type MentionItem = Extract<InboxItem, { type: "mention" }>;
+type DueItem = Extract<InboxItem, { type: "due" }>;
+
+/** "5 min ago", "Yesterday", or a date for anything older. */
+function relativeTime(at: number, now = Date.now()): string {
+  const diff = now - at;
+  const minute = 60_000;
+  if (diff < minute) return "Just now";
+  if (diff < 60 * minute) return `${Math.floor(diff / minute)} min ago`;
+  if (diff < 24 * 60 * minute) {
+    const hours = Math.floor(diff / (60 * minute));
+    return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  }
+  const date = new Date(at);
+  const today = new Date(now);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  const sameYear = date.getFullYear() === today.getFullYear();
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+}
+
+export function InboxPanel() {
+  const signedIn = useSession((s) => s.activeRepoId !== null && s.user !== null);
+  const { items, unread } = useInbox();
+  const due = items.filter((i): i is DueItem => i.type === "due");
+  const mentions = items.filter((i): i is MentionItem => i.type === "mention");
+  const hasUnreadMentions = mentions.some((m) => !m.read);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-8 text-[13px]">
+        <span className="font-medium">Inbox</span>
+        <span className="flex-1" />
+        {signedIn && (
+          <button
+            type="button"
+            onClick={markAllMentionsRead}
+            disabled={!hasUnreadMentions}
+            className="rounded-control px-2.5 py-1 text-muted hover:bg-hover hover:text-fg disabled:pointer-events-none disabled:opacity-40"
+          >
+            Mark all as read
+          </button>
+        )}
+      </header>
+
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-180 px-8 py-6">
+          {!signedIn ? (
+            <p className="py-16 text-center text-sm text-muted">The inbox needs a teamspace and a GitHub sign-in. Open a teamspace while signed in to see mentions and due dates.</p>
+          ) : items.length === 0 && unread === 0 ? (
+            <div className="py-16 text-center">
+              <p className="text-sm font-medium">You're all caught up.</p>
+              <p className="mt-1 text-[12.5px] text-faint">Mentions of you and rows due for you appear here.</p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-6">
+              {due.length > 0 && (
+                <Section title="Due">
+                  {due.map((item) => (
+                    <DueRow key={item.key} item={item} />
+                  ))}
+                </Section>
+              )}
+              {mentions.length > 0 && (
+                <Section title="Mentions">
+                  {mentions.map((item) => (
+                    <MentionRow key={item.key} item={item} />
+                  ))}
+                </Section>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-1.5 px-2.5 text-[11px] font-semibold tracking-wider text-faint uppercase">{title}</h2>
+      <div className="flex flex-col gap-0.5">{children}</div>
+    </section>
+  );
+}
+
+const rowClass = "flex min-w-0 flex-1 items-center gap-3 rounded-control px-2.5 py-2 text-left text-[13.5px] hover:bg-hover";
+
+function PageLabel({ page }: { page: PageMeta }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1 align-middle">
+      <span className="shrink-0">{page.icon ?? <FileText className="size-3.5 text-muted" />}</span>
+      <span className="truncate font-medium">{page.title || "Untitled"}</span>
+    </span>
+  );
+}
+
+function MentionRow({ item }: { item: MentionItem }) {
+  const navigate = useNavigate();
+  const members = useMembers();
+  const person = memberAvatar(members, item.by);
+
+  const open = () => {
+    markMentionRead(item.key);
+    void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } });
+  };
+
+  return (
+    <div className="group flex items-center">
+      <button type="button" onClick={open} className={rowClass}>
+        <span className={`size-1.5 shrink-0 rounded-full ${item.read ? "bg-transparent" : "bg-accent"}`} />
+        <Avatar user={person} size={22} />
+        <span className={`flex min-w-0 flex-1 items-center gap-1.5 ${item.read ? "text-muted" : "font-medium"}`}>
+          <span className="shrink-0">{person.login} mentioned you in</span>
+          <PageLabel page={item.page} />
+        </span>
+        <span className="shrink-0 text-[12px] text-faint">{relativeTime(item.at)}</span>
+      </button>
+    </div>
+  );
+}
+
+function DueRow({ item }: { item: DueItem }) {
+  const navigate = useNavigate();
+  const database = usePages().find((p) => p.id === item.databaseId);
+
+  return (
+    <div className="group flex items-center">
+      <button type="button" onClick={() => void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } })} className={rowClass}>
+        <CalendarClock className={`size-4 shrink-0 ${item.overdue ? "text-red-500" : "text-muted"}`} />
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <PageLabel page={item.page} />
+          {database && <span className="truncate text-muted">in {database.title || "Untitled"}</span>}
+        </span>
+        <span className={`shrink-0 text-[12px] ${item.overdue ? "text-red-500" : "text-faint"}`}>
+          {item.overdue ? "Overdue" : "Due today"} · {formatDate(item.date)}
+        </span>
+      </button>
+      <button
+        type="button"
+        title="Dismiss"
+        aria-label="Dismiss"
+        onClick={() => dismissDue(item.key)}
+        className="ml-1 grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+      >
+        <X className="size-4" />
+      </button>
+    </div>
+  );
+}

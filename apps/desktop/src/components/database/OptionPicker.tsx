@@ -1,0 +1,92 @@
+import { useState } from "react";
+import type * as Y from "yjs";
+import { Check, Plus, Trash } from "lucide-react";
+import { addOption, removeOption, type PropertyDefinition } from "@revia/core";
+import { OptionChip } from "./OptionChip";
+
+/** Colors for newly created options, most distinct first. */
+const newOptionColors = ["blue", "purple", "green", "orange", "pink", "yellow", "red", "brown", "gray"];
+
+/** Search, pick, create and delete options of a select-like property. */
+export function OptionPicker({
+  doc,
+  property,
+  selected,
+  onToggle,
+}: {
+  doc: Y.Doc;
+  property: PropertyDefinition;
+  selected: string[];
+  onToggle: (optionId: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const options = property.options ?? [];
+  const trimmed = query.trim();
+  const filtered = options.filter((o) => o.name.toLowerCase().includes(trimmed.toLowerCase()));
+  const exact = options.some((o) => o.name.toLowerCase() === trimmed.toLowerCase());
+
+  const create = () => {
+    if (!trimmed || exact) return;
+    const color = newOptionColors[options.length % newOptionColors.length];
+    const id = addOption(doc, property.id, { name: trimmed, color });
+    onToggle(id);
+    setQuery("");
+  };
+
+  return (
+    <div className="w-60">
+      <input
+        autoFocus
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          if (filtered[0] && trimmed) onToggle(filtered[0].id);
+          else create();
+        }}
+        placeholder={options.length ? "Search or create…" : "Type to create an option…"}
+        className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none placeholder:text-faint focus:border-accent"
+      />
+      <div className="max-h-64 overflow-y-auto">
+        {filtered.map((option) => (
+          <div
+            key={option.id}
+            role="option"
+            aria-selected={selected.includes(option.id)}
+            onClick={() => onToggle(option.id)}
+            className="group flex cursor-pointer items-center gap-2 rounded-[8px] px-2 py-1.5 hover:bg-hover"
+          >
+            <span className="min-w-0 flex-1">
+              <OptionChip color={option.color} dot={property.type === "status"}>
+                {option.name}
+              </OptionChip>
+            </span>
+            {selected.includes(option.id) && <Check className="size-3.5 text-accent" />}
+            <button
+              type="button"
+              title="Delete option"
+              aria-label={`Delete option ${option.name}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                removeOption(doc, property.id, option.id);
+              }}
+              className="hidden size-5 place-items-center rounded text-faint group-hover:grid hover:text-danger"
+            >
+              <Trash className="size-3" />
+            </button>
+          </div>
+        ))}
+        {trimmed && !exact && (
+          <button
+            type="button"
+            onClick={create}
+            className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-[13px] text-muted hover:bg-hover"
+          >
+            <Plus className="size-3.5" /> Create <OptionChip color="gray">{trimmed}</OptionChip>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

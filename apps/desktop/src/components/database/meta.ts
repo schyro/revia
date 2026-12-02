@@ -1,0 +1,57 @@
+import {
+  Calendar,
+  CircleChevronDown,
+  CircleDashed,
+  Hash,
+  Link,
+  SquareCheck,
+  Tags,
+  Type,
+  User,
+} from "lucide-react";
+import type { PropertyType } from "@revia/core";
+
+/** Hex per option color name; chips tint these so they work in both themes. */
+const optionHex: Record<string, string> = {
+  gray: "#8b93a3",
+  brown: "#a1795b",
+  orange: "#f08a3c",
+  yellow: "#dba514",
+  green: "#22b07d",
+  blue: "#3b82f6",
+  purple: "#8b5cf6",
+  pink: "#ec4899",
+  red: "#ef4444",
+};
+
+export function colorHex(color: string): string {
+  return optionHex[color] ?? optionHex.gray!;
+}
+
+export const propertyTypeMeta: Record<PropertyType, { label: string; Icon: typeof Type }> = {
+  text: { label: "Text", Icon: Type },
+  number: { label: "Number", Icon: Hash },
+  select: { label: "Select", Icon: CircleChevronDown },
+  multiSelect: { label: "Multi-select", Icon: Tags },
+  status: { label: "Status", Icon: CircleDashed },
+  date: { label: "Date", Icon: Calendar },
+  person: { label: "Person", Icon: User },
+  checkbox: { label: "Checkbox", Icon: SquareCheck },
+  url: { label: "URL", Icon: Link },
+};
+
+/** Types offered in the UI. Person needs a teamspace (its members come from the data repo). */
+export function selectableTypes(inTeamspace: boolean): PropertyType[] {
+  const types: PropertyType[] = ["text", "number", "select", "multiSelect", "status", "date", "checkbox", "url"];
+  return inTeamspace ? [...types.slice(0, 6), "person", ...types.slice(6)] : types;
+}
+
+export const isOptionType = (type: PropertyType) => type === "select" || type === "multiSelect" || type === "status";
+
+export function formatDate(value: string): string {
+  const [y, m, d] = value.split("-").map(Number);
+  if (!y || !m || !d) return value;
+  const date = new Date(y, m - 1, d);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+}

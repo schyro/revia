@@ -1,0 +1,59 @@
+import { useEffect, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
+
+const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+
+export type AvailableUpdate = {
+  version: string;
+  notes: string | undefined;
+  /** Downloads and installs the update, then restarts the app. */
+  install: (onProgress?: (fraction: number | null) => void) => Promise<void>;
+};
+
+/**
+ * Asks the release endpoint for a newer version. Only release builds have the
+ * updater configured (CI passes `plugins.updater` to `tauri build`); elsewhere the
+ * plugin is not registered and this returns null.
+ */
+export async function checkForUpdate(): Promise<AvailableUpdate | null> {
+  if (!isTauri() || import.meta.env.DEV) return null;
+  try {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const update = await check();
+    if (!update) return null;
+    return {
+      version: update.version,
+      notes: update.body,
+      install: async (onProgress) => {
+        let total = 0;
+        let done = 0;
+        await update.downloadAndInstall((event) => {
+          if (event.event === "Started") total = event.data.contentLength ?? 0;
+          if (event.event === "Progress") done += event.data.chunkLength;
+          onProgress?.(total > 0 ? done / total : null);
+        });
+        const { relaunch } = await import("@tauri-apps/plugin-process");
+        await relaunch();
+      },
+    };
+  } catch (error) {
+    console.warn("Update check failed", error);
+    return null;
+  }
+}
+
+/** The newest available update, checked at start and every few hours. */
+export function useAvailableUpdate(): AvailableUpdate | null {
+  const [update, setUpdate] = useState<AvailableUpdate | null>(null);
+  useEffect(() => {
+    let active = true;
+    const run = () => void checkForUpdate().then((found) => active && found && setUpdate(found));
+    run();
+    const timer = window.setInterval(run, CHECK_EVERY_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+  return update;
+}

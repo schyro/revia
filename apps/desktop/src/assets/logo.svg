@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Two interlocking rounded L shapes, 180° symmetric, with a square hole in the middle. -->
+  <rect x="40" y="116" width="152" height="280" fill="#4331cc"/>
+  <rect x="320" y="116" width="152" height="280" fill="#7868e6"/>
+  <rect x="40" y="40" width="432" height="152" rx="76" fill="#4331cc"/>
+  <rect x="40" y="320" width="432" height="152" rx="76" fill="#7868e6"/>
+</svg>

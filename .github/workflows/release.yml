@@ -1,0 +1,89 @@
+# Builds the Windows installer on a version tag (v<version from tauri.conf.json>)
+# and attaches it, its updater signature and latest.json to a draft GitHub Release.
+# Publishing the draft makes it the update that installed apps pick up.
+#
+# Repository settings (Settings > Secrets and variables > Actions):
+#   variables: REVIA_RELAY_URL, REVIA_GITHUB_CLIENT_ID, UPDATER_PUBKEY
+#   secrets:   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Check the tag against the app version
+        shell: bash
+        run: |
+          conf=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/desktop/src-tauri/Cargo.toml | head -1)
+          npm=$(node -p "require('./apps/desktop/package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$conf" ] || [ "$cargo" != "$conf" ] || [ "$npm" != "$conf" ]; then
+            echo "Tag $GITHUB_REF_NAME, tauri.conf.json $conf, Cargo.toml $cargo and package.json $npm must agree."
+            exit 1
+          fi
+
+      - name: Check the repository settings
+        shell: bash
+        env:
+          RELAY: ${{ vars.REVIA_RELAY_URL }}
+          CLIENT_ID: ${{ vars.REVIA_GITHUB_CLIENT_ID }}
+          PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for name in RELAY CLIENT_ID PUBKEY SIGNING_KEY; do
+            if [ -z "${!name}" ]; then echo "Missing repository setting for $name"; missing=1; fi
+          done
+          exit $missing
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./apps/desktop/src-tauri -> target"
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Write the updater config
+        shell: bash
+        env:
+          PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+          ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+        run: |
+          node -e '
+            const config = {
+              bundle: { createUpdaterArtifacts: true },
+              plugins: { updater: { pubkey: process.env.PUBKEY, endpoints: [process.env.ENDPOINT], windows: { installMode: "passive" } } },
+            };
+            require("fs").writeFileSync("apps/desktop/src-tauri/tauri.release.conf.json", JSON.stringify(config, null, 2));
+          '
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VITE_RELAY_URL: ${{ vars.REVIA_RELAY_URL }}
+          REVIA_GITHUB_CLIENT_ID: ${{ vars.REVIA_GITHUB_CLIENT_ID }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: corepack pnpm tauri
+          args: --config src-tauri/tauri.release.conf.json
+          tagName: v__VERSION__
+          releaseName: Revia v__VERSION__
+          releaseBody: Download the installer below. Installed apps update themselves once this release is published.
+          releaseDraft: true
+          prerelease: false

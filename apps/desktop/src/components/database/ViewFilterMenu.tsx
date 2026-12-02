@@ -1,0 +1,288 @@
+import type { ReactNode } from "react";
+import type * as Y from "yjs";
+import { ListFilter, Plus, X } from "lucide-react";
+import {
+  filterOps,
+  TITLE_PROPERTY,
+  updateView,
+  type DatabaseView,
+  type PropertyDefinition,
+  type ViewFilter,
+} from "@revia/core";
+import { memberAvatar, useMembers } from "../../lib/members";
+import { Avatar } from "../SyncBadge";
+import { DatePicker } from "../ui/DatePicker";
+import { Popover } from "../ui/Popover";
+import { OptionChip } from "./OptionChip";
+
+/** Native select styled like the other inputs in the view menus. */
+export function MiniSelect({
+  value,
+  onChange,
+  label,
+  className = "",
+  children,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <select
+      value={value}
+      aria-label={label}
+      onChange={(e) => onChange(e.target.value)}
+      className={`min-w-0 rounded-[8px] border border-line bg-panel px-2 py-1.5 text-[13px] outline-none focus:border-accent ${className}`}
+    >
+      {children}
+    </select>
+  );
+}
+
+/** Toolbar button that shows a count in the accent color when active. */
+export function ToolbarCount({
+  label,
+  count,
+  icon,
+  props,
+}: {
+  label: string;
+  count: number;
+  icon: ReactNode;
+  props: Record<string, unknown>;
+}) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={`mb-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] hover:bg-hover ${
+        count > 0 ? "text-accent" : "text-muted hover:text-fg"
+      }`}
+    >
+      {icon} {label}
+      {count > 0 && <span className="font-semibold">{count}</span>}
+    </button>
+  );
+}
+
+type Target = { id: string; name: string; type: PropertyDefinition["type"] | "title"; property?: PropertyDefinition };
+
+function targetsOf(properties: PropertyDefinition[]): Target[] {
+  return [
+    { id: TITLE_PROPERTY, name: "Title", type: "title" },
+    ...properties.map((p) => ({ id: p.id, name: p.name || "Untitled", type: p.type, property: p })),
+  ];
+}
+
+export function ViewFilterMenu({
+  doc,
+  view,
+  properties,
+}: {
+  doc: Y.Doc;
+  view: DatabaseView;
+  properties: PropertyDefinition[];
+}) {
+  const targets = targetsOf(properties);
+  const write = (filters: ViewFilter[]) => updateView(doc, view.id, { filters });
+  const patch = (id: string, change: Partial<ViewFilter>) =>
+    write(view.filters.map((f) => (f.id === id ? { ...f, ...change } : f)));
+
+  const add = () => {
+    const first = targets[0]!;
+    write([...view.filters, { id: crypto.randomUUID(), propertyId: first.id, op: filterOps(first.type)[0]!.op }]);
+  };
+
+  return (
+    <Popover
+      placement="bottom-end"
+      trigger={(props) => (
+        <ToolbarCount label="Filter" count={view.filters.length} icon={<ListFilter className="size-3.5" />} props={props} />
+      )}
+    >
+      {() => (
+        <div className="w-[400px] p-1">
+          {view.filters.length === 0 && (
+            <p className="px-2 py-1.5 text-[12.5px] text-faint">No filters. Rows must match every filter.</p>
+          )}
+          {view.filters.map((filter) => {
+            const target = targets.find((t) => t.id === filter.propertyId);
+            const ops = target ? filterOps(target.type) : [];
+            const op = ops.find((o) => o.op === filter.op);
+            return (
+              <div key={filter.id} className="mb-1 rounded-[8px] border border-line p-1.5">
+                <div className="flex items-center gap-1.5">
+                  <MiniSelect
+                    label="Filter property"
+                    className="flex-1"
+                    value={target ? target.id : ""}
+                    onChange={(id) => {
+                      const next = targets.find((t) => t.id === id)!;
+                      patch(filter.id, { propertyId: id, op: filterOps(next.type)[0]!.op, value: undefined });
+                    }}
+                  >
+                    {!target && <option value="">Deleted property</option>}
+                    {targets.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </MiniSelect>
+                  <MiniSelect
+                    label="Filter operator"
+                    className="flex-1"
+                    value={op ? op.op : ""}
+                    onChange={(value) =>
+                      patch(filter.id, {
+                        op: value,
+                        ...(ops.find((o) => o.op === value)?.needsValue ? {} : { value: undefined }),
+                      })
+                    }
+                  >
+                    {!op && <option value="">{filter.op}</option>}
+                    {ops.map((o) => (
+                      <option key={o.op} value={o.op}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </MiniSelect>
+                  <button
+                    type="button"
+                    title="Remove filter"
+                    aria-label="Remove filter"
+                    onClick={() => write(view.filters.filter((f) => f.id !== filter.id))}
+                    className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-danger"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+                {target && op?.needsValue && (
+                  <div className="mt-1.5">
+                    <FilterValue target={target} value={filter.value} onChange={(value) => patch(filter.id, { value })} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            onClick={add}
+            className="flex w-full items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-left text-[13px] text-muted hover:bg-hover hover:text-fg"
+          >
+            <Plus className="size-3.5" /> Add filter
+          </button>
+        </div>
+      )}
+    </Popover>
+  );
+}
+
+const inputClass =
+  "w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none placeholder:text-faint focus:border-accent";
+
+function toggled(list: unknown, id: string): string[] {
+  const current = Array.isArray(list) ? list.filter((v): v is string => typeof v === "string") : [];
+  return current.includes(id) ? current.filter((v) => v !== id) : [...current, id];
+}
+
+function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={`flex items-center gap-1.5 rounded-[8px] border px-1 py-0.5 text-[12.5px] ${
+        selected ? "border-accent bg-hover" : "border-transparent hover:bg-hover"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function FilterValue({
+  target,
+  value,
+  onChange,
+}: {
+  target: Target;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const members = useMembers();
+  const { type, property } = target;
+
+  if (type === "title" || type === "text" || type === "url") {
+    return (
+      <input
+        value={typeof value === "string" ? value : ""}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Value"
+        aria-label="Filter value"
+        className={inputClass}
+      />
+    );
+  }
+  if (type === "number") {
+    return (
+      <input
+        type="number"
+        value={typeof value === "number" ? value : ""}
+        onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+        placeholder="Value"
+        aria-label="Filter value"
+        className={inputClass}
+      />
+    );
+  }
+  if (type === "select" || type === "status" || type === "multiSelect") {
+    const options = property?.options ?? [];
+    if (options.length === 0) return <p className="px-1 text-[12.5px] text-faint">This property has no options yet.</p>;
+    const selected = Array.isArray(value) ? value : [];
+    return (
+      <div className="flex flex-wrap gap-1">
+        {options.map((o) => (
+          <Choice key={o.id} selected={selected.includes(o.id)} onClick={() => onChange(toggled(value, o.id))}>
+            <OptionChip color={o.color} dot={type === "status"}>
+              {o.name}
+            </OptionChip>
+          </Choice>
+        ))}
+      </div>
+    );
+  }
+  if (type === "person") {
+    const selected = Array.isArray(value) ? value : [];
+    return (
+      <div className="flex flex-wrap gap-1">
+        <Choice selected={selected.includes("me")} onClick={() => onChange(toggled(value, "me"))}>
+          <span className="px-1 font-medium">Me</span>
+        </Choice>
+        {members.map((m) => {
+          const id = String(m.id);
+          return (
+            <Choice key={id} selected={selected.includes(id)} onClick={() => onChange(toggled(value, id))}>
+              <Avatar user={memberAvatar(members, id)} size={18} />
+              <span className="pr-1">{m.login}</span>
+            </Choice>
+          );
+        })}
+      </div>
+    );
+  }
+  if (type === "date") {
+    return (
+      <div className="flex items-center gap-1.5">
+        <Choice selected={value === "today"} onClick={() => onChange(value === "today" ? undefined : "today")}>
+          <span className="px-1 font-medium">Today</span>
+        </Choice>
+        <div className="min-w-0 flex-1 rounded-[8px] border border-line">
+          <DatePicker value={typeof value === "string" && value !== "today" ? value : undefined} onChange={onChange} />
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
