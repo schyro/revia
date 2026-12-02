@@ -133,7 +133,7 @@ function Calendar({ value, onPick }: { value: string | undefined; onPick: (value
               onClick={() => onPick(c.key)}
               className={`grid size-8 place-items-center rounded-[8px] text-[13px] ${
                 isSelected
-                  ? "bg-accent-gradient text-white"
+                  ? "bg-accent-gradient text-on-accent"
                   : `hover:bg-hover ${c.inMonth ? "text-fg" : "text-faint"}`
               } ${isToday ? "ring-1 ring-accent" : ""}`}
             >

@@ -9,9 +9,9 @@ import { useReminderClock } from "../lib/inbox";
 import { backfillIndex } from "../lib/search-index";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { activeTeamspace, getTicket, loadRelay, loadUser, userColor, useSession } from "../lib/session";
-import { useApplyTheme } from "../lib/theme";
 import { openWorkspace, usePages, useWorkspaceReady, workspaceDoc, workspaceProvider } from "../lib/workspace";
 import { MoveLocalNotesPrompt } from "./MoveLocalNotesDialog";
+import { AppSettings } from "./settings/AppSettings";
 import { Sidebar } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
 
@@ -22,7 +22,6 @@ import { WindowControls } from "./WindowControls";
  * relay or a user, a teamspace opens local-only from disk.
  */
 export function AppLayout() {
-  useApplyTheme();
   const activeRepoId = useSession((s) => s.activeRepoId);
   const user = useSession((s) => s.user);
   const userLoaded = useSession((s) => s.userLoaded);
@@ -53,7 +52,13 @@ export function AppLayout() {
     setOpenedKey(key);
   }, [key, userLoaded, relayLoaded, user, relayUrl]);
 
-  return openedKey === key ? <Workspace key={key} /> : null;
+  return (
+    <>
+      {openedKey === key ? <Workspace key={key} /> : null}
+      {/* Outside the workspace, so signing in or out from it keeps the settings state. */}
+      <AppSettings />
+    </>
+  );
 }
 
 function Workspace() {

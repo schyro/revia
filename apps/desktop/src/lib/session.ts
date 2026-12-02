@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { authStatus, relayConfig, relayTicket, type GithubUser, type RelayConfig } from "./auth-api";
+import { authSignOut, authStatus, relayConfig, relayTicket, type GithubUser, type RelayConfig } from "./auth-api";
 
 /** A teamspace is a private data repo, identified by its numeric GitHub id. */
 export type Teamspace = { repoId: number; fullName: string };
@@ -158,6 +158,14 @@ export function clearTickets() {
   ticketGeneration++;
   tickets.clear();
   pendingTickets.clear();
+}
+
+/** Signs out of GitHub on this device. The browser sync-test user cannot sign out. */
+export async function signOut(): Promise<void> {
+  if (devMode) return;
+  await authSignOut();
+  clearTickets();
+  useSession.getState().setUser(null);
 }
 
 /** Stable, pleasant cursor color per user id. */

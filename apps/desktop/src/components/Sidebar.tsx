@@ -1,18 +1,17 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useInbox } from "../lib/inbox";
-import { ChevronRight, FileText, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, Monitor, Moon, Plus, Search, SquareKanban, Sun } from "lucide-react";
+import { ChevronRight, FileText, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, Plus, Search, Settings, SquareKanban } from "lucide-react";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { createDatabase } from "../lib/database";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
 import { createPage } from "@revia/core";
-import { useThemeStore, type ThemePreference } from "../lib/theme";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { createPageTemplate, instantiate, pageTemplatesOf } from "../lib/templates";
 import { undoableTree } from "../lib/undo";
-import { authSignOut } from "../lib/auth-api";
-import { clearTickets, currentUserId, devMode, userColor, useSession } from "../lib/session";
+import { currentUserId, signOut, userColor, useSession } from "../lib/session";
 import { PageTree, TreeNode } from "./PageTree";
+import { appSettingsHint, openAppSettings } from "./settings/AppSettings";
 import { SignInDialog } from "./SignInDialog";
 import { Avatar } from "./SyncBadge";
 import { TeamspaceSwitcher } from "./TeamspaceSwitcher";
@@ -134,8 +133,20 @@ export function Sidebar() {
 
       <div className="flex flex-col gap-2 border-t border-line p-3">
         <UpdateBanner />
-        <AccountRow />
-        <ThemeSwitch />
+        <div className="flex items-center gap-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <AccountRow />
+          </div>
+          <button
+            type="button"
+            onClick={() => openAppSettings()}
+            title={`Settings (${appSettingsHint})`}
+            aria-label="Settings"
+            className="grid size-8 shrink-0 place-items-center rounded-control text-muted hover:bg-hover hover:text-fg"
+          >
+            <Settings className="size-4" />
+          </button>
+        </div>
       </div>
     </aside>
   );
@@ -203,7 +214,7 @@ function InboxLink() {
       <InboxIcon className="size-4" />
       <span className="flex-1">Inbox</span>
       {unread > 0 && (
-        <span className="rounded-full bg-accent px-1.5 text-[11px] leading-4.5 font-medium text-white">{unread > 99 ? "99+" : unread}</span>
+        <span className="rounded-full bg-accent px-1.5 text-[11px] leading-4.5 font-medium text-on-accent">{unread > 99 ? "99+" : unread}</span>
       )}
     </Link>
   );
@@ -212,7 +223,6 @@ function InboxLink() {
 /** Signed-in GitHub account with sign-out, or a sign-in button. */
 function AccountRow() {
   const user = useSession((s) => s.user);
-  const setUser = useSession((s) => s.setUser);
   const [signingIn, setSigningIn] = useState(false);
 
   if (!user) {
@@ -245,47 +255,12 @@ function AccountRow() {
           danger
           onClick={() => {
             close();
-            if (devMode) return;
-            void authSignOut().then(() => {
-              clearTickets();
-              setUser(null);
-            });
+            signOut().catch((error: unknown) => console.error("Sign-out failed", error));
           }}
         >
           <LogOut className="size-3.5" /> Sign out
         </MenuItem>
       )}
     </Popover>
-  );
-}
-
-const themeOptions: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
-  { value: "system", label: "System", Icon: Monitor },
-  { value: "light", label: "Light", Icon: Sun },
-  { value: "dark", label: "Dark", Icon: Moon },
-];
-
-function ThemeSwitch() {
-  const preference = useThemeStore((s) => s.preference);
-  const setPreference = useThemeStore((s) => s.setPreference);
-
-  return (
-    <div className="grid grid-cols-3 gap-1 rounded-control border border-line bg-panel p-1" role="radiogroup" aria-label="Theme">
-      {themeOptions.map(({ value, label, Icon }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={preference === value}
-          title={label}
-          onClick={() => setPreference(value)}
-          className={`grid place-items-center rounded-[7px] py-1.5 transition-colors hover:text-fg ${
-            preference === value ? "bg-panel-2 text-fg shadow-[inset_0_0_0_1px_var(--line-strong)]" : "text-muted"
-          }`}
-        >
-          <Icon className="size-3.5" />
-        </button>
-      ))}
-    </div>
   );
 }

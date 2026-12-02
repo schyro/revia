@@ -58,7 +58,7 @@ function CheckBox({ checked, onClick }: { checked: boolean; onClick?: () => void
       aria-checked={checked}
       onClick={onClick}
       className={`grid size-4 place-items-center rounded-[5px] border ${
-        checked ? "border-transparent bg-accent text-white" : "border-line-strong bg-panel"
+        checked ? "border-transparent bg-accent text-on-accent" : "border-line-strong bg-panel"
       }`}
     >
       {checked && <Check className="size-3" strokeWidth={3} />}

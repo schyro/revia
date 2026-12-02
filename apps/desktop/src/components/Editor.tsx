@@ -7,7 +7,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import { syncTarget, waitForSync } from "../lib/docs";
 import { useSession } from "../lib/session";
-import { useResolvedTheme } from "../lib/theme";
+import { useThemeMode } from "../lib/appearance";
 import { MentionMenu } from "./editor/MentionMenu";
 import { editorSchema } from "./editor/schema";
 
@@ -66,7 +66,7 @@ function useSafeToMount(doc: Y.Doc, provider: YProvider | null): boolean {
 }
 
 function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider | null; ref?: Ref<EditorHandle> }) {
-  const theme = useResolvedTheme();
+  const theme = useThemeMode();
   const me = syncTarget()?.user;
   const editor = useCreateBlockNote(
     {

@@ -1,10 +1,13 @@
 @import "tailwindcss";
 
-/* Theme is resolved in JS (system / light / dark) and written to <html data-theme>. */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Appearance is resolved in JS (src/lib/appearance.ts and index.html) and written to
+   <html data-theme data-mode data-text-size data-page-width>. Every palette defines
+   every token; an element with its own data-theme (the theme previews) gets that palette. */
+@custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
 
 /* ---------- Daylight (light) ---------- */
-:root {
+:root,
+[data-theme="daylight"] {
   --bg: #f5f6fa;
   --surface: #f9fafc;
   --panel: #ffffff;
@@ -17,6 +20,7 @@
   --faint: #9aa0ae;
   --accent: #5566ff;
   --accent-2: #a55cf0;
+  --on-accent: #ffffff;
   --danger: #dc2626;
   --glow:
     radial-gradient(900px 420px at 85% -10%, rgba(120, 140, 255, 0.16), transparent 60%),
@@ -26,8 +30,32 @@
   color-scheme: light;
 }
 
+/* ---------- Paper (warm light) ---------- */
+[data-theme="paper"] {
+  --bg: #f3efe7;
+  --surface: #f7f4ee;
+  --panel: #fffdf8;
+  --panel-2: #efeae0;
+  --hover: rgba(60, 40, 20, 0.055);
+  --line: rgba(60, 40, 20, 0.1);
+  --line-strong: rgba(60, 40, 20, 0.17);
+  --text: #2b251e;
+  --muted: #6e6457;
+  --faint: #a2978a;
+  --accent: #a94f27;
+  --accent-2: #b8682c;
+  --on-accent: #ffffff;
+  --danger: #c62828;
+  --glow:
+    radial-gradient(900px 420px at 85% -10%, rgba(214, 160, 90, 0.14), transparent 60%),
+    radial-gradient(700px 420px at 0% 110%, rgba(190, 120, 90, 0.08), transparent 60%);
+  --hero: linear-gradient(135deg, rgba(169, 79, 39, 0.08), rgba(184, 104, 44, 0.05) 50%, rgba(120, 140, 90, 0.04));
+  --shadow: 0 1px 2px rgba(60, 40, 20, 0.05), 0 8px 24px -12px rgba(60, 40, 20, 0.14);
+  color-scheme: light;
+}
+
 /* ---------- Midnight (dark) ---------- */
-[data-theme="dark"] {
+[data-theme="midnight"] {
   --bg: #090b0f;
   --surface: #0d1015;
   --panel: #11141a;
@@ -40,6 +68,7 @@
   --faint: #5d6472;
   --accent: #5b7cff;
   --accent-2: #9b6bff;
+  --on-accent: #ffffff;
   --danger: #f87171;
   --glow:
     radial-gradient(1100px 500px at 85% -10%, rgba(76, 104, 255, 0.14), transparent 60%),
@@ -47,6 +76,72 @@
   --hero: linear-gradient(135deg, rgba(91, 124, 255, 0.12), rgba(155, 107, 255, 0.06) 50%, transparent);
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
+}
+
+/* ---------- Dusk (soft dark) ---------- */
+[data-theme="dusk"] {
+  --bg: #1a1d25;
+  --surface: #1f232c;
+  --panel: #242833;
+  --panel-2: #2a2f3b;
+  --hover: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.13);
+  --text: #e2e5ec;
+  --muted: #9aa1b1;
+  --faint: #697184;
+  --accent: #7aa2f7;
+  --accent-2: #b392f0;
+  --on-accent: #10131b;
+  --danger: #f7768e;
+  --glow:
+    radial-gradient(1100px 500px at 85% -10%, rgba(122, 162, 247, 0.1), transparent 60%),
+    radial-gradient(800px 500px at 0% 110%, rgba(179, 146, 240, 0.06), transparent 60%);
+  --hero: linear-gradient(135deg, rgba(122, 162, 247, 0.12), rgba(179, 146, 240, 0.07) 50%, transparent);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* ---------- Forest (green dark) ---------- */
+[data-theme="forest"] {
+  --bg: #0c1310;
+  --surface: #101915;
+  --panel: #141e19;
+  --panel-2: #19251f;
+  --hover: rgba(230, 255, 240, 0.045);
+  --line: rgba(220, 255, 235, 0.07);
+  --line-strong: rgba(220, 255, 235, 0.12);
+  --text: #e3ece6;
+  --muted: #8ea295;
+  --faint: #5d7065;
+  --accent: #3ecf8e;
+  --accent-2: #2bb5a8;
+  --on-accent: #052015;
+  --danger: #f87171;
+  --glow:
+    radial-gradient(1100px 500px at 85% -10%, rgba(62, 207, 142, 0.1), transparent 60%),
+    radial-gradient(800px 500px at 0% 110%, rgba(43, 181, 168, 0.06), transparent 60%);
+  --hero: linear-gradient(135deg, rgba(62, 207, 142, 0.11), rgba(43, 181, 168, 0.06) 50%, transparent);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+/* ---------- Page content size and width ---------- */
+:root {
+  --page-text: 15px;
+  --page-title: 38px;
+  --page-width: 48rem;
+}
+[data-text-size="small"] {
+  --page-text: 14px;
+  --page-title: 34px;
+}
+[data-text-size="large"] {
+  --page-text: 17px;
+  --page-title: 42px;
+}
+[data-page-width="full"] {
+  --page-width: none;
 }
 
 @theme inline {
@@ -63,6 +158,7 @@
   --color-faint: var(--faint);
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
+  --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
   --radius-card: 14px;
   --radius-control: 10px;
@@ -183,7 +279,7 @@ body {
   --bn-colors-tooltip-background: var(--panel-2);
   --bn-colors-hovered-text: var(--text);
   --bn-colors-hovered-background: var(--hover);
-  --bn-colors-selected-text: #ffffff;
+  --bn-colors-selected-text: var(--on-accent);
   --bn-colors-selected-background: var(--accent);
   --bn-colors-disabled-text: var(--faint);
   --bn-colors-disabled-background: var(--panel);
@@ -196,6 +292,6 @@ body {
 
 .revia-editor .bn-editor {
   padding-inline: 0;
-  font-size: 15px;
+  font-size: var(--page-text);
   line-height: 1.65;
 }

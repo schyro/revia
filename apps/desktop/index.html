@@ -5,6 +5,29 @@
     <link rel="icon" type="image/svg+xml" href="./src/assets/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <title>Revia</title>
+    <script>
+      // Applies the appearance preferences before the first paint, so the window never
+      // shows the wrong theme. Mirrors src/lib/appearance.ts, which takes over once loaded.
+      (function () {
+        var modes = { daylight: "light", paper: "light", midnight: "dark", dusk: "dark", forest: "dark" };
+        var state = {};
+        try {
+          var saved = JSON.parse(localStorage.getItem("revia-appearance") || "null");
+          state = (saved && saved.state) || {};
+          if (!saved) {
+            var legacy = JSON.parse(localStorage.getItem("revia-theme") || "null");
+            state = { theme: { light: "daylight", dark: "midnight" }[legacy && legacy.state && legacy.state.preference] };
+          }
+        } catch (e) {}
+        var theme = modes[state.theme] ? state.theme : null;
+        if (!theme) theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "daylight";
+        var root = document.documentElement.dataset;
+        root.theme = theme;
+        root.mode = modes[theme];
+        root.textSize = state.textSize === "small" || state.textSize === "large" ? state.textSize : "default";
+        root.pageWidth = state.pageWidth === "full" ? "full" : "default";
+      })();
+    </script>
   </head>
 
   <body>

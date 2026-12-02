@@ -5,6 +5,8 @@ import "@fontsource-variable/inter";
 import "./styles/app.css";
 import { router } from "./router";
 import { installNativeFeel } from "./lib/native-feel";
+// Applies the stored theme and text settings before the first render.
+import "./lib/appearance";
 
 installNativeFeel();
 

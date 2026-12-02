@@ -1,0 +1,94 @@
+import { useEffect, useState } from "react";
+import { Cloud, Info, Keyboard, Palette, type LucideIcon } from "lucide-react";
+import { Modal } from "../ui/Dialog";
+import { SignInDialog } from "../SignInDialog";
+import { AboutSettings } from "./AboutSettings";
+import { AccountSettings } from "./AccountSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { ShortcutsSettings } from "./ShortcutsSettings";
+
+export type AppSettingsTab = "appearance" | "account" | "shortcuts" | "about";
+
+const OPEN_EVENT = "revia:open-app-settings";
+
+const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
+export const appSettingsHint = isMac ? "⌘," : "Ctrl+,";
+
+/** Opens the app settings from anywhere, optionally on a given tab. */
+export function openAppSettings(tab: AppSettingsTab = "appearance"): void {
+  window.dispatchEvent(new CustomEvent<AppSettingsTab>(OPEN_EVENT, { detail: tab }));
+}
+
+const tabs: { id: AppSettingsTab; label: string; Icon: LucideIcon }[] = [
+  { id: "appearance", label: "Appearance", Icon: Palette },
+  { id: "account", label: "Account and sync", Icon: Cloud },
+  { id: "shortcuts", label: "Shortcuts", Icon: Keyboard },
+  { id: "about", label: "About", Icon: Info },
+];
+
+/**
+ * App-level settings (per device), opened from the sidebar gear or Ctrl+, (Cmd+, on
+ * macOS). Not to be confused with a board view's settings panel. Mount once.
+ */
+export function AppSettings() {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<AppSettingsTab>("appearance");
+  const [signingIn, setSigningIn] = useState(false);
+
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      setTab((event as CustomEvent<AppSettingsTab>).detail);
+      setOpen(true);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey || event.key !== ",") return;
+      event.preventDefault();
+      setOpen(true);
+    };
+    window.addEventListener(OPEN_EVENT, onOpen);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener(OPEN_EVENT, onOpen);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  // Sign-in is a dialog of its own; settings close first so the two never stack.
+  const signIn = () => {
+    setOpen(false);
+    setSigningIn(true);
+  };
+
+  return (
+    <>
+      <Modal open={open} onClose={() => setOpen(false)} label="Settings" width={720}>
+        <div className="flex h-[500px] max-h-[calc(100vh-48px)]">
+          <nav className="flex w-48 shrink-0 flex-col gap-0.5 border-r border-line bg-surface p-2" aria-label="Settings sections">
+            <div className="px-2.5 pt-2 pb-2 text-[11px] font-semibold tracking-wider text-faint uppercase">Settings</div>
+            {tabs.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={tab === id ? "page" : undefined}
+                onClick={() => setTab(id)}
+                className={`flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13px] ${
+                  tab === id ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
+                }`}
+              >
+                <Icon className="size-4" />
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="min-w-0 flex-1 overflow-y-auto px-7 pt-6 pb-6">
+            {tab === "appearance" && <AppearanceSettings />}
+            {tab === "account" && <AccountSettings onSignIn={signIn} />}
+            {tab === "shortcuts" && <ShortcutsSettings />}
+            {tab === "about" && <AboutSettings />}
+          </div>
+        </div>
+      </Modal>
+      <SignInDialog open={signingIn} onClose={() => setSigningIn(false)} />
+    </>
+  );
+}

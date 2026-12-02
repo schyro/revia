@@ -10,32 +10,41 @@ export type AvailableUpdate = {
   install: (onProgress?: (fraction: number | null) => void) => Promise<void>;
 };
 
+/** True in installed release builds, the only place the updater plugin is configured. */
+export const updatesSupported = isTauri() && !import.meta.env.DEV;
+
 /**
  * Asks the release endpoint for a newer version. Only release builds have the
  * updater configured (CI passes `plugins.updater` to `tauri build`); elsewhere the
- * plugin is not registered and this returns null.
+ * plugin is not registered and this returns null. Also returns null when the check
+ * succeeded and there is no update; throws when the check itself fails.
  */
+export async function findUpdate(): Promise<AvailableUpdate | null> {
+  if (!updatesSupported) return null;
+  const { check } = await import("@tauri-apps/plugin-updater");
+  const update = await check();
+  if (!update) return null;
+  return {
+    version: update.version,
+    notes: update.body,
+    install: async (onProgress) => {
+      let total = 0;
+      let done = 0;
+      await update.downloadAndInstall((event) => {
+        if (event.event === "Started") total = event.data.contentLength ?? 0;
+        if (event.event === "Progress") done += event.data.chunkLength;
+        onProgress?.(total > 0 ? done / total : null);
+      });
+      const { relaunch } = await import("@tauri-apps/plugin-process");
+      await relaunch();
+    },
+  };
+}
+
+/** Like `findUpdate`, but logs a failed check and returns null instead of throwing. */
 export async function checkForUpdate(): Promise<AvailableUpdate | null> {
-  if (!isTauri() || import.meta.env.DEV) return null;
   try {
-    const { check } = await import("@tauri-apps/plugin-updater");
-    const update = await check();
-    if (!update) return null;
-    return {
-      version: update.version,
-      notes: update.body,
-      install: async (onProgress) => {
-        let total = 0;
-        let done = 0;
-        await update.downloadAndInstall((event) => {
-          if (event.event === "Started") total = event.data.contentLength ?? 0;
-          if (event.event === "Progress") done += event.data.chunkLength;
-          onProgress?.(total > 0 ? done / total : null);
-        });
-        const { relaunch } = await import("@tauri-apps/plugin-process");
-        await relaunch();
-      },
-    };
+    return await findUpdate();
   } catch (error) {
     console.warn("Update check failed", error);
     return null;

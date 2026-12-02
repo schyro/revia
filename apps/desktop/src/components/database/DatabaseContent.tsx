@@ -43,7 +43,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
       <div className="rounded-card border border-dashed border-line-strong p-10 text-center text-sm text-muted">
         <p>This database has no views yet.</p>
         <div className="mt-3 flex justify-center gap-2">
-          <button type="button" onClick={() => initDatabase(doc, { template: "kanban" })} className="bg-accent-gradient rounded-[10px] px-3 py-1.5 text-[13px] font-semibold text-white">
+          <button type="button" onClick={() => initDatabase(doc, { template: "kanban" })} className="bg-accent-gradient rounded-[10px] px-3 py-1.5 text-[13px] font-semibold text-on-accent">
             Set up as kanban
           </button>
           <button type="button" onClick={() => initDatabase(doc, { template: "empty" })} className="rounded-[10px] border border-line-strong px-3 py-1.5 text-[13px] text-fg hover:bg-hover">
@@ -143,7 +143,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
             <Eye className="size-3.5" /> Show {view.hiddenProperties.length} hidden
           </button>
         )}
-        <div className="bg-accent-gradient mb-1.5 ml-1 flex items-stretch rounded-[9px] text-[13px] font-semibold text-white shadow-[0_8px_20px_-10px_var(--accent)]">
+        <div className="bg-accent-gradient mb-1.5 ml-1 flex items-stretch rounded-[9px] text-[13px] font-semibold text-on-accent shadow-[0_8px_20px_-10px_var(--accent)]">
           <button type="button" onClick={newRow} className="flex items-center gap-1 rounded-l-[9px] py-1.5 pr-2 pl-3">
             <Plus className="size-3.5" /> New
           </button>

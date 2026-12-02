@@ -113,7 +113,7 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
         }}
         placeholder="Untitled"
         aria-label="Page title"
-        className="w-full bg-transparent text-[38px] leading-tight font-bold tracking-tight outline-none placeholder:text-faint"
+        className="w-full bg-transparent text-(length:--page-title) leading-tight font-bold tracking-tight outline-none placeholder:text-faint"
       />
     </>
   );
@@ -124,7 +124,7 @@ function DocumentBody({ page, databaseId }: { page: PageMeta; databaseId: string
   const editorRef = useRef<EditorHandle>(null);
 
   return (
-    <div className="mx-auto max-w-3xl px-12 pt-14 pb-32">
+    <div className="mx-auto max-w-(--page-width) px-12 pt-14 pb-32">
       <TitleInput page={page} databaseId={databaseId} onEnter={() => editorRef.current?.focus()} />
       {databaseId && <RowProperties databaseId={databaseId} rowId={page.id} />}
       <div className="mt-4">{doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : null}</div>
