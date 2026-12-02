@@ -26,6 +26,7 @@ import {
   moveOption,
   moveRow,
   readValue,
+  updatePage,
   updateView,
   type DatabaseView,
   type PropertyDefinition,
@@ -33,8 +34,11 @@ import {
 } from "@revia/core";
 import { createRow, filterPrefill, queryViewRows, type Row } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
+import { workspaceDoc } from "../../lib/workspace";
 import { Popover } from "../ui/Popover";
 import { PageIcon } from "../PageIcon";
+import { RenameInput } from "../PageTree";
+import { CardMenu } from "./CardMenu";
 import { colorHex, formatDate, isOptionType } from "./meta";
 import { AddOptionField, OptionEditMenu } from "./OptionEditMenu";
 import { ValueView } from "./PropertyValue";
@@ -250,7 +254,16 @@ export function BoardView({
               const cards = (
                 <SortableContext items={shown.map((r) => r.page.id)} strategy={noShift}>
                   {shown.map((row) => (
-                    <SortableCard key={row.page.id} row={row} properties={cardProperties} tint={column.option?.color} onOpen={onOpen} />
+                    <SortableCard
+                      key={row.page.id}
+                      databaseId={databaseId}
+                      doc={doc}
+                      groupBy={groupBy}
+                      row={row}
+                      properties={cardProperties}
+                      tint={column.option?.color}
+                      onOpen={onOpen}
+                    />
                   ))}
                 </SortableContext>
               );
@@ -456,30 +469,66 @@ function ColumnMenu({
 }
 
 function SortableCard({
+  databaseId,
+  doc,
+  groupBy,
   row,
   properties,
   tint,
   onOpen,
 }: {
+  databaseId: string;
+  doc: Y.Doc;
+  groupBy: PropertyDefinition;
   row: Row;
   properties: PropertyDefinition[];
   tint?: string;
   onOpen: (id: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: row.page.id });
+  const [renaming, setRenaming] = useState(false);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: row.page.id,
+    disabled: renaming,
+  });
+
+  const rename = (title: string) => {
+    setRenaming(false);
+    const next = title.trim();
+    if (next !== row.page.title) undoableRows(databaseId, doc, () => updatePage(workspaceDoc, row.page.id, { title: next }));
+  };
+
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       // While dragged, this is the preview of where the card will land.
-      className={isDragging ? "rounded-[10px] outline-1 outline-dashed outline-[color-mix(in_srgb,var(--c)_70%,transparent)] *:opacity-40" : ""}
+      className={`group/card relative ${
+        isDragging ? "rounded-[10px] outline-1 outline-dashed outline-[color-mix(in_srgb,var(--c)_70%,transparent)] *:opacity-40" : ""
+      }`}
       data-board-card={row.page.id}
-      {...attributes}
-      {...listeners}
-      data-peek-opener
-      onClick={() => onOpen(row.page.id)}
     >
-      <Card row={row} properties={properties} tint={tint} />
+      {/* The menu stays outside this element: it renders in a portal, and React bubbles its
+          events through the component tree, which would start a drag or open the peek. */}
+      <div
+        ref={setActivatorNodeRef}
+        {...(renaming ? {} : { ...attributes, ...listeners })}
+        data-peek-opener
+        onClick={() => {
+          if (!renaming) onOpen(row.page.id);
+        }}
+      >
+        <Card
+          row={row}
+          properties={properties}
+          tint={tint}
+          titleEditor={
+            renaming ? <RenameInput initial={row.page.title} onDone={rename} onCancel={() => setRenaming(false)} /> : undefined
+          }
+        />
+      </div>
+      {!renaming && (
+        <CardMenu databaseId={databaseId} doc={doc} groupBy={groupBy} row={row} onOpen={onOpen} onRename={() => setRenaming(true)} />
+      )}
     </div>
   );
 }
@@ -491,7 +540,20 @@ const FOOTER_TYPES = new Set<PropertyDefinition["type"]>(["select", "status", "d
  * A board card: title, a chip row (tags and other values), and a footer separated by a
  * hairline with select/status values, dates and, on the right, people.
  */
-function Card({ row, properties, tint, lifted }: { row: Row; properties: PropertyDefinition[]; tint?: string; lifted?: boolean }) {
+function Card({
+  row,
+  properties,
+  tint,
+  lifted,
+  titleEditor,
+}: {
+  row: Row;
+  properties: PropertyDefinition[];
+  tint?: string;
+  lifted?: boolean;
+  /** Replaces the title while the card is renamed in place. */
+  titleEditor?: ReactNode;
+}) {
   const shown = properties.filter((p) => readValue(p, row.values[p.id]) !== undefined);
   const chips = shown.filter((p) => !FOOTER_TYPES.has(p.type));
   const meta = shown.filter((p) => FOOTER_TYPES.has(p.type) && p.type !== "person");
@@ -507,9 +569,9 @@ function Card({ row, properties, tint, lifted }: { row: Row; properties: Propert
         lifted ? "rotate-[1.5deg] border-line-strong shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)]" : ""
       }`}
     >
-      <div className="flex items-start gap-1.5 text-[13.5px] leading-snug font-medium">
+      <div className="flex items-start gap-1.5 pr-6 text-[13.5px] leading-snug font-medium">
         <PageIcon page={row.page} size={16} fallback={false} className="mt-px" />
-        <span className={row.page.title ? "" : "text-faint"}>{row.page.title || "Untitled"}</span>
+        {titleEditor ?? <span className={row.page.title ? "" : "text-faint"}>{row.page.title || "Untitled"}</span>}
       </div>
       {chips.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">

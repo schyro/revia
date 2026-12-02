@@ -288,8 +288,8 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
   );
 }
 
-/** Inline title editor for a tree item; Enter or blur saves, Escape cancels. */
-function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone: (title: string) => void; onCancel: () => void }) {
+/** Inline title editor for a tree item or board card; Enter or blur saves, Escape cancels. */
+export function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone: (title: string) => void; onCancel: () => void }) {
   const [value, setValue] = useState(initial);
   const [done, setDone] = useState(false);
   const finish = (save: boolean) => {

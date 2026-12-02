@@ -105,6 +105,8 @@ export type InstantiateTarget =
       kind: "row";
       databaseId: string;
       doc: Y.Doc;
+      /** Row the new one is placed after. */
+      afterId?: string | null;
       /** Row the new one is placed before (the first visible row). */
       beforeId?: string | null;
       /** Values applied under the template's own (for example filter prefill). */
@@ -119,12 +121,29 @@ export async function instantiate(templateId: string, target: InstantiateTarget)
   if (!template) throw new Error(`Template not found: ${templateId}`);
   const values = readRows(target.doc).get(templateId)?.values ?? {};
   const id = createRow(target.databaseId, target.doc, {
+    afterId: target.afterId ?? null,
     beforeId: target.beforeId ?? null,
     values: { ...target.defaults, ...values },
   });
-  updatePage(workspaceDoc, id, { title: template.title, icon: template.icon });
+  const { title, icon, iconName, color } = template;
+  updatePage(workspaceDoc, id, { title, icon, iconName, color });
   await copyDocs(templateId, id, "page");
   return id;
+}
+
+/**
+ * Copies a database row (title, icon, values and content) right after it. The row is created
+ * before the first await, so a surrounding `undoableRows` records it. Returns the copy's id.
+ */
+export function duplicateRow(databaseId: string, doc: Y.Doc, rowId: string): Promise<string> {
+  const rows = readRows(doc);
+  const rank = rows.get(rowId)?.rank;
+  // The row with the next higher rank, whatever the current view filters or sorts.
+  let next: { id: string; rank: string } | null = null;
+  for (const [id, row] of rows) {
+    if (rank !== undefined && row.rank > rank && (!next || row.rank < next.rank)) next = { id, rank: row.rank };
+  }
+  return instantiate(rowId, { kind: "row", databaseId, doc, afterId: rowId, beforeId: next?.id ?? null });
 }
 
 /** Creates a page template that is a copy of `pageId` and its sub-pages. Returns the template id. */

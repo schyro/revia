@@ -26,12 +26,15 @@ export function Popover({
   placement = "bottom-start",
   className = "p-1",
   initialFocus,
+  returnFocus,
 }: {
   trigger: (props: TriggerProps, open: boolean) => ReactNode;
   children: (close: () => void) => ReactNode;
   placement?: Placement;
   className?: string;
   initialFocus?: number;
+  /** False when a menu action moves focus elsewhere, for example into an inline input. */
+  returnFocus?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { refs, floatingStyles, context } = useFloating({
@@ -52,7 +55,7 @@ export function Popover({
       {trigger({ ref: refs.setReference, ...getReferenceProps() }, open)}
       {open && (
         <FloatingPortal>
-          <FloatingFocusManager context={context} modal={false} initialFocus={initialFocus}>
+          <FloatingFocusManager context={context} modal={false} initialFocus={initialFocus} returnFocus={returnFocus}>
             <div
               ref={refs.setFloating}
               style={floatingStyles}

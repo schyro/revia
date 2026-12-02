@@ -11,6 +11,7 @@ import {
   queryRows,
   readValue,
   readViews,
+  updatePage,
   type DatabaseView,
   type PageMeta,
   type PropertyDefinition,
@@ -19,6 +20,7 @@ import {
 import { acquireDoc, useDoc } from "./docs";
 import { usePages, workspaceDoc } from "./workspace";
 import { currentUserId } from "./session";
+import { undoableRows } from "./undo";
 
 export type DatabaseState = {
   properties: PropertyDefinition[];
@@ -138,4 +140,17 @@ export function createRow(
   const id = createPage(workspaceDoc, { parentId: databaseId, kind: "page", createdBy: currentUserId() });
   moveRow(doc, id, target);
   return id;
+}
+
+/** Hides a row from its database's views (undoable). */
+export function archiveRow(databaseId: string, doc: Y.Doc, rowId: string): void {
+  undoableRows(databaseId, doc, () => updatePage(workspaceDoc, rowId, { archived: true }));
+}
+
+/**
+ * The single hook behind "Delete" on a row. There is no delete yet, so it archives;
+ * a soft delete (Trash) replaces this body.
+ */
+export function deleteRow(databaseId: string, doc: Y.Doc, rowId: string): void {
+  archiveRow(databaseId, doc, rowId);
 }
