@@ -126,7 +126,9 @@ export function readProperties(doc: Y.Doc): PropertyDefinition[] {
   const result: PropertyDefinition[] = [];
   propertiesMap(doc).forEach((property) => {
     const parsed = PropertyDefinition.safeParse(property.toJSON());
-    if (parsed.success) result.push(parsed.data);
+    if (!parsed.success) return;
+    const { options } = parsed.data;
+    result.push(options ? { ...parsed.data, options: sortOptions(options) } : parsed.data);
   });
   return sortByRank(result);
 }
@@ -202,6 +204,29 @@ function readOptions(property: EntryMap): SelectOption[] {
   return Array.isArray(raw) ? (raw as SelectOption[]) : [];
 }
 
+/**
+ * Display order of options: ranked options by rank (ties by id), then options without
+ * a rank in their array order. Older clients append options without a rank, so those
+ * show up last, where they put them.
+ */
+export function sortOptions<T extends { id: string; rank?: string | undefined }>(options: readonly T[]): T[] {
+  const ranked = options.filter((o): o is T & { rank: string } => typeof o.rank === "string");
+  return [...sortByRank(ranked), ...options.filter((o) => typeof o.rank !== "string")];
+}
+
+/**
+ * Options in display order, every one with a rank. Writers store this so the array
+ * order (which older clients show) matches the rank order.
+ */
+function rankedOptions(property: EntryMap): (SelectOption & { rank: string })[] {
+  let last: string | null = null;
+  return sortOptions(readOptions(property)).map((option) => {
+    const rank = typeof option.rank === "string" ? option.rank : rankBetween(last, null);
+    last = rank;
+    return { ...option, rank };
+  });
+}
+
 export function addOption(
   doc: Y.Doc,
   propertyId: string,
@@ -210,9 +235,10 @@ export function addOption(
   const id = crypto.randomUUID();
   doc.transact(() => {
     const property = requireEntry(propertiesMap(doc), propertyId, "Property");
-    const options = readOptions(property);
+    const options = rankedOptions(property);
     const color = input.color ?? optionColors[options.length % optionColors.length] ?? "gray";
-    property.set("options", [...options, { id, name: input.name, color }]);
+    const rank = rankBetween(options[options.length - 1]?.rank ?? null, null);
+    property.set("options", [...options, { id, name: input.name, color, rank }]);
   });
   return id;
 }
@@ -241,28 +267,85 @@ export function updateOption(
   });
 }
 
-/** Removes an option and clears it from every row value of the property. */
-export function removeOption(doc: Y.Doc, propertyId: string, optionId: string): void {
+/** Places an option between two neighbours in display order (for example board columns). */
+export function moveOption(
+  doc: Y.Doc,
+  propertyId: string,
+  optionId: string,
+  target: { beforeId?: string | null; afterId?: string | null },
+): void {
   doc.transact(() => {
     const property = requireEntry(propertiesMap(doc), propertyId, "Property");
+    const options = rankedOptions(property);
+    const moving = options.find((option) => option.id === optionId);
+    if (!moving) throw new Error(`Option not found: ${optionId}`);
+    const others = options.filter((option) => option.id !== optionId);
+    const moved = { ...moving, rank: rankAmong(others, target.beforeId, target.afterId) };
+    property.set("options", sortOptions([...others, moved]));
+  });
+}
+
+/**
+ * Removes an option. Row values that used it move to `moveTo` (another option of the
+ * same property) or are cleared, and view filters stop referring to it.
+ */
+export function removeOption(
+  doc: Y.Doc,
+  propertyId: string,
+  optionId: string,
+  opts: { moveTo?: string | null } = {},
+): void {
+  doc.transact(() => {
+    const property = requireEntry(propertiesMap(doc), propertyId, "Property");
+    const options = readOptions(property);
+    const moveTo =
+      opts.moveTo && opts.moveTo !== optionId && options.some((option) => option.id === opts.moveTo)
+        ? opts.moveTo
+        : null;
     property.set(
       "options",
-      readOptions(property).filter((option) => option.id !== optionId),
+      options.filter((option) => option.id !== optionId),
     );
     rowsMap(doc).forEach((row) => {
       const values = row.get("values");
       if (!(values instanceof Y.Map)) return;
       const value: unknown = values.get(propertyId);
       if (value === optionId) {
-        values.delete(propertyId);
+        if (moveTo) values.set(propertyId, moveTo);
+        else values.delete(propertyId);
       } else if (Array.isArray(value) && value.includes(optionId)) {
-        values.set(
-          propertyId,
-          value.filter((v) => v !== optionId),
-        );
+        const next: unknown[] = moveTo
+          ? [...new Set(value.map((v: unknown) => (v === optionId ? moveTo : v)))]
+          : value.filter((v: unknown) => v !== optionId);
+        values.set(propertyId, next);
       }
     });
+    viewsMap(doc).forEach((view) => {
+      const filters = view.get("filters");
+      if (!Array.isArray(filters)) return;
+      let changed = false;
+      const next = filters.map((filter: unknown) => {
+        if (typeof filter !== "object" || filter === null) return filter;
+        const { propertyId: target, value } = filter as { propertyId?: unknown; value?: unknown };
+        if (target !== propertyId || !Array.isArray(value) || !value.includes(optionId)) return filter;
+        changed = true;
+        return { ...filter, value: value.filter((v: unknown) => v !== optionId) };
+      });
+      if (changed) view.set("filters", next);
+    });
   });
+}
+
+/** Number of row entries whose value of the property uses the option. */
+export function countOptionUses(doc: Y.Doc, propertyId: string, optionId: string): number {
+  let count = 0;
+  rowsMap(doc).forEach((row) => {
+    const values = row.get("values");
+    if (!(values instanceof Y.Map)) return;
+    const value: unknown = values.get(propertyId);
+    if (value === optionId || (Array.isArray(value) && value.includes(optionId))) count++;
+  });
+  return count;
 }
 
 // ---------------------------------------------------------------------------

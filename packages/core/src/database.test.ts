@@ -3,10 +3,12 @@ import * as Y from "yjs";
 import {
   addOption,
   addProperty,
+  countOptionUses,
   addView,
   duplicateView,
   ensureRow,
   initDatabase,
+  moveOption,
   moveProperty,
   moveRow,
   observeDatabase,
@@ -167,9 +169,9 @@ describe("options", () => {
     const id = addProperty(doc, { name: "s", type: "select" });
     const o = addOption(doc, id, { name: "a", color: "red" });
     updateOption(doc, id, o, { name: "b" });
-    expect(readProperties(doc)[0]?.options).toEqual([{ id: o, name: "b", color: "red" }]);
+    expect(readProperties(doc)[0]?.options).toEqual([{ id: o, name: "b", color: "red", rank: expect.any(String) }]);
     updateOption(doc, id, o, { color: "blue" });
-    expect(readProperties(doc)[0]?.options).toEqual([{ id: o, name: "b", color: "blue" }]);
+    expect(readProperties(doc)[0]?.options).toEqual([{ id: o, name: "b", color: "blue", rank: expect.any(String) }]);
   });
 
   it("removing an option clears it from select and multiSelect row values", () => {
@@ -189,6 +191,100 @@ describe("options", () => {
     expect(rows.get("r1")?.values).toEqual({ [multi]: [m2] });
     expect(rows.get("r2")?.values).toEqual({ [sel]: s2 });
     expect(readProperties(doc).find((p) => p.id === sel)?.options?.map((o) => o.id)).toEqual([s2]);
+  });
+
+  it("gives new options ascending ranks", () => {
+    const doc = new Y.Doc();
+    const id = addProperty(doc, { name: "s", type: "status" });
+    addOption(doc, id, { name: "a" });
+    addOption(doc, id, { name: "b" });
+    const ranks = (readProperties(doc)[0]?.options ?? []).map((o) => o.rank ?? "");
+    expect(ranks.every((r) => r !== "")).toBe(true);
+    expect([...ranks].sort()).toEqual(ranks);
+  });
+
+  it("moves an option before or after another, rewriting the array in display order", () => {
+    const doc = new Y.Doc();
+    const id = addProperty(doc, { name: "s", type: "status" });
+    const [a, b, c] = ["a", "b", "c"].map((name) => addOption(doc, id, { name }));
+    const names = () => readProperties(doc)[0]?.options?.map((o) => o.name);
+    moveOption(doc, id, c!, { beforeId: a });
+    expect(names()).toEqual(["c", "a", "b"]);
+    moveOption(doc, id, c!, { afterId: b });
+    expect(names()).toEqual(["a", "b", "c"]);
+    moveOption(doc, id, a!, { afterId: b });
+    expect(names()).toEqual(["b", "a", "c"]);
+    const stored = (doc.getMap<Y.Map<unknown>>("properties").get(id)?.get("options") as { name: string }[]).map((o) => o.name);
+    expect(stored).toEqual(["b", "a", "c"]);
+  });
+
+  it("ranks legacy options in array order before moving, and lists unranked ones last", () => {
+    const doc = new Y.Doc();
+    const id = addProperty(doc, { name: "s", type: "status" });
+    const property = doc.getMap<Y.Map<unknown>>("properties").get(id)!;
+    property.set("options", [
+      { id: "x", name: "x", color: "gray", extra: 1 },
+      { id: "y", name: "y", color: "gray" },
+      { id: "z", name: "z", color: "gray" },
+    ]);
+    const names = () => readProperties(doc)[0]?.options?.map((o) => o.name);
+    expect(names()).toEqual(["x", "y", "z"]);
+    moveOption(doc, id, "z", { beforeId: "x" });
+    expect(names()).toEqual(["z", "x", "y"]);
+    expect(readProperties(doc)[0]?.options?.find((o) => o.id === "x")).toMatchObject({ extra: 1 });
+
+    // An older client appends an option without a rank: it shows last.
+    const stored = property.get("options") as unknown[];
+    property.set("options", [{ id: "w", name: "w", color: "gray" }, ...stored]);
+    expect(names()).toEqual(["z", "x", "y", "w"]);
+    addOption(doc, id, { name: "v" });
+    expect(names()).toEqual(["z", "x", "y", "w", "v"]);
+  });
+
+  it("moves row values to another option when removing one", () => {
+    const doc = new Y.Doc();
+    const sel = addProperty(doc, { name: "s", type: "status" });
+    const multi = addProperty(doc, { name: "m", type: "multiSelect" });
+    const [s1, s2] = ["s1", "s2"].map((name) => addOption(doc, sel, { name }));
+    const [m1, m2] = ["m1", "m2"].map((name) => addOption(doc, multi, { name }));
+    setValue(doc, "r1", sel, s1);
+    setValue(doc, "r2", sel, s2);
+    setValue(doc, "r1", multi, [m1, m2]);
+    setValue(doc, "r2", multi, [m1]);
+    expect(countOptionUses(doc, sel, s1!)).toBe(1);
+    expect(countOptionUses(doc, multi, m1!)).toBe(2);
+    removeOption(doc, sel, s1!, { moveTo: s2 });
+    removeOption(doc, multi, m1!, { moveTo: m2 });
+    const rows = readRows(doc);
+    expect(rows.get("r1")?.values).toEqual({ [sel]: s2, [multi]: [m2] });
+    expect(rows.get("r2")?.values).toEqual({ [sel]: s2, [multi]: [m2] });
+  });
+
+  it("ignores a move target that is not an option of the property", () => {
+    const doc = new Y.Doc();
+    const sel = addProperty(doc, { name: "s", type: "select" });
+    const s1 = addOption(doc, sel, { name: "s1" });
+    setValue(doc, "r1", sel, s1);
+    removeOption(doc, sel, s1, { moveTo: "missing" });
+    expect(readRows(doc).get("r1")?.values).toEqual({});
+  });
+
+  it("drops a removed option from view filters", () => {
+    const doc = new Y.Doc();
+    const sel = addProperty(doc, { name: "s", type: "status" });
+    const [s1, s2] = ["s1", "s2"].map((name) => addOption(doc, sel, { name }));
+    const view = addView(doc, { name: "v", type: "board", groupBy: sel });
+    updateView(doc, view, {
+      filters: [
+        { id: "f1", propertyId: sel, op: "isAnyOf", value: [s1, s2] },
+        { id: "f2", propertyId: "other", op: "isAnyOf", value: [s1] },
+      ],
+    });
+    removeOption(doc, sel, s1!);
+    expect(readViews(doc)[0]?.filters).toEqual([
+      { id: "f1", propertyId: sel, op: "isAnyOf", value: [s2] },
+      { id: "f2", propertyId: "other", op: "isAnyOf", value: [s1] },
+    ]);
   });
 });
 

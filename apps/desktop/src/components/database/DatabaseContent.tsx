@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ChevronDown, Copy, Eye, Pencil, Plus, SquareKanban, Table2, Trash } from "lucide-react";
+import { ChevronDown, Copy, Eye, Pencil, Plus, Settings2, SquareKanban, Table2, Trash } from "lucide-react";
 import {
   addView,
   duplicateView,
@@ -18,6 +18,7 @@ import { BoardView } from "./BoardView";
 import { RowPeek } from "./RowPeek";
 import { TableView } from "./TableView";
 import { ViewFilterMenu } from "./ViewFilterMenu";
+import { ViewSettingsPanel } from "./ViewSettingsPanel";
 import { ViewSortMenu } from "./ViewSortMenu";
 
 const viewIcon = { board: SquareKanban, table: Table2 };
@@ -28,8 +29,11 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
   const state = useDatabaseState(doc);
   const allRows = useRows(page.id, state);
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
-  const [peekId, setPeekId] = useState<string | null>(null);
-  const closePeek = useCallback(() => setPeekId(null), []);
+  // The row peek and the view settings share the right edge; opening one closes the other.
+  const [panel, setPanel] = useState<{ kind: "peek"; rowId: string } | { kind: "settings" } | null>(null);
+  const peekId = panel?.kind === "peek" ? panel.rowId : null;
+  const setPeekId = useCallback((rowId: string) => setPanel({ kind: "peek", rowId }), []);
+  const closePanel = useCallback(() => setPanel(null), []);
   const pages = usePages();
 
   if (!doc || !state) return null;
@@ -118,6 +122,18 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
         <span className="flex-1" />
         <ViewFilterMenu doc={doc} view={view} properties={state.properties} />
         <ViewSortMenu doc={doc} view={view} properties={state.properties} />
+        <button
+          type="button"
+          onClick={() => setPanel((current) => (current?.kind === "settings" ? null : { kind: "settings" }))}
+          title={view.type === "board" ? "Board settings" : "Table settings"}
+          aria-label={view.type === "board" ? "Board settings" : "Table settings"}
+          aria-pressed={panel?.kind === "settings"}
+          className={`mb-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] hover:bg-hover ${
+            panel?.kind === "settings" ? "bg-hover text-fg" : "text-muted hover:text-fg"
+          }`}
+        >
+          <Settings2 className="size-3.5" /> Settings
+        </button>
         {view.hiddenProperties.length > 0 && (
           <button
             type="button"
@@ -192,7 +208,10 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
       )}
 
       {peekPage && (
-        <RowPeek rowId={peekPage.id} doc={doc} properties={state.properties} values={state.rows.get(peekPage.id)?.values ?? {}} onClose={closePeek} />
+        <RowPeek rowId={peekPage.id} doc={doc} properties={state.properties} values={state.rows.get(peekPage.id)?.values ?? {}} onClose={closePanel} />
+      )}
+      {panel?.kind === "settings" && (
+        <ViewSettingsPanel databaseId={page.id} doc={doc} view={view} properties={state.properties} onClose={closePanel} />
       )}
     </>
   );

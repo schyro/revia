@@ -36,6 +36,11 @@ export const SelectOption = z.looseObject({
   color: z.string(),
   /** Status options only: rows in this option count as done (no due-date reminders). */
   complete: z.boolean().optional(),
+  /**
+   * Fractional order key. Options without one (written by older clients) follow the
+   * ranked ones in array order; see `sortOptions`.
+   */
+  rank: z.string().optional(),
 });
 export type SelectOption = z.infer<typeof SelectOption>;
 

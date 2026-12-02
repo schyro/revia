@@ -2,10 +2,8 @@ import { useState } from "react";
 import type * as Y from "yjs";
 import { Check, Plus, Trash } from "lucide-react";
 import { addOption, removeOption, type PropertyDefinition } from "@revia/core";
+import { nextOptionColor } from "./meta";
 import { OptionChip } from "./OptionChip";
-
-/** Colors for newly created options, most distinct first. */
-const newOptionColors = ["blue", "purple", "green", "orange", "pink", "yellow", "red", "brown", "gray"];
 
 /** Search, pick, create and delete options of a select-like property. */
 export function OptionPicker({
@@ -27,7 +25,7 @@ export function OptionPicker({
 
   const create = () => {
     if (!trimmed || exact) return;
-    const color = newOptionColors[options.length % newOptionColors.length];
+    const color = nextOptionColor(options.length);
     const id = addOption(doc, property.id, { name: trimmed, color });
     onToggle(id);
     setQuery("");

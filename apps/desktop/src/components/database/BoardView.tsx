@@ -1,6 +1,7 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type * as Y from "yjs";
 import {
+  closestCenter,
   closestCorners,
   DndContext,
   DragOverlay,
@@ -8,21 +9,48 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
+import {
+  arrayMove,
+  horizontalListSortingStrategy,
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+  type SortingStrategy,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Calendar, Flag, Plus } from "lucide-react";
-import { moveRow, readValue, updateView, type DatabaseView, type PropertyDefinition } from "@revia/core";
+import { Calendar, Ellipsis, Flag, Plus } from "lucide-react";
+import {
+  moveOption,
+  moveRow,
+  readValue,
+  updateView,
+  type DatabaseView,
+  type PropertyDefinition,
+  type SelectOption,
+} from "@revia/core";
 import { createRow, filterPrefill, type Row } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
+import { Popover } from "../ui/Popover";
 import { colorHex, formatDate, isOptionType } from "./meta";
+import { AddOptionField, OptionEditMenu } from "./OptionEditMenu";
 import { ValueView } from "./PropertyValue";
 
 const NONE = "__none";
 const columnKey = (optionId: string) => `col:${optionId}`;
 
-type Column = { key: string; optionId: string | undefined; name: string; color: string; rows: Row[] };
+type Column = { key: string; option: SelectOption | undefined; name: string; color: string; rows: Row[] };
+
+/** Column drags only land on columns; card drags keep the corner-based detection. */
+const collisionDetection: CollisionDetection = (args) => {
+  if (args.active.data.current?.type !== "column") return closestCorners(args);
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter((c) => c.data.current?.type === "column"),
+  });
+};
 
 export function BoardView({
   databaseId,
@@ -72,17 +100,36 @@ export function BoardView({
   const noneRows = rows.filter((row) => valueOf(row) === undefined);
   const columns: Column[] = [
     ...(noneRows.length > 0 || options.length === 0
-      ? [{ key: columnKey(NONE), optionId: undefined, name: `No ${groupBy.name}`, color: "gray", rows: noneRows }]
+      ? [{ key: columnKey(NONE), option: undefined, name: `No ${groupBy.name}`, color: "gray", rows: noneRows }]
       : []),
-    ...options.map((o) => ({ key: columnKey(o.id), optionId: o.id, name: o.name, color: o.color, rows: rows.filter((r) => valueOf(r) === o.id) })),
+    ...options.map((o) => ({ key: columnKey(o.id), option: o, name: o.name, color: o.color, rows: rows.filter((r) => valueOf(r) === o.id) })),
   ];
+  const optionKeys = options.map((o) => columnKey(o.id));
   const columnOfRow = (rowId: string) => columns.find((c) => c.rows.some((r) => r.page.id === rowId));
   const cardProperties = properties.filter((p) => p.id !== groupBy.id && !view.hiddenProperties.includes(p.id));
   const activeRow = rows.find((r) => r.page.id === activeId);
 
+  const moveColumn = (activeKey: string, overKey: string) => {
+    const oldIndex = optionKeys.indexOf(activeKey);
+    const newIndex = optionKeys.indexOf(overKey);
+    if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return;
+    const ids = arrayMove(
+      options.map((o) => o.id),
+      oldIndex,
+      newIndex,
+    );
+    undoableRows(databaseId, doc, () =>
+      moveOption(doc, groupBy.id, ids[newIndex]!, { afterId: ids[newIndex - 1] ?? null, beforeId: ids[newIndex + 1] ?? null }),
+    );
+  };
+
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
     if (!over) return;
+    if (active.data.current?.type === "column") {
+      moveColumn(String(active.id), String(over.id));
+      return;
+    }
     const rowId = String(active.id);
     const from = columnOfRow(rowId);
     const sorted = view.sorts.length > 0;
@@ -106,7 +153,7 @@ export function BoardView({
       moveRow(doc, rowId, {
         afterId: ids[index - 1] ?? null,
         beforeId: ids[index + 1] ?? null,
-        values: from.key === to.key ? undefined : { [groupBy.id]: to.optionId },
+        values: from.key === to.key ? undefined : { [groupBy.id]: to.option?.id },
       }),
     );
   };
@@ -116,7 +163,7 @@ export function BoardView({
     const id = undoableRows(databaseId, doc, () =>
       createRow(databaseId, doc, {
         afterId: last?.page.id ?? null,
-        values: { ...filterPrefill(view, properties), ...(column.optionId ? { [groupBy.id]: column.optionId } : {}) },
+        values: { ...filterPrefill(view, properties), ...(column.option ? { [groupBy.id]: column.option.id } : {}) },
       }),
     );
     onOpen(id);
@@ -127,21 +174,46 @@ export function BoardView({
       {view.sorts.length > 0 && <p className="mb-2 text-[12px] text-faint">Sorted: drag to reorder is off within columns.</p>}
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCorners}
+        collisionDetection={collisionDetection}
         onDragStart={({ active }) => setActiveId(String(active.id))}
         onDragCancel={() => setActiveId(null)}
         onDragEnd={onDragEnd}
       >
         <div className="flex items-start gap-3.5 overflow-x-auto pb-4">
-          {columns.map((column) => (
-            <BoardColumn key={column.key} column={column} onAdd={() => addCard(column)}>
-              <SortableContext items={column.rows.map((r) => r.page.id)} strategy={view.sorts.length > 0 ? noShift : verticalListSortingStrategy}>
-                {column.rows.map((row) => (
-                  <SortableCard key={row.page.id} row={row} properties={cardProperties} onOpen={onOpen} />
-                ))}
-              </SortableContext>
-            </BoardColumn>
-          ))}
+          <SortableContext items={optionKeys} strategy={horizontalListSortingStrategy}>
+            {columns.map((column) => {
+              const cards = (
+                <SortableContext items={column.rows.map((r) => r.page.id)} strategy={view.sorts.length > 0 ? noShift : verticalListSortingStrategy}>
+                  {column.rows.map((row) => (
+                    <SortableCard key={row.page.id} row={row} properties={cardProperties} onOpen={onOpen} />
+                  ))}
+                </SortableContext>
+              );
+              return column.option ? (
+                <SortableColumn
+                  key={column.key}
+                  column={column}
+                  onAdd={() => addCard(column)}
+                  menu={<ColumnMenu databaseId={databaseId} doc={doc} property={groupBy} option={column.option} />}
+                >
+                  {cards}
+                </SortableColumn>
+              ) : (
+                <StaticColumn key={column.key} column={column} onAdd={() => addCard(column)}>
+                  {cards}
+                </StaticColumn>
+              );
+            })}
+          </SortableContext>
+          <div className="w-72 shrink-0">
+            <AddOptionField
+              databaseId={databaseId}
+              doc={doc}
+              property={groupBy}
+              className="flex w-full items-center gap-1.5 rounded-card border border-dashed border-line-strong px-3 py-2.5 text-[13px] text-faint hover:bg-hover hover:text-fg"
+              inputClassName="py-2.5"
+            />
+          </div>
         </div>
         <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
           {activeRow ? <Card row={activeRow} properties={cardProperties} lifted /> : null}
@@ -153,29 +225,98 @@ export function BoardView({
 
 const noShift: SortingStrategy = () => null;
 
-function BoardColumn({ column, onAdd, children }: { column: Column; onAdd: () => void; children: React.ReactNode }) {
+/** The "No X" column: a drop target for cards, not reorderable. */
+function StaticColumn({ column, onAdd, children }: { column: Column; onAdd: () => void; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.key });
   return (
-    <section
-      ref={setNodeRef}
-      style={{ "--c": colorHex(column.color) } as CSSProperties}
-      className={`flex w-72 shrink-0 flex-col gap-2 rounded-card border bg-[color-mix(in_srgb,var(--panel)_70%,transparent)] p-2.5 transition-colors ${
-        isOver ? "border-[color-mix(in_srgb,var(--c)_55%,transparent)]" : "border-line"
-      } [background-image:linear-gradient(180deg,color-mix(in_srgb,var(--c)_7%,transparent),transparent_120px)]`}
+    <ColumnShell column={column} nodeRef={setNodeRef} highlight={isOver} onAdd={onAdd}>
+      {children}
+    </ColumnShell>
+  );
+}
+
+/** An option's column: a drop target for cards that is dragged by its header. */
+function SortableColumn({
+  column,
+  menu,
+  onAdd,
+  children,
+}: {
+  column: Column;
+  menu: ReactNode;
+  onAdd: () => void;
+  children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } = useSortable({
+    id: column.key,
+    data: { type: "column" },
+  });
+  return (
+    <ColumnShell
+      column={column}
+      nodeRef={setNodeRef}
+      highlight={isOver && active?.data.current?.type !== "column"}
+      onAdd={onAdd}
+      menu={menu}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={isDragging ? "relative z-10 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)]" : ""}
+      handle={{ ref: setActivatorNodeRef, props: { ...attributes, ...listeners } }}
     >
-      <header className="flex items-center gap-2 px-1.5 pt-0.5 pb-1 text-[13px] font-semibold">
-        <span className="size-2 rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" />
-        <span className="truncate">{column.name}</span>
+      {children}
+    </ColumnShell>
+  );
+}
+
+function ColumnShell({
+  column,
+  nodeRef,
+  highlight,
+  onAdd,
+  menu,
+  style,
+  className = "",
+  handle,
+  children,
+}: {
+  column: Column;
+  nodeRef: (node: HTMLElement | null) => void;
+  highlight: boolean;
+  onAdd: () => void;
+  menu?: ReactNode;
+  style?: CSSProperties;
+  className?: string;
+  handle?: { ref: (node: HTMLElement | null) => void; props: Record<string, unknown> };
+  children: ReactNode;
+}) {
+  return (
+    <section
+      ref={nodeRef}
+      style={{ ...style, "--c": colorHex(column.color) } as CSSProperties}
+      className={`group/column flex w-72 shrink-0 flex-col gap-2 rounded-card border bg-[color-mix(in_srgb,var(--panel)_70%,transparent)] p-2.5 transition-colors ${
+        highlight ? "border-[color-mix(in_srgb,var(--c)_55%,transparent)]" : "border-line"
+      } [background-image:linear-gradient(180deg,color-mix(in_srgb,var(--c)_7%,transparent),transparent_120px)] ${className}`}
+    >
+      <header
+        ref={handle?.ref}
+        {...handle?.props}
+        title={handle ? "Drag to reorder" : undefined}
+        className={`flex items-center gap-2 px-1.5 pt-0.5 pb-1 text-[13px] font-semibold ${handle ? "cursor-grab active:cursor-grabbing" : ""}`}
+      >
+        <span className="size-2 shrink-0 rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" />
+        <span className="truncate">{column.name || "Untitled"}</span>
         <span className="text-xs font-medium text-faint">{column.rows.length}</span>
-        <button
-          type="button"
-          onClick={onAdd}
-          title="New card"
-          aria-label={`New card in ${column.name}`}
-          className="ml-auto grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
-        >
-          <Plus className="size-4" />
-        </button>
+        <span className="ml-auto flex items-center">
+          {menu}
+          <button
+            type="button"
+            onClick={onAdd}
+            title="New card"
+            aria-label={`New card in ${column.name}`}
+            className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+          >
+            <Plus className="size-4" />
+          </button>
+        </span>
       </header>
       {children}
       <button
@@ -186,6 +327,39 @@ function BoardColumn({ column, onAdd, children }: { column: Column; onAdd: () =>
         <Plus className="size-3.5" /> New
       </button>
     </section>
+  );
+}
+
+/** The "⋯" button in an option column's header: rename, color, done, delete. */
+function ColumnMenu({
+  databaseId,
+  doc,
+  property,
+  option,
+}: {
+  databaseId: string;
+  doc: Y.Doc;
+  property: PropertyDefinition;
+  option: SelectOption;
+}) {
+  return (
+    <Popover
+      trigger={(props, open) => (
+        <button
+          type="button"
+          {...props}
+          title={`Edit ${property.type === "status" ? "status" : "option"}`}
+          aria-label={`Edit ${option.name || "Untitled"}`}
+          className={`grid size-6 place-items-center rounded-md text-faint group-hover/column:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
+            open ? "bg-hover text-fg opacity-100" : "opacity-0"
+          }`}
+        >
+          <Ellipsis className="size-4" />
+        </button>
+      )}
+    >
+      {(close) => <OptionEditMenu databaseId={databaseId} doc={doc} property={property} option={option} close={close} />}
+    </Popover>
   );
 }
 

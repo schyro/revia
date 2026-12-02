@@ -28,6 +28,14 @@ export function colorHex(color: string): string {
   return optionHex[color] ?? optionHex.gray!;
 }
 
+/** Colors for newly created options, most distinct first. */
+const newOptionColors = ["blue", "purple", "green", "orange", "pink", "yellow", "red", "brown", "gray"];
+
+/** Color for a new option of a property that already has `count` options. */
+export function nextOptionColor(count: number): string {
+  return newOptionColors[count % newOptionColors.length]!;
+}
+
 export const propertyTypeMeta: Record<PropertyType, { label: string; Icon: typeof Type }> = {
   text: { label: "Text", Icon: Type },
   number: { label: "Number", Icon: Hash },
