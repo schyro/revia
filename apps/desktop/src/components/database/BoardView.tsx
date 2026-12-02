@@ -69,6 +69,7 @@ export function BoardView({
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const groupBy = properties.find((p) => p.id === view.groupBy && isOptionType(p.type) && p.type !== "multiSelect");
 
   if (!groupBy) {
@@ -108,6 +109,11 @@ export function BoardView({
   const columnOfRow = (rowId: string) => columns.find((c) => c.rows.some((r) => r.page.id === rowId));
   const cardProperties = properties.filter((p) => p.id !== groupBy.id && !view.hiddenProperties.includes(p.id));
   const activeRow = rows.find((r) => r.page.id === activeId);
+  // While a card is dragged, `over` resolves to the nearest droppable, which is a card whenever
+  // the column has any; a column's own `isOver` is then false. Derive the target column from
+  // either the column itself or the card under the pointer.
+  const dropColumnKey =
+    activeRow && overId ? (columns.find((c) => c.key === overId) ?? columnOfRow(overId))?.key ?? null : null;
 
   const moveColumn = (activeKey: string, overKey: string) => {
     const oldIndex = optionKeys.indexOf(activeKey);
@@ -125,6 +131,7 @@ export function BoardView({
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
+    setOverId(null);
     if (!over) return;
     if (active.data.current?.type === "column") {
       moveColumn(String(active.id), String(over.id));
@@ -176,7 +183,11 @@ export function BoardView({
         sensors={sensors}
         collisionDetection={collisionDetection}
         onDragStart={({ active }) => setActiveId(String(active.id))}
-        onDragCancel={() => setActiveId(null)}
+        onDragOver={({ over }) => setOverId(over ? String(over.id) : null)}
+        onDragCancel={() => {
+          setActiveId(null);
+          setOverId(null);
+        }}
         onDragEnd={onDragEnd}
       >
         <div className="flex items-start gap-3.5 overflow-x-auto pb-4">
@@ -185,7 +196,7 @@ export function BoardView({
               const cards = (
                 <SortableContext items={column.rows.map((r) => r.page.id)} strategy={view.sorts.length > 0 ? noShift : verticalListSortingStrategy}>
                   {column.rows.map((row) => (
-                    <SortableCard key={row.page.id} row={row} properties={cardProperties} onOpen={onOpen} />
+                    <SortableCard key={row.page.id} row={row} properties={cardProperties} tint={column.option?.color} onOpen={onOpen} />
                   ))}
                 </SortableContext>
               );
@@ -193,13 +204,14 @@ export function BoardView({
                 <SortableColumn
                   key={column.key}
                   column={column}
+                  highlight={dropColumnKey === column.key}
                   onAdd={() => addCard(column)}
                   menu={<ColumnMenu databaseId={databaseId} doc={doc} property={groupBy} option={column.option} />}
                 >
                   {cards}
                 </SortableColumn>
               ) : (
-                <StaticColumn key={column.key} column={column} onAdd={() => addCard(column)}>
+                <StaticColumn key={column.key} column={column} highlight={dropColumnKey === column.key} onAdd={() => addCard(column)}>
                   {cards}
                 </StaticColumn>
               );
@@ -216,7 +228,7 @@ export function BoardView({
           </div>
         </div>
         <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
-          {activeRow ? <Card row={activeRow} properties={cardProperties} lifted /> : null}
+          {activeRow ? <Card row={activeRow} properties={cardProperties} tint={columnOfRow(activeRow.page.id)?.option?.color} lifted /> : null}
         </DragOverlay>
       </DndContext>
     </>
@@ -226,10 +238,20 @@ export function BoardView({
 const noShift: SortingStrategy = () => null;
 
 /** The "No X" column: a drop target for cards, not reorderable. */
-function StaticColumn({ column, onAdd, children }: { column: Column; onAdd: () => void; children: ReactNode }) {
-  const { setNodeRef, isOver } = useDroppable({ id: column.key });
+function StaticColumn({
+  column,
+  highlight,
+  onAdd,
+  children,
+}: {
+  column: Column;
+  highlight: boolean;
+  onAdd: () => void;
+  children: ReactNode;
+}) {
+  const { setNodeRef } = useDroppable({ id: column.key });
   return (
-    <ColumnShell column={column} nodeRef={setNodeRef} highlight={isOver} onAdd={onAdd}>
+    <ColumnShell column={column} nodeRef={setNodeRef} highlight={highlight} onAdd={onAdd}>
       {children}
     </ColumnShell>
   );
@@ -238,16 +260,18 @@ function StaticColumn({ column, onAdd, children }: { column: Column; onAdd: () =
 /** An option's column: a drop target for cards that is dragged by its header. */
 function SortableColumn({
   column,
+  highlight,
   menu,
   onAdd,
   children,
 }: {
   column: Column;
+  highlight: boolean;
   menu: ReactNode;
   onAdd: () => void;
   children: ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } = useSortable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: column.key,
     data: { type: "column" },
   });
@@ -255,7 +279,7 @@ function SortableColumn({
     <ColumnShell
       column={column}
       nodeRef={setNodeRef}
-      highlight={isOver && active?.data.current?.type !== "column"}
+      highlight={highlight}
       onAdd={onAdd}
       menu={menu}
       style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -368,7 +392,17 @@ function ColumnMenu({
   );
 }
 
-function SortableCard({ row, properties, onOpen }: { row: Row; properties: PropertyDefinition[]; onOpen: (id: string) => void }) {
+function SortableCard({
+  row,
+  properties,
+  tint,
+  onOpen,
+}: {
+  row: Row;
+  properties: PropertyDefinition[];
+  tint?: string;
+  onOpen: (id: string) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: row.page.id });
   return (
     <div
@@ -377,9 +411,10 @@ function SortableCard({ row, properties, onOpen }: { row: Row; properties: Prope
       className={isDragging ? "opacity-30" : ""}
       {...attributes}
       {...listeners}
+      data-peek-opener
       onClick={() => onOpen(row.page.id)}
     >
-      <Card row={row} properties={properties} />
+      <Card row={row} properties={properties} tint={tint} />
     </div>
   );
 }
@@ -391,14 +426,19 @@ const FOOTER_TYPES = new Set<PropertyDefinition["type"]>(["select", "status", "d
  * A board card: title, a chip row (tags and other values), and a footer separated by a
  * hairline with select/status values, dates and, on the right, people.
  */
-function Card({ row, properties, lifted }: { row: Row; properties: PropertyDefinition[]; lifted?: boolean }) {
+function Card({ row, properties, tint, lifted }: { row: Row; properties: PropertyDefinition[]; tint?: string; lifted?: boolean }) {
   const shown = properties.filter((p) => readValue(p, row.values[p.id]) !== undefined);
   const chips = shown.filter((p) => !FOOTER_TYPES.has(p.type));
   const meta = shown.filter((p) => FOOTER_TYPES.has(p.type) && p.type !== "person");
   const people = shown.filter((p) => p.type === "person");
   return (
     <article
-      className={`cursor-pointer rounded-[10px] border border-line bg-panel-2 px-3 py-2.5 transition-colors hover:border-line-strong ${
+      // A light tint of the column's option color over the neutral card background; it mixes
+      // with --panel-2, so it adapts to every theme.
+      style={tint ? ({ "--c": colorHex(tint) } as CSSProperties) : undefined}
+      className={`cursor-pointer rounded-[10px] border border-line px-3 py-2.5 transition-colors hover:border-line-strong ${
+        tint ? "bg-[color-mix(in_srgb,var(--c)_10%,var(--panel-2))]" : "bg-panel-2"
+      } ${
         lifted ? "rotate-[1.5deg] border-line-strong shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)]" : ""
       }`}
     >
