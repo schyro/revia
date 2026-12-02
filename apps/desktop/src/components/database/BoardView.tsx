@@ -296,16 +296,21 @@ function ColumnShell({
         highlight ? "border-[color-mix(in_srgb,var(--c)_55%,transparent)]" : "border-line"
       } [background-image:linear-gradient(180deg,color-mix(in_srgb,var(--c)_7%,transparent),transparent_120px)] ${className}`}
     >
-      <header
-        ref={handle?.ref}
-        {...handle?.props}
-        title={handle ? "Drag to reorder" : undefined}
-        className={`flex items-center gap-2 px-1.5 pt-0.5 pb-1 text-[13px] font-semibold ${handle ? "cursor-grab active:cursor-grabbing" : ""}`}
-      >
-        <span className="size-2 shrink-0 rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" />
-        <span className="truncate">{column.name || "Untitled"}</span>
-        <span className="text-xs font-medium text-faint">{column.rows.length}</span>
-        <span className="ml-auto flex items-center">
+      <header className="flex items-center gap-2 px-1.5 pt-0.5 pb-1 text-[13px] font-semibold">
+        {/* Only the title area is the drag handle: the menu renders in a portal, and React
+            bubbles its pointer events through the component tree, so a handle around the
+            menu would start a column drag from inside it. */}
+        <span
+          ref={handle?.ref}
+          {...handle?.props}
+          title={handle ? "Drag to reorder" : undefined}
+          className={`flex min-w-0 flex-1 items-center gap-2 self-stretch ${handle ? "cursor-grab active:cursor-grabbing" : ""}`}
+        >
+          <span className="size-2 shrink-0 rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" />
+          <span className="truncate">{column.name || "Untitled"}</span>
+          <span className="text-xs font-medium text-faint">{column.rows.length}</span>
+        </span>
+        <span className="flex shrink-0 items-center">
           {menu}
           <button
             type="button"
