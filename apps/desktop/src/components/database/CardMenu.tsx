@@ -1,11 +1,11 @@
-import { useState, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import type * as Y from "yjs";
-import { Archive, Check, ChevronLeft, ChevronRight, CircleDot, Copy, Ellipsis, PanelRight, Pencil, Trash2 } from "lucide-react";
+import { Archive, Check, CircleDot, Copy, Ellipsis, PanelRight, Pencil, Trash2 } from "lucide-react";
 import { readValue, setValue, type PropertyDefinition } from "@revia/core";
 import { archiveRow, deleteRow, type Row } from "../../lib/database";
 import { duplicateRow } from "../../lib/templates";
 import { undoableRows } from "../../lib/undo";
-import { MenuItem, MenuLabel, MenuSeparator, Popover } from "../ui/Popover";
+import { MenuItem, MenuSeparator, Popover, Submenu } from "../ui/Popover";
 import { colorHex } from "./meta";
 
 type CardMenuProps = {
@@ -33,8 +33,8 @@ export function CardMenu(props: CardMenuProps) {
           data-peek-opener
           title="Card actions"
           aria-label={`Actions for ${props.row.page.title || "Untitled"}`}
-          className={`absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-md border border-line-strong bg-panel-2 text-muted group-hover/card:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
-            open ? "opacity-100" : "opacity-0"
+          className={`absolute top-2 right-2 grid size-6 place-items-center rounded-md text-muted group-hover/card:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
+            open ? "bg-hover text-fg opacity-100" : "opacity-0"
           }`}
         >
           <Ellipsis className="size-4" />
@@ -47,40 +47,14 @@ export function CardMenu(props: CardMenuProps) {
 }
 
 function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close }: CardMenuProps & { close: () => void }) {
-  // The options replace the menu in place; a nested popover would dismiss its parent.
-  const [choosing, setChoosing] = useState(false);
   const rowId = row.page.id;
+  const current = readValue(groupBy, row.values[groupBy.id]);
+  const options = [...(groupBy.options ?? []), { id: undefined, name: `No ${groupBy.name}`, color: "gray" }];
 
   const run = (action: () => void) => () => {
     close();
     action();
   };
-
-  if (choosing) {
-    const current = readValue(groupBy, row.values[groupBy.id]);
-    const options = [...(groupBy.options ?? []), { id: undefined, name: `No ${groupBy.name}`, color: "gray" }];
-    return (
-      <div className="w-52">
-        <MenuItem onClick={() => setChoosing(false)}>
-          <ChevronLeft className="size-3.5 text-muted" /> Back
-        </MenuItem>
-        <MenuLabel>{groupBy.name}</MenuLabel>
-        {options.map((option) => (
-          <MenuItem
-            key={option.id ?? ""}
-            active={option.id === current}
-            onClick={run(() => {
-              if (option.id !== current) undoableRows(databaseId, doc, () => setValue(doc, rowId, groupBy.id, option.id));
-            })}
-          >
-            <span style={{ "--c": colorHex(option.color) } as CSSProperties} className="size-2 shrink-0 rounded-full bg-(--c)" />
-            <span className="min-w-0 flex-1 truncate">{option.name || "Untitled"}</span>
-            {option.id === current && <Check className="size-3.5 text-muted" />}
-          </MenuItem>
-        ))}
-      </div>
-    );
-  }
 
   const duplicate = () => {
     void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).catch((error: unknown) =>
@@ -96,11 +70,28 @@ function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close 
       <MenuItem onClick={run(onRename)}>
         <Pencil className="size-3.5 text-muted" /> Rename
       </MenuItem>
-      <MenuItem onClick={() => setChoosing(true)}>
-        <CircleDot className="size-3.5 text-muted" />
-        <span className="min-w-0 flex-1 truncate">Change {groupBy.name.toLowerCase()}</span>
-        <ChevronRight className="size-3.5 text-faint" />
-      </MenuItem>
+      <Submenu
+        label={
+          <>
+            <CircleDot className="size-3.5 text-muted" />
+            <span className="min-w-0 flex-1 truncate">Change {groupBy.name.toLowerCase()}</span>
+          </>
+        }
+      >
+        {options.map((option) => (
+          <MenuItem
+            key={option.id ?? ""}
+            active={option.id === current}
+            onClick={run(() => {
+              if (option.id !== current) undoableRows(databaseId, doc, () => setValue(doc, rowId, groupBy.id, option.id));
+            })}
+          >
+            <span style={{ "--c": colorHex(option.color) } as CSSProperties} className="size-2 shrink-0 rounded-full bg-(--c)" />
+            <span className="min-w-0 flex-1 truncate">{option.name || "Untitled"}</span>
+            {option.id === current && <Check className="size-3.5 text-muted" />}
+          </MenuItem>
+        ))}
+      </Submenu>
       <MenuItem onClick={run(duplicate)}>
         <Copy className="size-3.5 text-muted" /> Duplicate
       </MenuItem>

@@ -5,14 +5,17 @@ import {
   FloatingFocusManager,
   FloatingPortal,
   offset,
+  safePolygon,
   shift,
   useClick,
   useDismiss,
   useFloating,
+  useHover,
   useInteractions,
   useRole,
   type Placement,
 } from "@floating-ui/react";
+import { ChevronRight } from "lucide-react";
 
 type TriggerProps = Record<string, unknown> & { ref: (node: HTMLElement | null) => void };
 
@@ -93,6 +96,50 @@ export function MenuItem({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * A menu row that opens a panel to its side on hover or click. The panel is not portalled:
+ * it stays a DOM child of the parent popover, so using it is not an outside press.
+ */
+export function Submenu({ label, children }: { label: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const { refs, floatingStyles, context } = useFloating({
+    open,
+    onOpenChange: setOpen,
+    placement: "right-start",
+    middleware: [offset({ mainAxis: 8, crossAxis: -5 }), flip({ padding: 8 }), shift({ padding: 8 })],
+    whileElementsMounted: autoUpdate,
+  });
+  const { getReferenceProps, getFloatingProps } = useInteractions([useHover(context, { handleClose: safePolygon() })]);
+
+  return (
+    <>
+      <button
+        type="button"
+        ref={refs.setReference}
+        aria-haspopup="true"
+        aria-expanded={open}
+        {...getReferenceProps({ onClick: () => setOpen(true) })}
+        className={`flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-[13px] text-fg/90 hover:bg-hover ${
+          open ? "bg-hover" : ""
+        }`}
+      >
+        {label}
+        <ChevronRight className="size-3.5 text-faint" />
+      </button>
+      {open && (
+        <div
+          ref={refs.setFloating}
+          style={floatingStyles}
+          {...getFloatingProps()}
+          className="z-50 w-48 rounded-[12px] border border-line-strong bg-panel-2 p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
+        >
+          {children}
+        </div>
+      )}
+    </>
   );
 }
 
