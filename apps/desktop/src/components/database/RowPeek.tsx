@@ -10,6 +10,22 @@ import { Editor, type EditorHandle } from "../Editor";
 import { windowControlsInset } from "../WindowControls";
 import { PropertyList } from "./PropertyList";
 
+/**
+ * Pointer-downs on these never close the peek: elements that open a row in it (the click then
+ * switches rows in place), floating menus, BlockNote UI, the title bar and window controls.
+ */
+const KEEP_OPEN_SELECTOR = [
+  "[data-peek-opener]",
+  "[data-floating-ui-portal]",
+  ".bn-container",
+  "[class*='mantine-']",
+  "[role='dialog']",
+  "[role='menu']",
+  "[role='listbox']",
+  "[data-tauri-drag-region]",
+  "[data-window-controls]",
+].join(",");
+
 /** Side panel that shows a row's properties and content next to the board or table. */
 export function RowPeek({
   rowId,
@@ -28,6 +44,7 @@ export function RowPeek({
   const page = usePage(rowId);
   const pageDoc = usePageDoc(rowId);
   const editorRef = useRef<EditorHandle>(null);
+  const asideRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -36,6 +53,20 @@ export function RowPeek({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // A pointer-down outside the panel closes it.
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target;
+      if (!(target instanceof Element) || !target.isConnected) return;
+      if (asideRef.current?.contains(target)) return;
+      // Popovers, pickers and BlockNote menus, toolbars and dialogs render in portals outside the panel.
+      if (target.closest(KEEP_OPEN_SELECTOR)) return;
+      onClose();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [onClose]);
 
   useEffect(() => {
@@ -52,6 +83,7 @@ export function RowPeek({
 
   return (
     <aside
+      ref={asideRef}
       aria-label="Row details"
       className="fixed inset-y-0 right-0 z-40 flex w-[min(600px,62vw)] animate-[peek-in_180ms_cubic-bezier(0.2,0,0,1)] flex-col border-l border-line-strong bg-panel shadow-[-24px_0_60px_-30px_rgba(0,0,0,0.6)]"
     >

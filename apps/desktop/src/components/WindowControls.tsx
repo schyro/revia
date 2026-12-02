@@ -44,7 +44,7 @@ export function WindowControls() {
 
   return (
     // Above the row side panel (z-40), which also reaches the top-right corner.
-    <div className="absolute top-0 right-0 z-50 flex h-12">
+    <div data-window-controls className="absolute top-0 right-0 z-50 flex h-12">
       <button type="button" aria-label="Minimize" onClick={() => void run(win.minimize())} className={button}>
         <Minus className="size-4" />
       </button>

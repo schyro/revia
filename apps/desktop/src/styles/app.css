@@ -294,4 +294,7 @@ body {
   padding-inline: 0;
   font-size: var(--page-text);
   line-height: 1.65;
+  /* The native caret is a 1px bar flush against the last glyph and its width cannot be styled;
+     the accent color sets it apart from the text. */
+  caret-color: var(--accent);
 }
