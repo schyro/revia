@@ -1,14 +1,16 @@
 import * as Y from "yjs";
-import { readPages } from "@revia/core";
+import { readPages, trashedTreeIds } from "@revia/core";
 import { acquireDoc } from "./docs";
 import { LOCAL_WORKSPACE } from "./workspace";
 
-/** Number of non-archived pages in the local (pre-sign-in) workspace. */
+/** Number of pages that are neither archived nor in the Trash in the local (pre-sign-in) workspace. */
 export async function countLocalPages(): Promise<number> {
   const local = acquireDoc(LOCAL_WORKSPACE, { sync: false });
   try {
     await local.ready;
-    return readPages(local.doc).filter((p) => !p.archived).length;
+    const pages = readPages(local.doc);
+    const hidden = trashedTreeIds(pages);
+    return pages.filter((p) => !p.archived && !hidden.has(p.id)).length;
   } finally {
     local.release();
   }

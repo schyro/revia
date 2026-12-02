@@ -9,6 +9,17 @@ const COMPACT_THRESHOLD = 200;
 
 let warned = false;
 
+/** Per persisted doc: queues a compaction behind its pending writes. */
+const compactors = new WeakMap<Y.Doc, () => Promise<void>>();
+
+/**
+ * Rewrites a doc's stored updates as one state after every pending write, so content
+ * deleted from the doc also leaves the disk. Resolves at once when the doc is not persisted.
+ */
+export function compactLocal(doc: Y.Doc): Promise<void> {
+  return compactors.get(doc)?.() ?? Promise.resolve();
+}
+
 /** Loads stored updates into `doc` and persists every later update to SQLite. */
 export async function attachLocalPersistence(
   doc: Y.Doc,
@@ -41,6 +52,17 @@ export async function attachLocalPersistence(
       .catch((error) => console.error("Local persistence write failed", error));
   };
   doc.on("update", onUpdate);
+  compactors.set(doc, () => {
+    queue = queue
+      .then(() => storeReplace(name, Y.encodeStateAsUpdate(doc)))
+      .catch((error) => console.error("Local persistence compaction failed", error));
+    return queue;
+  });
 
-  return { destroy: () => doc.off("update", onUpdate) };
+  return {
+    destroy: () => {
+      doc.off("update", onUpdate);
+      compactors.delete(doc);
+    },
+  };
 }

@@ -20,6 +20,7 @@ import {
   type WorkspaceSettings,
 } from "@revia/core";
 import { acquireDoc, waitForSync } from "./docs";
+import { compactLocal } from "./persistence/attach";
 import { currentUserId } from "./session";
 import { databaseScope, undoable, undoableTree } from "./undo";
 import { isLocalWorkspace, workspaceDoc, workspaceProvider } from "./workspace";
@@ -78,6 +79,8 @@ async function editDoc(name: string, edit: (doc: Y.Doc) => void): Promise<void> 
     const provider = acquired.handle().provider;
     if (provider) await waitForSync(provider, DOC_SYNC_TIMEOUT_MS);
     edit(acquired.doc);
+    // The edit deletes content; drop the older updates that still hold it from this device's store.
+    await compactLocal(acquired.doc);
   } finally {
     acquired.release();
   }
@@ -86,8 +89,9 @@ async function editDoc(name: string, edit: (doc: Y.Doc) => void): Promise<void> 
 /**
  * Deletes pages and everything below them for good. The workspace-doc entries go at
  * once; afterwards, best effort, each page's own doc is emptied so its content leaves
- * the relay and later backups, and rows of databases that stay lose their values.
- * Older backup snapshots keep what they had.
+ * the relay, later backups and this device's store, and rows of databases that stay
+ * lose their values. Older backup snapshots, and other devices' stores of docs they
+ * had loaded, keep what they had.
  */
 export async function deletePermanently(rootIds: string[]): Promise<void> {
   const pages = readPages(workspaceDoc);
