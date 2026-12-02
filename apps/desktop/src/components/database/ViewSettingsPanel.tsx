@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import type * as Y from "yjs";
 import { closestCenter, DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -7,6 +7,7 @@ import { CircleCheck, Ellipsis, Eye, EyeOff, GripVertical, X } from "lucide-reac
 import { moveOption, updateView, type DatabaseView, type PropertyDefinition, type SelectOption } from "@revia/core";
 import { undoableRows } from "../../lib/undo";
 import { Popover } from "../ui/Popover";
+import { useSidePanelDismiss } from "../ui/useSidePanelDismiss";
 import { windowControlsInset } from "../WindowControls";
 import { colorHex, isOptionType, propertyTypeMeta } from "./meta";
 import { AddOptionField, OptionEditMenu } from "./OptionEditMenu";
@@ -29,14 +30,9 @@ export function ViewSettingsPanel({
   properties: PropertyDefinition[];
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // Escape closes an open popover first; only close the panel when none is open.
-      if (e.key === "Escape" && !document.querySelector("[data-floating-ui-portal] > *")) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const asideRef = useRef<HTMLElement>(null);
+  // Cards and rows open the peek, which replaces this panel; the toggle button closes it itself.
+  useSidePanelDismiss(asideRef, onClose, "[data-peek-opener],[data-view-settings-toggle]");
 
   const isBoard = view.type === "board";
   const groupable = properties.filter((p) => p.type === "status" || p.type === "select");
@@ -49,6 +45,7 @@ export function ViewSettingsPanel({
 
   return (
     <aside
+      ref={asideRef}
       aria-label="View settings"
       className="fixed inset-y-0 right-0 z-40 flex w-[min(380px,90vw)] animate-[peek-in_180ms_cubic-bezier(0.2,0,0,1)] flex-col border-l border-line-strong bg-panel shadow-[-24px_0_60px_-30px_rgba(0,0,0,0.6)]"
     >

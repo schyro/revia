@@ -8,24 +8,9 @@ import { undoableRows } from "../../lib/undo";
 import { usePage, workspaceDoc } from "../../lib/workspace";
 import { Editor, type EditorHandle } from "../Editor";
 import { focusEditorOnBlankClick } from "../editor/blank-click";
+import { useSidePanelDismiss } from "../ui/useSidePanelDismiss";
 import { windowControlsInset } from "../WindowControls";
 import { PropertyList } from "./PropertyList";
-
-/**
- * Pointer-downs on these never close the peek: elements that open a row in it (the click then
- * switches rows in place), floating menus, BlockNote UI, the title bar and window controls.
- */
-const KEEP_OPEN_SELECTOR = [
-  "[data-peek-opener]",
-  "[data-floating-ui-portal]",
-  ".bn-container",
-  "[class*='mantine-']",
-  "[role='dialog']",
-  "[role='menu']",
-  "[role='listbox']",
-  "[data-tauri-drag-region]",
-  "[data-window-controls]",
-].join(",");
 
 /** Side panel that shows a row's properties and content next to the board or table. */
 export function RowPeek({
@@ -48,28 +33,7 @@ export function RowPeek({
   const asideRef = useRef<HTMLElement>(null);
   const editorAreaRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // Escape closes an open popover first; only close the panel when none is open.
-      if (e.key === "Escape" && !document.querySelector("[data-floating-ui-portal] > *")) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  // A pointer-down outside the panel closes it.
-  useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target;
-      if (!(target instanceof Element) || !target.isConnected) return;
-      if (asideRef.current?.contains(target)) return;
-      // Popovers, pickers and BlockNote menus, toolbars and dialogs render in portals outside the panel.
-      if (target.closest(KEEP_OPEN_SELECTOR)) return;
-      onClose();
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [onClose]);
+  useSidePanelDismiss(asideRef, onClose, "[data-peek-opener]");
 
   useEffect(() => {
     if (page?.archived) onClose();

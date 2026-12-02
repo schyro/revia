@@ -125,6 +125,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
         <ViewSortMenu doc={doc} view={view} properties={state.properties} />
         <button
           type="button"
+          data-view-settings-toggle
           onClick={() => setPanel((current) => (current?.kind === "settings" ? null : { kind: "settings" }))}
           title={view.type === "board" ? "Board settings" : "Table settings"}
           aria-label={view.type === "board" ? "Board settings" : "Table settings"}
