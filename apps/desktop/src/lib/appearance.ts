@@ -12,9 +12,12 @@ import { persist } from "zustand/middleware";
 export const themes = [
   { id: "daylight", name: "Daylight", mode: "light" },
   { id: "paper", name: "Paper", mode: "light" },
+  { id: "rose", name: "Rosé", mode: "light" },
   { id: "midnight", name: "Midnight", mode: "dark" },
   { id: "dusk", name: "Dusk", mode: "dark" },
   { id: "forest", name: "Forest", mode: "dark" },
+  { id: "obsidian", name: "Obsidian", mode: "dark" },
+  { id: "plum", name: "Plum", mode: "dark" },
 ] as const;
 
 export type ThemeId = (typeof themes)[number]["id"];
