@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type * as Y from "yjs";
 import type YProvider from "y-partyserver/provider";
 import { CollaborationExtension } from "@blocknote/core/yjs";
@@ -8,6 +8,7 @@ import "@blocknote/mantine/style.css";
 import { syncTarget, waitForSync } from "../lib/docs";
 import { useSession } from "../lib/session";
 import { useThemeMode } from "../lib/appearance";
+import { EditorCaret } from "./editor/EditorCaret";
 import { MentionMenu } from "./editor/MentionMenu";
 import { SlashMenu } from "./editor/SlashMenu";
 import { editorSchema } from "./editor/schema";
@@ -86,8 +87,18 @@ function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider |
 
   useImperativeHandle(ref, () => ({ focus: () => editor.focus() }), [editor]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const getView = useCallback(() => {
+    try {
+      return editor.prosemirrorView;
+    } catch {
+      return undefined;
+    }
+  }, [editor]);
+
   return (
-    <div className="revia-editor">
+    <div className="revia-editor" ref={containerRef}>
+      <EditorCaret getView={getView} containerRef={containerRef} />
       <BlockNoteView editor={editor} theme={theme} slashMenu={false}>
         <MentionMenu editor={editor} />
         <SlashMenu editor={editor} />

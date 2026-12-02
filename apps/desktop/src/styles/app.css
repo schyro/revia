@@ -294,7 +294,29 @@ body {
   padding-inline: 0;
   font-size: var(--page-text);
   line-height: 1.65;
-  /* The native caret is a 1px bar flush against the last glyph and its width cannot be styled;
-     the accent color sets it apart from the text. */
-  caret-color: var(--accent);
+  /* The native caret sits flush against the previous glyph and cannot be offset;
+     EditorCaret draws it with a small gap instead. */
+  caret-color: transparent;
+}
+
+.revia-editor {
+  position: relative;
+}
+
+.revia-caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: none;
+  width: 1px;
+  pointer-events: none;
+  background: var(--text);
+  animation: revia-caret-blink 1.06s steps(1) infinite;
+}
+
+@keyframes revia-caret-blink {
+  50% {
+    opacity: 0;
+  }
 }
