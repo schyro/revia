@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useInbox } from "../lib/inbox";
-import { ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban } from "lucide-react";
+import { Archive, ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { createDatabase } from "../lib/database";
@@ -178,6 +178,11 @@ export function Sidebar() {
         <TemplatesSection templates={templates} />
       </div>
 
+      <nav className="flex flex-col gap-0.5 border-t border-line px-2 py-1.5">
+        <BinLink to="/archive" label="Archive" icon={<Archive className="size-4" />} />
+        <BinLink to="/trash" label="Trash" icon={<Trash2 className="size-4" />} />
+      </nav>
+
       <div className="flex flex-col gap-2 border-t border-line p-3">
         <UpdateBanner />
         <div className="flex items-center gap-1">
@@ -292,6 +297,20 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
           <p className="px-2.5 py-1 text-[12.5px] text-faint">No templates yet.</p>
         ))}
     </div>
+  );
+}
+
+/** Archive or Trash link at the bottom of the sidebar. */
+function BinLink({ to, label, icon }: { to: "/archive" | "/trash"; label: string; icon: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="flex items-center gap-2.5 rounded-control px-2.5 py-1 text-[13px] text-muted hover:bg-hover hover:text-fg"
+      activeProps={{ className: "bg-panel-2 !text-fg" }}
+    >
+      {icon}
+      {label}
+    </Link>
   );
 }
 

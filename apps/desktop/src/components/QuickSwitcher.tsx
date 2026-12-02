@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
 import { Search } from "lucide-react";
-import { templateTreeIds, type PageMeta } from "@revia/core";
+import { hiddenTreeIds, type PageMeta } from "@revia/core";
 import { loadRecentPages, recordRecentPage } from "../lib/recent-pages";
 import { indexScope } from "../lib/search-index";
 import { searchPages, type SearchResult } from "../lib/search";
@@ -85,7 +85,7 @@ function Panel({ pages, focusTick, onClose }: { pages: PageMeta[]; focusTick: nu
   const trimmed = query.trim();
   const recents = useMemo<Row[]>(() => {
     const byId = new Map(pages.map((p) => [p.id, p]));
-    const hidden = templateTreeIds(pages);
+    const hidden = hiddenTreeIds(pages);
     return loadRecentPages(indexScope())
       .map((id) => byId.get(id))
       .filter((p): p is PageMeta => !!p && !p.archived && !hidden.has(p.id))

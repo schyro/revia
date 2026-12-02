@@ -1,4 +1,4 @@
-import { makeSnippet, searchTokens, templateTreeIds, titleScore, type PageMeta, type Snippet } from "@revia/core";
+import { makeSnippet, searchTokens, hiddenTreeIds, titleScore, type PageMeta, type Snippet } from "@revia/core";
 import { indexScope } from "./search-index";
 import { indexSearch } from "./search-store";
 
@@ -25,7 +25,7 @@ export async function searchPages(
 ): Promise<SearchResult[]> {
   const tokens = searchTokens(query);
   if (tokens.length === 0) return [];
-  const hidden = templateTreeIds(pages);
+  const hidden = hiddenTreeIds(pages);
   const candidates = new Map(
     pages.filter((page) => !hidden.has(page.id) && (opts.includeArchived || !page.archived)).map((page) => [page.id, page]),
   );

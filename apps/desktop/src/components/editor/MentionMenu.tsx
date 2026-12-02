@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { SuggestionMenuController, type SuggestionMenuProps } from "@blocknote/react";
-import { searchTokens, templateTreeIds, titleScore } from "@revia/core";
+import { searchTokens, hiddenTreeIds, titleScore } from "@revia/core";
 import { User } from "lucide-react";
 import { PageIcon } from "../PageIcon";
 import { currentUserId, useSession } from "../../lib/session";
@@ -50,7 +50,7 @@ export function MentionMenu({ editor }: { editor: MentionEditor }) {
             }))
         : [];
 
-      const hidden = templateTreeIds(pages);
+      const hidden = hiddenTreeIds(pages);
       const pageItems = pages
         .filter((p) => !p.archived && !hidden.has(p.id))
         .map((p) => ({ p, score: titleScore(p.title, tokens) }))

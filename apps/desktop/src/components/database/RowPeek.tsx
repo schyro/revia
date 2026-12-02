@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import type * as Y from "yjs";
 import { useNavigate } from "@tanstack/react-router";
-import { Archive, Maximize2, X } from "lucide-react";
+import { Archive, Maximize2, Trash2, X } from "lucide-react";
 import { updatePage, type PropertyDefinition } from "@revia/core";
 import { usePageDoc } from "../../lib/page-doc";
+import { moveToTrash } from "../../lib/trash";
 import { undoableRows } from "../../lib/undo";
 import { usePage, workspaceDoc } from "../../lib/workspace";
 import { Editor, type EditorHandle } from "../Editor";
@@ -79,6 +80,9 @@ export function RowPeek({
           className={button}
         >
           <Archive className="size-3.5" />
+        </button>
+        <button type="button" title="Move to Trash" aria-label="Move to Trash" onClick={() => moveToTrash(rowId)} className={button}>
+          <Trash2 className="size-3.5" />
         </button>
       </div>
 

@@ -3,7 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
 import { PageIcon } from "../PageIcon";
 import { memberAvatar, useMembers } from "../../lib/members";
-import { usePage } from "../../lib/workspace";
+import { trashedTreeIds } from "@revia/core";
+import { usePage, usePages } from "../../lib/workspace";
 
 const chip = "mx-px inline-flex max-w-full items-center gap-1 rounded px-1 align-baseline leading-[inherit]";
 
@@ -15,8 +16,9 @@ function PersonMention({ id }: { id: string }) {
 
 function PageMention({ id }: { id: string }) {
   const page = usePage(id);
+  const pages = usePages();
   const navigate = useNavigate();
-  const available = page !== undefined && !page.archived;
+  const available = page !== undefined && !page.archived && !trashedTreeIds(pages).has(page.id);
   const title = page?.title.trim() ? page.title : "Untitled";
 
   if (!available) {

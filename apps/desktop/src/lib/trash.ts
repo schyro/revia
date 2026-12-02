@@ -1,0 +1,172 @@
+import { useEffect, useState } from "react";
+import type * as Y from "yjs";
+import {
+  clearDatabaseDoc,
+  clearPageDoc,
+  docName,
+  expiredTrashItems,
+  hasContent,
+  observeWorkspaceSettings,
+  purgeSet,
+  readPages,
+  readWorkspaceSettings,
+  removePages,
+  removeRow,
+  restoreFromArchive,
+  restoreFromTrash,
+  trashPage,
+  trashRetentionDays,
+  type PageMeta,
+  type WorkspaceSettings,
+} from "@revia/core";
+import { acquireDoc, waitForSync } from "./docs";
+import { currentUserId } from "./session";
+import { databaseScope, undoable, undoableTree } from "./undo";
+import { isLocalWorkspace, workspaceDoc, workspaceProvider } from "./workspace";
+
+/** Transaction origin of purges. No undo history tracks it: a purge cannot be undone. */
+export const purgeOrigin = "purge";
+
+/** How long a purge waits for a doc it clears to sync with the relay. */
+const DOC_SYNC_TIMEOUT_MS = 20_000;
+/** How long the automatic purge waits for the workspace doc to sync before giving up until the next run. */
+const WORKSPACE_SYNC_TIMEOUT_MS = 30_000;
+/** How often an open teamspace checks the Trash for expired pages. */
+const AUTO_PURGE_INTERVAL_MS = 60 * 60 * 1000;
+
+function findPage(id: string): PageMeta | undefined {
+  return readPages(workspaceDoc).find((p) => p.id === id);
+}
+
+/**
+ * Runs a change to one page in the undo history it belongs to: its database's for a
+ * database row (also when the board or table is on screen), else the page tree's.
+ */
+function recordFor<T>(id: string, fn: () => T): T {
+  const page = findPage(id);
+  const parent = page?.parentId ? findPage(page.parentId) : undefined;
+  return parent?.kind === "database" ? undoable(databaseScope(parent.id), [workspaceDoc], fn) : undoableTree(fn);
+}
+
+/** Moves a page, folder, database or database row (with everything below it) to the Trash. Undoable. */
+export function moveToTrash(pageId: string): void {
+  recordFor(pageId, () => trashPage(workspaceDoc, pageId, { by: currentUserId(), at: Date.now() }));
+}
+
+// The Archive and Trash screens undo in the page tree's history, whatever the item is.
+
+/** Moves an archived page to the Trash from the Archive screen. Undoable there. */
+export function trashArchived(pageId: string): void {
+  undoableTree(() => trashPage(workspaceDoc, pageId, { by: currentUserId(), at: Date.now() }));
+}
+
+/** Takes a page out of the Trash (back to the Archive if it was archived before). Undoable on the Trash screen. */
+export function restoreTrashed(pageId: string): void {
+  undoableTree(() => restoreFromTrash(workspaceDoc, pageId));
+}
+
+/** Takes a page out of the Archive. Undoable on the Archive screen. */
+export function restoreArchived(pageId: string): void {
+  undoableTree(() => restoreFromArchive(workspaceDoc, pageId));
+}
+
+/** Opens a doc, lets it load (and sync when it has a relay), changes it, and lets it go. */
+async function editDoc(name: string, edit: (doc: Y.Doc) => void): Promise<void> {
+  const acquired = acquireDoc(name);
+  try {
+    await acquired.ready;
+    const provider = acquired.handle().provider;
+    if (provider) await waitForSync(provider, DOC_SYNC_TIMEOUT_MS);
+    edit(acquired.doc);
+  } finally {
+    acquired.release();
+  }
+}
+
+/**
+ * Deletes pages and everything below them for good. The workspace-doc entries go at
+ * once; afterwards, best effort, each page's own doc is emptied so its content leaves
+ * the relay and later backups, and rows of databases that stay lose their values.
+ * Older backup snapshots keep what they had.
+ */
+export async function deletePermanently(rootIds: string[]): Promise<void> {
+  const pages = readPages(workspaceDoc);
+  const doomed = purgeSet(pages, rootIds);
+  if (doomed.length === 0) return;
+  const ids = new Set(doomed.map((p) => p.id));
+  const byId = new Map(pages.map((p) => [p.id, p]));
+
+  removePages(workspaceDoc, ids, purgeOrigin);
+
+  const jobs: Array<() => Promise<void>> = [];
+  const rowsByDatabase = new Map<string, string[]>();
+  for (const page of doomed) {
+    if (hasContent(page)) jobs.push(() => editDoc(docName.page(page.id), clearPageDoc));
+    if (page.kind === "database") jobs.push(() => editDoc(docName.database(page.id), clearDatabaseDoc));
+    const parent = page.parentId ? byId.get(page.parentId) : undefined;
+    if (parent?.kind === "database" && !ids.has(parent.id)) {
+      rowsByDatabase.set(parent.id, [...(rowsByDatabase.get(parent.id) ?? []), page.id]);
+    }
+  }
+  for (const [databaseId, rowIds] of rowsByDatabase) {
+    jobs.push(() =>
+      editDoc(docName.database(databaseId), (doc) => doc.transact(() => rowIds.forEach((id) => removeRow(doc, id)))),
+    );
+  }
+  for (const job of jobs) {
+    try {
+      await job();
+    } catch (error) {
+      console.error("Could not clear the doc of a deleted page", error);
+    }
+  }
+}
+
+/**
+ * Purges Trash items older than the teamspace's retention period. In a teamspace this
+ * only runs once the workspace doc is synced with the relay, so a stale copy cannot purge
+ * a page someone else has restored in the meantime. Safe to run on several clients at once.
+ */
+export async function purgeExpired(now = Date.now()): Promise<number> {
+  if (!isLocalWorkspace()) {
+    const provider = workspaceProvider();
+    if (!provider || !(await waitForSync(provider, WORKSPACE_SYNC_TIMEOUT_MS)) || !provider.wsconnected) return 0;
+  }
+  const retention = trashRetentionDays(readWorkspaceSettings(workspaceDoc));
+  const expired = expiredTrashItems(readPages(workspaceDoc), now, retention);
+  if (expired.length > 0) await deletePermanently(expired.map((p) => p.id));
+  return expired.length;
+}
+
+/** Runs `purgeExpired` now and every hour while the workspace stays open. Returns a stop function. */
+export function startAutoPurge(): () => void {
+  let stopped = false;
+  let running = false;
+  const run = () => {
+    if (stopped || running) return;
+    running = true;
+    void purgeExpired()
+      .catch((error: unknown) => console.error("Could not purge the Trash", error))
+      .finally(() => {
+        running = false;
+      });
+  };
+  run();
+  const timer = window.setInterval(run, AUTO_PURGE_INTERVAL_MS);
+  return () => {
+    stopped = true;
+    window.clearInterval(timer);
+  };
+}
+
+/** Live workspace settings (Trash retention). */
+export function useWorkspaceSettings(): WorkspaceSettings {
+  const [settings, setSettings] = useState(() => readWorkspaceSettings(workspaceDoc));
+  useEffect(() => {
+    const doc = workspaceDoc;
+    const read = () => setSettings(readWorkspaceSettings(doc));
+    read();
+    return observeWorkspaceSettings(doc, read);
+  }, []);
+  return settings;
+}

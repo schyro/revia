@@ -13,7 +13,7 @@ type MentionItem = Extract<InboxItem, { type: "mention" }>;
 type DueItem = Extract<InboxItem, { type: "due" }>;
 
 /** "5 min ago", "Yesterday", or a date for anything older. */
-function relativeTime(at: number, now = Date.now()): string {
+export function relativeTime(at: number, now = Date.now()): string {
   const diff = now - at;
   const minute = 60_000;
   if (diff < minute) return "Just now";

@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronRight, Plus, SmilePlus } from "lucide-react";
-import { childrenOf, createPage, docName, updatePage, type PageMeta } from "@revia/core";
+import { childrenOf, createPage, docName, trashedTreeIds, updatePage, type PageMeta } from "@revia/core";
 import { hasOwnIcon, PageIcon } from "../components/PageIcon";
 import { IconPicker, type IconPatch } from "../components/IconPicker";
 import { Popover } from "../components/ui/Popover";
@@ -23,11 +23,11 @@ export function PagePage() {
   const pages = usePages();
   const page = usePage(pageId);
 
-  if (!page || page.archived) {
+  if (!page || page.archived || trashedTreeIds(pages).has(page.id)) {
     return (
       <div className="grid flex-1 place-items-center text-sm text-muted">
         <div className="text-center">
-          <p>This page does not exist or was archived.</p>
+          <p>This page does not exist, was archived, or is in the Trash.</p>
           <Link to="/" className="mt-2 inline-block text-accent hover:underline">
             Back to Home
           </Link>

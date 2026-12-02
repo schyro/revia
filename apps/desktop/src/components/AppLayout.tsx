@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { readPages } from "@revia/core";
+import { readPages, trashedTreeIds } from "@revia/core";
 import { databaseScope, TREE_SCOPE, useUndoShortcuts } from "../lib/undo";
 import { createBackgroundSync } from "../lib/background-sync";
 import { publishMember } from "../lib/members";
 import { acquireDoc, syncTarget, type SyncTarget } from "../lib/docs";
 import { useReminderClock } from "../lib/inbox";
 import { backfillIndex } from "../lib/search-index";
+import { startAutoPurge } from "../lib/trash";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { activeTeamspace, getTicket, loadRelay, loadUser, userColor, useSession } from "../lib/session";
 import { openWorkspace, usePages, useWorkspaceReady, workspaceDoc, workspaceProvider } from "../lib/workspace";
@@ -73,6 +74,9 @@ function Workspace() {
     const me = syncTarget()?.user;
     if (ready && me) publishMember({ id: me.id, login: me.login, avatarUrl: me.avatar });
   }, [ready]);
+
+  // Purge Trash items past the retention period, now and hourly.
+  useEffect(() => (ready ? startAutoPurge() : undefined), [ready]);
 
   // Without a sync target nothing loads every doc in the background, so index them here.
   const pages = usePages();
@@ -160,8 +164,9 @@ function useAppUndo() {
       // Pages update synchronously from the workspace doc, so read them fresh.
       const open = openPage();
       if (!open) return;
-      const page = readPages(workspaceDoc).find((p) => p.id === open.id);
-      if (!page || page.archived) void navigate({ to: "/" });
+      const all = readPages(workspaceDoc);
+      const page = all.find((p) => p.id === open.id);
+      if (!page || page.archived || trashedTreeIds(all).has(page.id)) void navigate({ to: "/" });
     },
   );
 }

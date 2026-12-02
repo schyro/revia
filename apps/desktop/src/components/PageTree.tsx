@@ -1,12 +1,13 @@
 import { useState, type DragEvent, type MouseEvent } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Archive, ChevronRight, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus } from "lucide-react";
+import { Archive, ChevronRight, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { childrenOf, createPage, descendantIds, movePage, updatePage, type PageMeta } from "@revia/core";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
 import { saveAsTemplate } from "../lib/templates";
 import { setExpanded, useExpanded } from "../lib/tree-expanded";
 import { undoableTree } from "../lib/undo";
+import { moveToTrash } from "../lib/trash";
 import { IconPicker } from "./IconPicker";
 import { PageIcon } from "./PageIcon";
 import { MenuItem, MenuSeparator, Popover } from "./ui/Popover";
@@ -70,6 +71,11 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
 
   const archive = () => {
     undoableTree(() => updatePage(workspaceDoc, page.id, { archived: true }));
+    if (active) void navigate({ to: "/" });
+  };
+
+  const trash = () => {
+    moveToTrash(page.id);
     if (active) void navigate({ to: "/" });
   };
 
@@ -235,13 +241,21 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                   )}
                   <MenuSeparator />
                   <MenuItem
-                    danger
                     onClick={() => {
                       close();
                       archive();
                     }}
                   >
-                    <Archive className="size-3.5" /> Archive
+                    <Archive className="size-3.5 text-muted" /> Archive
+                  </MenuItem>
+                  <MenuItem
+                    danger
+                    onClick={() => {
+                      close();
+                      trash();
+                    }}
+                  >
+                    <Trash2 className="size-3.5" /> Move to Trash
                   </MenuItem>
                 </>
               )}

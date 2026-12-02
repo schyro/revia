@@ -13,6 +13,7 @@ export let workspaceDoc: Y.Doc = new Y.Doc();
 let workspaceHandle: () => DocHandle = () => ({ doc: workspaceDoc, provider: null });
 let workspaceReady: Promise<void> = Promise.resolve();
 let unobserve: (() => void) | null = null;
+let localActive = true;
 
 let pages: PageMeta[] = [];
 const listeners = new Set<() => void>();
@@ -32,6 +33,7 @@ export function openWorkspace(repoId: number | null, sync: SyncTarget | null): v
   unobserve?.();
   resetDocs(sync);
 
+  localActive = repoId === null;
   const name = repoId !== null ? docName.workspace(String(repoId)) : LOCAL_WORKSPACE;
   const acquired = acquireDoc(name);
   workspaceDoc = acquired.doc;
@@ -47,6 +49,11 @@ export function openWorkspace(repoId: number | null, sync: SyncTarget | null): v
     }
     publish();
   });
+}
+
+/** Whether the active workspace is the device-only one (not a teamspace, even an offline one). */
+export function isLocalWorkspace(): boolean {
+  return localActive;
 }
 
 export function workspaceProvider() {

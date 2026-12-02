@@ -2,6 +2,7 @@ import * as Y from "yjs";
 import { WorkspaceSettings, type PageMeta } from "./schema";
 import { childrenOf, descendantIds, readPages } from "./workspace";
 import { rankBetween } from "./order";
+import { templateTreeIds } from "./templates";
 
 // Archive and Trash are separate. Archiving hides a page until someone restores it.
 // Moving a page to the Trash marks it `deletedAt`/`deletedBy` (and `archived`, so clients
@@ -80,6 +81,16 @@ function treeIds(pages: readonly PageMeta[], flagged: (page: PageMeta) => boolea
 /** Ids of every trashed page and everything below it. Lists, search and reminders leave these out. */
 export function trashedTreeIds(pages: readonly PageMeta[]): Set<string> {
   return treeIds(pages, isTrashed);
+}
+
+/**
+ * Ids that lists, search, mentions and reminders leave out: template trees and trashed
+ * trees. (Archived pages themselves are filtered by their own flag.)
+ */
+export function hiddenTreeIds(pages: readonly PageMeta[]): Set<string> {
+  const result = templateTreeIds(pages);
+  for (const id of trashedTreeIds(pages)) result.add(id);
+  return result;
 }
 
 /** Ids of every archived or trashed page and everything below it. */

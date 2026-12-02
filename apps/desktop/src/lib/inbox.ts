@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type * as Y from "yjs";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { assignedDueRows, readPages, templateTreeIds, type PageMention, type PageMeta } from "@revia/core";
+import { assignedDueRows, readPages, hiddenTreeIds, type PageMention, type PageMeta } from "@revia/core";
 import { observeLoadedDocs, syncTarget } from "./docs";
 import { notify } from "./notify";
 import { indexScope, onPageMentions } from "./search-index";
@@ -152,7 +152,7 @@ observeLoadedDocs(attachDueTracker);
 /** Rows that still exist as live rows (not archived, not templates). */
 function liveRowIds(): Set<string> {
   const pages = readPages(workspaceDoc);
-  const hidden = templateTreeIds(pages);
+  const hidden = hiddenTreeIds(pages);
   return new Set(pages.filter((p) => !p.archived && !hidden.has(p.id)).map((p) => p.id));
 }
 
@@ -216,7 +216,7 @@ export function useInbox(): { items: InboxItem[]; unread: number } {
   const today = useToday();
   if (!box) return { items: [], unread: 0 };
 
-  const hidden = templateTreeIds(pages);
+  const hidden = hiddenTreeIds(pages);
   const byId = new Map(pages.filter((p) => !p.archived && !hidden.has(p.id)).map((p) => [p.id, p]));
   const mentions: InboxItem[] = Object.values(box.mentions)
     .flat()

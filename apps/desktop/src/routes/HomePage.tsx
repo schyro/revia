@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, FileText, HardDrive, SquareKanban } from "lucide-react";
-import { createPage, templateTreeIds } from "@revia/core";
+import { createPage, hiddenTreeIds } from "@revia/core";
 import { createDatabase } from "../lib/database";
 import { undoableTree } from "../lib/undo";
 import { usePages, workspaceDoc } from "../lib/workspace";
@@ -25,7 +25,7 @@ function greeting(hour: number): string {
 export function HomePage() {
   const navigate = useNavigate();
   const allPages = usePages();
-  const hidden = templateTreeIds(allPages);
+  const hidden = hiddenTreeIds(allPages);
   const pages = allPages.filter((page) => !page.archived && !hidden.has(page.id));
   const recent = [...pages].filter((page) => !isRow(pages, page)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
   const teamspace = useSession((s) => s.teamspaces.find((t) => t.repoId === s.activeRepoId) ?? null);

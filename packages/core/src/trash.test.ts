@@ -7,6 +7,7 @@ import {
   clearPageDoc,
   DEFAULT_TRASH_RETENTION_DAYS,
   expiredTrashItems,
+  hiddenTreeIds,
   inactiveTreeIds,
   purgeSet,
   readWorkspaceSettings,
@@ -125,6 +126,21 @@ describe("archiveItems and inactiveTreeIds", () => {
     trashPage(doc, c, { by: "u1", at: 1 });
     expect(archiveItems(readPages(doc)).map((p) => p.id)).toEqual([b, a]);
     expect(inactiveTreeIds(readPages(doc))).toEqual(new Set([a, b, c, d]));
+  });
+});
+
+describe("hiddenTreeIds", () => {
+  it("covers template trees and trashed trees", () => {
+    const doc = new Y.Doc();
+    const template = createPage(doc, { title: "t", parentId: null, kind: "page", createdBy: "u1", isTemplate: true });
+    const inTemplate = make(doc, "in template", template);
+    const trashed = make(doc, "trashed");
+    const inTrash = make(doc, "in trash", trashed);
+    const live = make(doc, "live");
+    trashPage(doc, trashed, { by: "u1", at: 1 });
+    const hidden = hiddenTreeIds(readPages(doc));
+    expect(hidden).toEqual(new Set([template, inTemplate, trashed, inTrash]));
+    expect(hidden.has(live)).toBe(false);
   });
 });
 
