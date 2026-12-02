@@ -12,10 +12,11 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Plus } from "lucide-react";
+import { Calendar, Flag, Plus } from "lucide-react";
 import { moveRow, readValue, updateView, type DatabaseView, type PropertyDefinition } from "@revia/core";
 import { createRow, filterPrefill, type Row } from "../../lib/database";
-import { colorHex, isOptionType } from "./meta";
+import { undoableRows } from "../../lib/undo";
+import { colorHex, formatDate, isOptionType } from "./meta";
 import { ValueView } from "./PropertyValue";
 
 const NONE = "__none";
@@ -101,19 +102,23 @@ export function BoardView({
       ids.splice(overIndex >= 0 ? overIndex : ids.length, 0, rowId);
     }
     const index = ids.indexOf(rowId);
-    moveRow(doc, rowId, {
-      afterId: ids[index - 1] ?? null,
-      beforeId: ids[index + 1] ?? null,
-      values: from.key === to.key ? undefined : { [groupBy.id]: to.optionId },
-    });
+    undoableRows(databaseId, doc, () =>
+      moveRow(doc, rowId, {
+        afterId: ids[index - 1] ?? null,
+        beforeId: ids[index + 1] ?? null,
+        values: from.key === to.key ? undefined : { [groupBy.id]: to.optionId },
+      }),
+    );
   };
 
   const addCard = (column: Column) => {
     const last = column.rows[column.rows.length - 1];
-    const id = createRow(databaseId, doc, {
-      afterId: last?.page.id ?? null,
-      values: { ...filterPrefill(view, properties), ...(column.optionId ? { [groupBy.id]: column.optionId } : {}) },
-    });
+    const id = undoableRows(databaseId, doc, () =>
+      createRow(databaseId, doc, {
+        afterId: last?.page.id ?? null,
+        values: { ...filterPrefill(view, properties), ...(column.optionId ? { [groupBy.id]: column.optionId } : {}) },
+      }),
+    );
     onOpen(id);
   };
 
@@ -200,8 +205,18 @@ function SortableCard({ row, properties, onOpen }: { row: Row; properties: Prope
   );
 }
 
+/** Property types shown in a card's footer instead of its chip row. */
+const FOOTER_TYPES = new Set<PropertyDefinition["type"]>(["select", "status", "date", "person"]);
+
+/**
+ * A board card: title, a chip row (tags and other values), and a footer separated by a
+ * hairline with select/status values, dates and, on the right, people.
+ */
 function Card({ row, properties, lifted }: { row: Row; properties: PropertyDefinition[]; lifted?: boolean }) {
   const shown = properties.filter((p) => readValue(p, row.values[p.id]) !== undefined);
+  const chips = shown.filter((p) => !FOOTER_TYPES.has(p.type));
+  const meta = shown.filter((p) => FOOTER_TYPES.has(p.type) && p.type !== "person");
+  const people = shown.filter((p) => p.type === "person");
   return (
     <article
       className={`cursor-pointer rounded-[10px] border border-line bg-panel-2 px-3 py-2.5 transition-colors hover:border-line-strong ${
@@ -212,13 +227,51 @@ function Card({ row, properties, lifted }: { row: Row; properties: PropertyDefin
         {row.page.icon && <span>{row.page.icon}</span>}
         <span className={row.page.title ? "" : "text-faint"}>{row.page.title || "Untitled"}</span>
       </div>
-      {shown.length > 0 && (
+      {chips.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {shown.map((p) => (
+          {chips.map((p) => (
             <ValueView key={p.id} property={p} raw={row.values[p.id]} />
           ))}
         </div>
       )}
+      {(meta.length > 0 || people.length > 0) && (
+        <div className="mt-2.5 flex items-center gap-3 border-t border-line pt-2">
+          {meta.map((p) => (
+            <CardMeta key={p.id} property={p} raw={row.values[p.id]} />
+          ))}
+          {people.length > 0 && (
+            <span className="ml-auto flex items-center gap-1.5">
+              {people.map((p) => (
+                <ValueView key={p.id} property={p} raw={row.values[p.id]} />
+              ))}
+            </span>
+          )}
+        </div>
+      )}
     </article>
+  );
+}
+
+/** A footer value: select as a tinted flag, status as a dot, date with a calendar icon. */
+function CardMeta({ property, raw }: { property: PropertyDefinition; raw: unknown }) {
+  const value = readValue(property, raw);
+  if (property.type === "date") {
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1 text-[12.5px] text-muted">
+        <Calendar className="size-3.5 shrink-0" />
+        <span className="truncate">{formatDate(value as string)}</span>
+      </span>
+    );
+  }
+  const option = property.options?.find((o) => o.id === value);
+  if (!option) return null;
+  return (
+    <span
+      style={{ "--c": colorHex(option.color) } as CSSProperties}
+      className="inline-flex min-w-0 items-center gap-1 text-[12px] font-medium text-[color-mix(in_srgb,var(--c)_70%,var(--text))]"
+    >
+      {property.type === "status" ? <span className="size-1.5 shrink-0 rounded-full bg-(--c)" /> : <Flag className="size-3.5 shrink-0" />}
+      <span className="truncate">{option.name}</span>
+    </span>
   );
 }

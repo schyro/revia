@@ -2,6 +2,7 @@ import type * as Y from "yjs";
 import { ArrowUpRight, Plus, Type } from "lucide-react";
 import { updatePage, type DatabaseView, type PropertyDefinition } from "@revia/core";
 import { createRow, filterPrefill, type Row } from "../../lib/database";
+import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
 import { propertyTypeMeta } from "./meta";
 import { AddPropertyButton, PropertyMenu } from "./PropertyMenu";
@@ -70,8 +71,13 @@ export function TableView({
             <div role="cell" className="flex items-center gap-1 px-1.5 py-1">
               {row.page.icon && <span className="pl-1">{row.page.icon}</span>}
               <input
+                data-app-undo
                 value={row.page.title}
-                onChange={(e) => updatePage(workspaceDoc, row.page.id, { title: e.target.value })}
+                onChange={(e) =>
+                  undoableRows(databaseId, doc, () => updatePage(workspaceDoc, row.page.id, { title: e.target.value }), {
+                    mergeKey: `title:${row.page.id}`,
+                  })
+                }
                 placeholder="Untitled"
                 aria-label="Row title"
                 className="min-w-0 flex-1 rounded-[6px] bg-transparent px-1.5 py-1 text-[13.5px] font-medium outline-none placeholder:text-faint focus:bg-panel focus:ring-1 focus:ring-accent"
@@ -95,7 +101,11 @@ export function TableView({
 
         <button
           type="button"
-          onClick={() => createRow(databaseId, doc, { afterId: last?.page.id ?? null, values: filterPrefill(view, properties) })}
+          onClick={() =>
+            undoableRows(databaseId, doc, () =>
+              createRow(databaseId, doc, { afterId: last?.page.id ?? null, values: filterPrefill(view, properties) }),
+            )
+          }
           className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
         >
           <Plus className="size-3.5" /> New

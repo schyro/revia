@@ -12,6 +12,7 @@ import {
 import { createRow, filterPrefill, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
 import { usePages } from "../../lib/workspace";
 import { createRowTemplate, instantiate, rowTemplatesOf } from "../../lib/templates";
+import { undoableRows } from "../../lib/undo";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "../ui/Popover";
 import { BoardView } from "./BoardView";
 import { RowPeek } from "./RowPeek";
@@ -58,18 +59,24 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
 
   const newRow = () => {
     const first = rows[0];
-    const id = createRow(page.id, doc, { beforeId: first?.page.id ?? null, values: filterPrefill(view, state.properties) });
+    const id = undoableRows(page.id, doc, () =>
+      createRow(page.id, doc, { beforeId: first?.page.id ?? null, values: filterPrefill(view, state.properties) }),
+    );
     setPeekId(id);
   };
 
   const applyTemplate = (templateId: string) => {
-    void instantiate(templateId, {
-      kind: "row",
-      databaseId: page.id,
-      doc,
-      beforeId: rows[0]?.page.id ?? null,
-      defaults: filterPrefill(view, state.properties),
-    })
+    // The row and its values are created before `instantiate` first awaits, so they are
+    // recorded; the content copied afterwards goes with the row's page.
+    void undoableRows(page.id, doc, () =>
+      instantiate(templateId, {
+        kind: "row",
+        databaseId: page.id,
+        doc,
+        beforeId: rows[0]?.page.id ?? null,
+        defaults: filterPrefill(view, state.properties),
+      }),
+    )
       .then(setPeekId)
       .catch((error: unknown) => console.error("Could not create a row from the template", error));
   };

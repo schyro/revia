@@ -9,6 +9,7 @@ import { createPage } from "@revia/core";
 import { useThemeStore, type ThemePreference } from "../lib/theme";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { createPageTemplate, instantiate, pageTemplatesOf } from "../lib/templates";
+import { undoableTree } from "../lib/undo";
 import { authSignOut } from "../lib/auth-api";
 import { clearTickets, currentUserId, devMode, userColor, useSession } from "../lib/session";
 import { PageTree, TreeNode } from "./PageTree";
@@ -21,26 +22,27 @@ export function Sidebar() {
   const navigate = useNavigate();
 
   const addPage = () => {
-    const id = createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() });
+    const id = undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() }));
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
   const templates = pageTemplatesOf(usePages());
 
   const addFromTemplate = (templateId: string) => {
-    void instantiate(templateId, { kind: "page" })
+    // The pages are created before `instantiate` first awaits, so they are recorded.
+    void undoableTree(() => instantiate(templateId, { kind: "page" }))
       .then((id) => navigate({ to: "/p/$pageId", params: { pageId: id } }))
       .catch((error: unknown) => console.error("Could not create a page from the template", error));
   };
 
   const addBoard = () => {
-    const id = createDatabase();
+    const id = undoableTree(createDatabase);
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-surface/80 backdrop-blur-xl">
-      <div className="px-2 pt-3 pb-2">
+      <div data-tauri-drag-region className="px-2 pt-3 pb-2">
         <TeamspaceSwitcher />
       </div>
 

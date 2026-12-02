@@ -5,6 +5,7 @@ import { childrenOf, createPage, descendantIds, movePage, updatePage, type PageM
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
 import { saveAsTemplate } from "../lib/templates";
+import { undoableTree } from "../lib/undo";
 
 type DropPosition = "before" | "inside" | "after";
 
@@ -41,13 +42,13 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const open = () => void navigate({ to: "/p/$pageId", params: { pageId: page.id } });
 
   const addChild = () => {
-    const id = createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() });
+    const id = undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() }));
     setExpanded(true);
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
   const archive = () => {
-    updatePage(workspaceDoc, page.id, { archived: true });
+    undoableTree(() => updatePage(workspaceDoc, page.id, { archived: true }));
     if (active) void navigate({ to: "/" });
   };
 
@@ -72,13 +73,15 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
 
     if (position === "inside" && isDatabase) return;
     if (position === "inside") {
-      movePage(workspaceDoc, draggedId, { parentId: page.id });
+      undoableTree(() => movePage(workspaceDoc, draggedId, { parentId: page.id }));
       setExpanded(true);
     } else {
-      movePage(workspaceDoc, draggedId, {
-        parentId: page.parentId,
-        ...(position === "before" ? { beforeId: page.id } : { afterId: page.id }),
-      });
+      undoableTree(() =>
+        movePage(workspaceDoc, draggedId, {
+          parentId: page.parentId,
+          ...(position === "before" ? { beforeId: page.id } : { afterId: page.id }),
+        }),
+      );
     }
   };
 

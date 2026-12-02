@@ -2,9 +2,11 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, FileText, HardDrive, SquareKanban } from "lucide-react";
 import { createPage, templateTreeIds } from "@revia/core";
 import { createDatabase } from "../lib/database";
+import { undoableTree } from "../lib/undo";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId, useSession } from "../lib/session";
 import { SyncBadge } from "../components/SyncBadge";
+import { windowControlsInset } from "../components/WindowControls";
 import type { PageMeta } from "@revia/core";
 
 /** Database rows are listed inside their board, not among recent pages. */
@@ -28,18 +30,20 @@ export function HomePage() {
   const teamspace = useSession((s) => s.teamspaces.find((t) => t.repoId === s.activeRepoId) ?? null);
 
   const newPage = () => {
-    const id = createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() });
+    const id = undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() }));
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
   const newBoard = () => {
-    const id = createDatabase();
+    const id = undoableTree(createDatabase);
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <header className="flex h-12 items-center border-b border-line px-8 text-[13px] font-medium">Home</header>
+      <header data-tauri-drag-region className={`sticky top-0 z-10 flex h-12 items-center border-b border-line bg-bg px-8 text-[13px] font-medium ${windowControlsInset}`}>
+        Home
+      </header>
 
       <div className="mx-auto flex max-w-5xl flex-col gap-6 px-8 py-8">
         <section className="relative overflow-hidden rounded-[20px] border border-line bg-panel p-8 shadow-card [background-image:var(--hero)]">

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Outlet } from "@tanstack/react-router";
+import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { readPages } from "@revia/core";
+import { databaseScope, TREE_SCOPE, useUndoShortcuts } from "../lib/undo";
 import { createBackgroundSync } from "../lib/background-sync";
 import { publishMember } from "../lib/members";
 import { acquireDoc, syncTarget, type SyncTarget } from "../lib/docs";
@@ -8,9 +10,10 @@ import { backfillIndex } from "../lib/search-index";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { activeTeamspace, getTicket, loadRelay, loadUser, userColor, useSession } from "../lib/session";
 import { useApplyTheme } from "../lib/theme";
-import { openWorkspace, usePages, useWorkspaceReady, workspaceProvider } from "../lib/workspace";
+import { openWorkspace, usePages, useWorkspaceReady, workspaceDoc, workspaceProvider } from "../lib/workspace";
 import { MoveLocalNotesPrompt } from "./MoveLocalNotesDialog";
 import { Sidebar } from "./Sidebar";
+import { WindowControls } from "./WindowControls";
 
 /**
  * Opens the workspace for the active teamspace, the signed-in user and the
@@ -80,13 +83,56 @@ function Workspace() {
     };
   }, [ready]);
 
+  useAppUndo();
+
   return (
     <div className="flex h-full">
       <Sidebar />
-      <main className="flex min-w-0 flex-1 flex-col">{ready ? <Outlet /> : null}</main>
+      <main className="relative flex min-w-0 flex-1 flex-col">
+        {ready ? <Outlet /> : null}
+        <WindowControls />
+      </main>
       <MoveLocalNotesPrompt />
       {ready && <QuickSwitcher />}
     </div>
+  );
+}
+
+/**
+ * Ctrl+Z / Ctrl+Y for the page tree and for the board or table on screen (also from a
+ * row opened as a page). When an undo removes the open page, go Home.
+ */
+function useAppUndo() {
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const pages = usePages();
+  const current = useRef({ pathname, pages });
+  current.current = { pathname, pages };
+
+  const openPage = () => {
+    const match = /^\/p\/([^/]+)/.exec(current.current.pathname);
+    if (!match) return null;
+    const id = decodeURIComponent(match[1]!);
+    return { id, page: current.current.pages.find((p) => p.id === id) };
+  };
+
+  useUndoShortcuts(
+    () => {
+      const scopes = [TREE_SCOPE];
+      const page = openPage()?.page;
+      if (!page) return scopes;
+      if (page.kind === "database") scopes.push(databaseScope(page.id));
+      const parent = current.current.pages.find((p) => p.id === page.parentId);
+      if (parent?.kind === "database") scopes.push(databaseScope(parent.id));
+      return scopes;
+    },
+    () => {
+      // Pages update synchronously from the workspace doc, so read them fresh.
+      const open = openPage();
+      if (!open) return;
+      const page = readPages(workspaceDoc).find((p) => p.id === open.id);
+      if (!page || page.archived) void navigate({ to: "/" });
+    },
   );
 }
 

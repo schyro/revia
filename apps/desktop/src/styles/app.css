@@ -84,6 +84,61 @@ body {
   overflow: hidden;
 }
 
+/* Native-app feel: pointer cursors for clickable controls (Tailwind v4 preflight
+   resets buttons to the default arrow). In @layer base so utilities still win. */
+@layer base {
+  button:not(:disabled),
+  [role="button"],
+  [role="menuitem"],
+  [role="option"],
+  [role="tab"],
+  summary,
+  label:has(> input[type="checkbox"], > input[type="radio"]),
+  select,
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="color"],
+  a[href] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  [role="menuitem"][aria-disabled="true"],
+  [role="option"][aria-disabled="true"],
+  input:disabled {
+    cursor: not-allowed;
+  }
+
+  /* UI chrome is not selectable; content is. */
+  body {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"],
+  [contenteditable="true"] *,
+  .revia-editor,
+  .revia-editor *,
+  .selectable,
+  .selectable * {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* No browser drag ghost for logos and links; real draggables keep working. */
+  img:not([draggable="true"]),
+  a:not([draggable="true"]) {
+    -webkit-user-drag: none;
+  }
+  .revia-editor img,
+  .revia-editor a {
+    -webkit-user-drag: auto;
+  }
+}
+
 ::selection {
   background: color-mix(in srgb, var(--accent) 30%, transparent);
 }

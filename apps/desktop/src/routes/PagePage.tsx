@@ -9,6 +9,8 @@ import { PropertyList } from "../components/database/PropertyList";
 import { Editor, type EditorHandle } from "../components/Editor";
 import { useDatabaseDoc, useDatabaseState } from "../lib/database";
 import { usePageDoc } from "../lib/page-doc";
+import { windowControlsInset } from "../components/WindowControls";
+import { databaseScope, TREE_SCOPE, undoable } from "../lib/undo";
 import { ancestorsOf, usePage, usePages, workspaceDoc } from "../lib/workspace";
 
 export function PagePage() {
@@ -35,7 +37,7 @@ export function PagePage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-8 text-[13px]">
+      <header data-tauri-drag-region className={`flex h-12 shrink-0 items-center gap-1 border-b border-line px-8 text-[13px] ${windowControlsInset}`}>
         {trail.map((ancestor) => (
           <span key={ancestor.id} className="flex items-center gap-1">
             <Link to="/p/$pageId" params={{ pageId: ancestor.id }} className="max-w-40 truncate text-muted hover:text-fg">
@@ -44,7 +46,7 @@ export function PagePage() {
             <ChevronRight className="size-3.5 text-faint" />
           </span>
         ))}
-        <span className="max-w-60 truncate font-medium">{page.title || "Untitled"}</span>
+        <span data-tauri-drag-region className="max-w-60 truncate font-medium">{page.title || "Untitled"}</span>
         {page.isTemplate && (
           <>
             <span className="ml-2 rounded-full border border-line-strong px-2 py-0.5 text-[11px] text-faint">Template</span>
@@ -59,7 +61,7 @@ export function PagePage() {
             )}
           </>
         )}
-        <span className="flex-1" />
+        <span data-tauri-drag-region className="flex-1 self-stretch" />
         <DocPresence name={isDatabase ? docName.database(page.id) : docName.page(page.id)} />
         <span className="ml-3">
           <SyncBadge />
@@ -88,15 +90,21 @@ function DocPresence({ name }: { name: string }) {
   return <PresenceAvatars provider={handle?.provider ?? null} />;
 }
 
-function TitleInput({ page, onEnter }: { page: PageMeta; onEnter?: () => void }) {
+/** `databaseId` is set for a row, whose title edits belong to its database's undo history. */
+function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?: string | null; onEnter?: () => void }) {
+  const rename = (title: string) =>
+    undoable(databaseId ? databaseScope(databaseId) : TREE_SCOPE, [workspaceDoc], () => updatePage(workspaceDoc, page.id, { title }), {
+      mergeKey: `title:${page.id}`,
+    });
   return (
     <>
       {page.icon && <div className="mb-3 text-5xl">{page.icon}</div>}
       <input
         key={page.id}
+        data-app-undo
         autoFocus={page.title === ""}
         value={page.title}
-        onChange={(event) => updatePage(workspaceDoc, page.id, { title: event.target.value })}
+        onChange={(event) => rename(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
@@ -117,7 +125,7 @@ function DocumentBody({ page, databaseId }: { page: PageMeta; databaseId: string
 
   return (
     <div className="mx-auto max-w-3xl px-12 pt-14 pb-32">
-      <TitleInput page={page} onEnter={() => editorRef.current?.focus()} />
+      <TitleInput page={page} databaseId={databaseId} onEnter={() => editorRef.current?.focus()} />
       {databaseId && <RowProperties databaseId={databaseId} rowId={page.id} />}
       <div className="mt-4">{doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : null}</div>
     </div>

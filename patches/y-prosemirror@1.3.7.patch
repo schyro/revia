@@ -1,0 +1,123 @@
+diff --git a/dist/y-prosemirror.cjs b/dist/y-prosemirror.cjs
+index de4d1e6609bba2ffbc2a57048023cdf5bad44b18..761d3519295659354f2bf0267298f53ce0929ff7 100644
+--- a/dist/y-prosemirror.cjs
++++ b/dist/y-prosemirror.cjs
+@@ -2121,6 +2121,9 @@ const defaultDeleteFilter = (item, protectedNodes) => !(item instanceof Y.Item)
+  * @param {any[]} [options.trackedOrigins]
+  * @param {import('yjs').UndoManager | null} [options.undoManager]
+  */
++// Revia patch: number of live plugin views per undo manager.
++const liveViews = new WeakMap();
++
+ const yUndoPlugin = ({ protectedNodes = defaultProtectedNodes, trackedOrigins = [], undoManager = null } = {}) => new prosemirrorState.Plugin({
+   key: yUndoPluginKey,
+   state: {
+@@ -2166,21 +2169,40 @@ const yUndoPlugin = ({ protectedNodes = defaultProtectedNodes, trackedOrigins =
+   view: view => {
+     const ystate = ySyncPluginKey.getState(view.state);
+     const undoManager = yUndoPluginKey.getState(view.state).undoManager;
+-    undoManager.on('stack-item-added', ({ stackItem }) => {
++    const onAdded = ({ stackItem }) => {
+       const binding = ystate.binding;
+       if (binding) {
+         stackItem.meta.set(binding, yUndoPluginKey.getState(view.state).prevSel);
+       }
+-    });
+-    undoManager.on('stack-item-popped', ({ stackItem }) => {
++    };
++    const onPopped = ({ stackItem }) => {
+       const binding = ystate.binding;
+       if (binding) {
+         binding.beforeTransactionSelection = stackItem.meta.get(binding) || binding.beforeTransactionSelection;
+       }
+-    });
++    };
++    undoManager.on('stack-item-added', onAdded);
++    undoManager.on('stack-item-popped', onPopped);
++    liveViews.set(undoManager, (liveViews.get(undoManager) || 0) + 1);
+     return {
+       destroy: () => {
+-        undoManager.destroy();
++        undoManager.off('stack-item-added', onAdded);
++        undoManager.off('stack-item-popped', onPopped);
++        // Revia patch: the undo manager lives in plugin state, which outlives plugin
++        // views. ProseMirror recreates plugin views when the plugin set is reconfigured
++        // (tiptap does so on every mount), and tiptap can unmount and remount a view on
++        // the same state (React StrictMode). Destroy the manager only when no view has
++        // picked the state up again.
++        const count = (liveViews.get(undoManager) || 1) - 1;
++        liveViews.set(undoManager, count);
++        if (count === 0) {
++          setTimeout(() => {
++            if (liveViews.get(undoManager) === 0) {
++              liveViews.delete(undoManager);
++              undoManager.destroy();
++            }
++          }, 0);
++        }
+       }
+     }
+   }
+diff --git a/src/plugins/undo-plugin.js b/src/plugins/undo-plugin.js
+index 7c9448ba4215a9904390468d8d22d5d7b6656435..a008b27f131796334f5e4ecc17658ab9df36e441 100644
+--- a/src/plugins/undo-plugin.js
++++ b/src/plugins/undo-plugin.js
+@@ -59,6 +59,12 @@ export const defaultDeleteFilter = (item, protectedNodes) => !(item instanceof I
+  * @param {any[]} [options.trackedOrigins]
+  * @param {import('yjs').UndoManager | null} [options.undoManager]
+  */
++/**
++ * Revia patch: number of live plugin views per undo manager.
++ * @type {WeakMap<UndoManager, number>}
++ */
++const liveViews = new WeakMap()
++
+ export const yUndoPlugin = ({ protectedNodes = defaultProtectedNodes, trackedOrigins = [], undoManager = null } = {}) => new Plugin({
+   key: yUndoPluginKey,
+   state: {
+@@ -104,21 +110,40 @@ export const yUndoPlugin = ({ protectedNodes = defaultProtectedNodes, trackedOri
+   view: view => {
+     const ystate = ySyncPluginKey.getState(view.state)
+     const undoManager = yUndoPluginKey.getState(view.state).undoManager
+-    undoManager.on('stack-item-added', ({ stackItem }) => {
++    const onAdded = ({ stackItem }) => {
+       const binding = ystate.binding
+       if (binding) {
+         stackItem.meta.set(binding, yUndoPluginKey.getState(view.state).prevSel)
+       }
+-    })
+-    undoManager.on('stack-item-popped', ({ stackItem }) => {
++    }
++    const onPopped = ({ stackItem }) => {
+       const binding = ystate.binding
+       if (binding) {
+         binding.beforeTransactionSelection = stackItem.meta.get(binding) || binding.beforeTransactionSelection
+       }
+-    })
++    }
++    undoManager.on('stack-item-added', onAdded)
++    undoManager.on('stack-item-popped', onPopped)
++    liveViews.set(undoManager, (liveViews.get(undoManager) || 0) + 1)
+     return {
+       destroy: () => {
+-        undoManager.destroy()
++        undoManager.off('stack-item-added', onAdded)
++        undoManager.off('stack-item-popped', onPopped)
++        // Revia patch: the undo manager lives in plugin state, which outlives plugin
++        // views. ProseMirror recreates plugin views when the plugin set is reconfigured
++        // (tiptap does so on every mount), and tiptap can unmount and remount a view on
++        // the same state (React StrictMode). Destroy the manager only when no view has
++        // picked the state up again.
++        const count = (liveViews.get(undoManager) || 1) - 1
++        liveViews.set(undoManager, count)
++        if (count === 0) {
++          setTimeout(() => {
++            if (liveViews.get(undoManager) === 0) {
++              liveViews.delete(undoManager)
++              undoManager.destroy()
++            }
++          }, 0)
++        }
+       }
+     }
+   }
