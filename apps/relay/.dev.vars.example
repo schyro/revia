@@ -1,6 +1,1 @@
-TICKET_SECRET=dev-secret-change-me
-DEV_AUTH_BYPASS=true
-# Client ID of your GitHub App, used by the hourly backup.
-GITHUB_APP_CLIENT_ID=
-# GitHub App private key for the hourly backup, on one line with literal \n escapes:
-# GITHUB_APP_PRIVATE_KEY='-----BEGIN RSA PRIVATE KEY-----\nMIIE...\n-----END RSA PRIVATE KEY-----'
+SETUP_PASSWORD=

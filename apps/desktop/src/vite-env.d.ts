@@ -1,12 +1,17 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Relay base URL, e.g. https://revia-relay.example.workers.dev. Defaults to the local wrangler dev server. */
+  /**
+   * Relay base URL for the browser sync-test mode only (with VITE_DEV_TEAMSPACE).
+   * Defaults to the local wrangler dev server. The desktop app never reads it:
+   * the user enters the relay when signing in.
+   */
   readonly VITE_RELAY_URL?: string;
   /**
    * Local relay testing in a plain browser (no Tauri): a fake teamspace with this
    * repo id that uses `dev:<id>` tickets. Only works against a relay running with
-   * DEV_AUTH_BYPASS=true. Set it in apps/desktop/.env.local, never in a committed file.
+   * DEV_AUTH_BYPASS=true. Set it in apps/desktop/.env.synctest.local, never in a
+   * committed file.
    */
   readonly VITE_DEV_TEAMSPACE?: string;
 }

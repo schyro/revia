@@ -43,6 +43,8 @@ pub fn run() {
             github::auth_cancel,
             github::auth_sign_out,
             github::github_get,
+            github::relay_config,
+            github::relay_connect,
             github::relay_ticket
         ])
         .run(tauri::generate_context!())

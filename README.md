@@ -71,44 +71,46 @@ corepack pnpm -r typecheck
 corepack pnpm -r test
 ```
 
-Without a teamspace, notes stay on your machine and nothing else is needed. To sign in and sync, set up a GitHub App and a relay (next section) and copy `apps/desktop/.env.example` to `apps/desktop/.env.local`.
+Without a teamspace, notes stay on your machine and nothing else is needed. To sign in and sync, the app asks for a relay address when you choose **Sign in with GitHub**. Dev builds suggest the local relay (`http://localhost:8787`).
 
 ## 🏠 Self-hosting
 
-Each team runs its own GitHub App, relay and data repositories.
+Each team runs its own relay, GitHub App and data repositories. Everyone else only installs Revia and enters the relay's address.
 
-**1. Create a GitHub App.** In GitHub, open your profile settings, then **Developer settings → GitHub Apps → New GitHub App**:
+**1. Deploy the relay.** Click the button and follow Cloudflare's steps. It copies `apps/relay` into a new repository in your account and deploys it as a Worker. It asks for one secret, `SETUP_PASSWORD`: choose a long random string.
 
-- Leave **Callback URL** empty and select **Enable Device Flow**.
-- Keep **Expire user authorization tokens** selected.
-- Turn the webhook off.
-- Under **Repository permissions**, set **Contents** to *Read & write* and leave everything else at *No access*.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/schyro/revia/tree/main/apps/relay)
 
-Note the **Client ID**. Generate a **private key** for the relay's backups. You don't need a client secret.
-
-**2. Deploy the relay** (`apps/relay`) to Cloudflare:
+<details>
+<summary>Or deploy from a clone with Wrangler</summary>
 
 ```sh
+corepack pnpm install
 corepack pnpm --filter @revia/relay exec wrangler login
 corepack pnpm --filter @revia/relay run deploy
-corepack pnpm --filter @revia/relay exec wrangler secret put TICKET_SECRET          # any long random string
-corepack pnpm --filter @revia/relay exec wrangler secret put GITHUB_APP_CLIENT_ID
-corepack pnpm --filter @revia/relay exec wrangler secret put GITHUB_APP_PRIVATE_KEY
+corepack pnpm --filter @revia/relay exec wrangler secret put SETUP_PASSWORD
 ```
 
-**3. Point the app at it.** In `apps/desktop/.env.local`, set `REVIA_GITHUB_CLIENT_ID`. In `apps/desktop/.env.production.local`, set `VITE_RELAY_URL` to the relay's URL (see `apps/desktop/.env.example`).
+</details>
 
-**4. Create a teamspace.** Create a private repository with a README, install your GitHub App on it (**Only select repositories**), and add your teammates as collaborators. In Revia, sign in with GitHub and pick the repository.
+**2. Create the relay's GitHub App.** Open `https://<your relay>/setup`, enter the setup password, and choose your account or an organization. GitHub creates the app (Contents read & write, no webhook) and hands its credentials back to the relay. Then follow the steps the page shows:
+
+- In the app's settings on GitHub, select **Enable Device Flow** and keep **Expire user authorization tokens** selected.
+- Create a private repository for each teamspace and install the app on it (**Only select repositories**). Add your teammates as collaborators.
+
+**3. Sign in.** Download Revia from the [Releases page](https://github.com/schyro/revia/releases), choose **Sign in with GitHub**, and enter the relay's address. Then add a teamspace and pick the repository.
+
+Secrets set with `wrangler secret put` (`GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY`, `TICKET_SECRET`) override what the setup page stored, which is also the way to replace the app later.
 
 ## 📦 Releasing
 
-Releases are built by GitHub Actions (`.github/workflows/release.yml`) when a `v<version>` tag is pushed. The workflow attaches the Windows installer and the updater files to a draft release. Installed apps update themselves once you publish it.
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) when a `v<version>` tag is pushed. The workflow attaches the Windows installer and the updater files to a draft release. Installed apps update themselves once you publish it. Installers carry no deployment values: every user enters their team's relay.
 
 One-time setup:
 
 1. Generate the updater key: `corepack pnpm --filter @revia/desktop tauri signer generate -w <path outside the repo>`. Keep the key and its password safe. Without them, installed apps can't be updated.
 2. In **Settings → Secrets and variables → Actions**, add these:
-   - Variables: `REVIA_RELAY_URL`, `REVIA_GITHUB_CLIENT_ID` and `UPDATER_PUBKEY` (the `.pub` file's contents).
+   - Variable: `UPDATER_PUBKEY` (the `.pub` file's contents).
    - Secrets: `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 For each release, bump the version in `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/src-tauri/Cargo.toml` and `apps/desktop/package.json`. Push a matching tag (`v0.2.0`), then publish the draft release.

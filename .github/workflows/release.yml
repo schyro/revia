@@ -3,7 +3,7 @@
 # Publishing the draft makes it the update that installed apps pick up.
 #
 # Repository settings (Settings > Secrets and variables > Actions):
-#   variables: REVIA_RELAY_URL, REVIA_GITHUB_CLIENT_ID, UPDATER_PUBKEY
+#   variables: UPDATER_PUBKEY
 #   secrets:   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 name: Release
 
@@ -37,13 +37,11 @@ jobs:
       - name: Check the repository settings
         shell: bash
         env:
-          RELAY: ${{ vars.REVIA_RELAY_URL }}
-          CLIENT_ID: ${{ vars.REVIA_GITHUB_CLIENT_ID }}
           PUBKEY: ${{ vars.UPDATER_PUBKEY }}
           SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           missing=0
-          for name in RELAY CLIENT_ID PUBKEY SIGNING_KEY; do
+          for name in PUBKEY SIGNING_KEY; do
             if [ -z "${!name}" ]; then echo "Missing repository setting for $name"; missing=1; fi
           done
           exit $missing
@@ -76,8 +74,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          VITE_RELAY_URL: ${{ vars.REVIA_RELAY_URL }}
-          REVIA_GITHUB_CLIENT_ID: ${{ vars.REVIA_GITHUB_CLIENT_ID }}
         with:
           projectPath: apps/desktop
           tauriScript: corepack pnpm tauri

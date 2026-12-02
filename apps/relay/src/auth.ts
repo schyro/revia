@@ -11,9 +11,10 @@ export interface TicketPayload {
   exp: number;
 }
 
-export interface AuthEnv {
-  TICKET_SECRET?: string;
-  DEV_AUTH_BYPASS?: string;
+export interface AuthOptions {
+  /** Resolves the ticket HMAC key; called only for non-dev tickets. Null or empty fails closed. */
+  getTicketKey: () => Promise<string | null | undefined>;
+  DEV_AUTH_BYPASS?: string | undefined;
 }
 
 export type AuthError = "missing_ticket" | "invalid_ticket" | "server_misconfigured" | "wrong_repo" | "wrong_party" | "bad_room";
@@ -121,10 +122,10 @@ function parseDevTicket(ticket: string): TicketPayload | null {
 /**
  * Decides whether a connection to `party`/`room` may proceed, given the
  * `ticket` query parameter value. Dev tickets are honoured only when
- * `env.DEV_AUTH_BYPASS === "true"`.
+ * `options.DEV_AUTH_BYPASS === "true"`.
  */
 export async function authorizeConnection(
-  env: AuthEnv,
+  options: AuthOptions,
   target: { party: string; room: string },
   ticket: string | null,
   now: number = Date.now(),
@@ -136,10 +137,16 @@ export async function authorizeConnection(
 
   let payload: TicketPayload | null = null;
   if (ticket.startsWith("dev:")) {
-    if (env.DEV_AUTH_BYPASS === "true") payload = parseDevTicket(ticket);
+    if (options.DEV_AUTH_BYPASS === "true") payload = parseDevTicket(ticket);
   } else {
-    if (!env.TICKET_SECRET) return { ok: false, error: "server_misconfigured" };
-    payload = await verifyTicket(env.TICKET_SECRET, ticket, now);
+    let key: string | null | undefined;
+    try {
+      key = await options.getTicketKey();
+    } catch {
+      key = null;
+    }
+    if (!key) return { ok: false, error: "server_misconfigured" };
+    payload = await verifyTicket(key, ticket, now);
   }
   if (!payload) return { ok: false, error: "invalid_ticket" };
   if (payload.repoId !== repoId) return { ok: false, error: "wrong_repo" };

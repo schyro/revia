@@ -1,16 +1,21 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { authStatus, relayTicket, type GithubUser } from "./auth-api";
+import { authStatus, relayConfig, relayTicket, type GithubUser, type RelayConfig } from "./auth-api";
 
 /** A teamspace is a private data repo, identified by its numeric GitHub id. */
 export type Teamspace = { repoId: number; fullName: string };
 
-export const RELAY_URL = (import.meta.env.VITE_RELAY_URL ?? "http://localhost:8787").replace(/\/+$/, "");
-
 const devRepoId = Number(import.meta.env.VITE_DEV_TEAMSPACE ?? 0);
 /** Browser-only local relay testing with `dev:<id>` tickets (see vite-env.d.ts). */
 export const devMode = devRepoId > 0 && !isTauri();
+
+/** The relay of the browser sync-test mode. The desktop app asks the user for its relay instead. */
+const devRelay: RelayConfig = {
+  url: (import.meta.env.VITE_RELAY_URL ?? "http://localhost:8787").replace(/\/+$/, ""),
+  clientId: "",
+  appSlug: null,
+};
 
 const devUser: GithubUser = {
   id: Math.floor(Math.random() * 1_000_000) + 1,
@@ -23,12 +28,17 @@ type SessionState = {
   user: GithubUser | null;
   /** True once the stored sign-in state has been read. */
   userLoaded: boolean;
+  /** The relay chosen at sign-in. Rust owns it, so it is not persisted here. null = local only. */
+  relay: RelayConfig | null;
+  /** True once the saved relay has been read. */
+  relayLoaded: boolean;
   teamspaces: Teamspace[];
   /** null = the local workspace on this device. */
   activeRepoId: number | null;
   /** Local notes were offered for moving once; do not ask again automatically. */
   localMoveOffered: boolean;
   setUser: (user: GithubUser | null) => void;
+  setRelay: (relay: RelayConfig | null) => void;
   addTeamspace: (teamspace: Teamspace) => void;
   removeTeamspace: (repoId: number) => void;
   setActive: (repoId: number | null) => void;
@@ -37,13 +47,21 @@ type SessionState = {
 
 export const useSession = create<SessionState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: devMode ? devUser : null,
       userLoaded: devMode,
+      relay: devMode ? devRelay : null,
+      relayLoaded: devMode,
       teamspaces: devMode ? [{ repoId: devRepoId, fullName: "dev/revia-data" }] : [],
       activeRepoId: null,
       localMoveOffered: false,
       setUser: (user) => set({ user, userLoaded: true }),
+      setRelay: (relay) => {
+        const previous = get().relay;
+        // Tickets are only valid at the relay that issued them.
+        if (previous?.url !== relay?.url || previous?.clientId !== relay?.clientId) clearTickets();
+        set({ relay, relayLoaded: true });
+      },
       addTeamspace: (teamspace) =>
         set((s) => ({
           teamspaces: s.teamspaces.some((t) => t.repoId === teamspace.repoId) ? s.teamspaces : [...s.teamspaces, teamspace],
@@ -83,6 +101,19 @@ export async function loadUser(): Promise<void> {
   }
 }
 
+/** Reads the saved relay from the Rust side once at startup. */
+export async function loadRelay(): Promise<void> {
+  const { setRelay } = useSession.getState();
+  if (devMode) return setRelay(devRelay);
+  if (!isTauri()) return setRelay(null);
+  try {
+    setRelay(await relayConfig());
+  } catch (error) {
+    console.error("Could not read the saved relay", error);
+    setRelay(null);
+  }
+}
+
 /** Id written to `createdBy`: the GitHub user id when signed in, else "local". */
 export function currentUserId(): string {
   const user = useSession.getState().user;
@@ -96,6 +127,8 @@ export function activeTeamspace(): Teamspace | null {
 
 const tickets = new Map<number, { ticket: string; expiresAt: number }>();
 const pendingTickets = new Map<number, Promise<string>>();
+/** Bumped by `clearTickets`, so a request started before it cannot cache its result. */
+let ticketGeneration = 0;
 
 /** A relay ticket for the teamspace, cached until a minute before it expires. */
 export async function getTicket(teamspace: Teamspace): Promise<string> {
@@ -105,19 +138,26 @@ export async function getTicket(teamspace: Teamspace): Promise<string> {
 
   let pending = pendingTickets.get(teamspace.repoId);
   if (!pending) {
-    pending = relayTicket(RELAY_URL, teamspace.repoId, teamspace.fullName)
+    const generation = ticketGeneration;
+    const request = relayTicket(teamspace.repoId, teamspace.fullName)
       .then((result) => {
-        tickets.set(teamspace.repoId, { ticket: result.ticket, expiresAt: result.expiresAt });
+        if (generation === ticketGeneration) tickets.set(teamspace.repoId, { ticket: result.ticket, expiresAt: result.expiresAt });
         return result.ticket;
       })
-      .finally(() => pendingTickets.delete(teamspace.repoId));
-    pendingTickets.set(teamspace.repoId, pending);
+      .finally(() => {
+        if (pendingTickets.get(teamspace.repoId) === request) pendingTickets.delete(teamspace.repoId);
+      });
+    pending = request;
+    pendingTickets.set(teamspace.repoId, request);
   }
   return pending;
 }
 
+/** Forgets cached tickets. Call it when the relay changes or the user signs out. */
 export function clearTickets() {
+  ticketGeneration++;
   tickets.clear();
+  pendingTickets.clear();
 }
 
 /** Stable, pleasant cursor color per user id. */

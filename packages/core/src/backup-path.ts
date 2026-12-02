@@ -2,7 +2,8 @@
  * Maps Yjs doc names to file paths in a teamspace's backup repo and back.
  * Doc names contain ":", which Windows cannot check out, so known kinds get a
  * directory and anything else is percent-encoded under `other/`.
- * Kept free of other imports so the relay can bundle it alone.
+ * apps/relay keeps an identical copy (it deploys without the workspace);
+ * backup-path-relay-parity.test.ts checks that they match.
  */
 
 const DIRECTORIES: Record<string, string> = {

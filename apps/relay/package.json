@@ -13,7 +13,6 @@
     "smoke": "node scripts/sync-smoke.mjs"
   },
   "dependencies": {
-    "@revia/core": "workspace:*",
     "partyserver": "0.5.10",
     "y-partyserver": "2.2.0",
     "yjs": "13.6.33"
@@ -21,7 +20,15 @@
   "devDependencies": {
     "@types/node": "24.19.2",
     "typescript": "6.0.3",
+    "vite": "8.3.8",
     "vitest": "5.1.1",
     "wrangler": "4.167.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "SETUP_PASSWORD": {
+        "description": "Choose a long random password. You enter it once on the relay's /setup page to create its GitHub App. Setup stays disabled while this is empty."
+      }
+    }
   }
 }

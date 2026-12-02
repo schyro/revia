@@ -1,8 +1,21 @@
 {
-  "extends": "../../tsconfig.base.json",
+  // Standalone (no `extends`), so this directory also builds as its own repo.
   "compilerOptions": {
+    "target": "ES2022",
     "lib": ["ES2024"],
-    "types": ["./worker-configuration.d.ts"]
+    "types": ["./worker-configuration.d.ts"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
   },
   "include": ["src", "worker-configuration.d.ts"]
 }

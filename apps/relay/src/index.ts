@@ -4,7 +4,11 @@ import { YServer } from "y-partyserver";
 import * as Y from "yjs";
 import { authorizeConnection, signTicket, type AuthError } from "./auth";
 import { backupBatch, type DirtyEntry } from "./backup";
+import { relayConfig, resolveAppCredentials, resolveConfiguredApp, resolveTicketKey, secrets } from "./config";
 import { createAppJwt, GitHubClient, importAppPrivateKey, listInstallationRepos, type InstallationRepo } from "./github-app";
+import { handleSetup } from "./setup";
+
+export { RelayConfig } from "./relay-config";
 
 const TICKET_TTL_MS = 15 * 60 * 1000;
 const VERIFY_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -40,9 +44,6 @@ function githubFailure(status: number): Response {
 
 async function handleTicketRequest(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (!env.TICKET_SECRET) {
-    return json({ error: "server_misconfigured", message: "TICKET_SECRET is not configured on the relay." }, 500);
-  }
 
   const match = /^Bearer\s+(\S+)$/i.exec(request.headers.get("Authorization") ?? "");
   if (!match) return json({ error: "missing_token", message: "Authorization: Bearer <GitHub token> is required." }, 401);
@@ -91,7 +92,13 @@ async function handleTicketRequest(request: Request, env: Env): Promise<Response
   }
 
   const expiresAt = now + TICKET_TTL_MS;
-  const ticket = await signTicket(env.TICKET_SECRET, { repoId, userId: identity.userId, login: identity.login, exp: expiresAt });
+  let ticketKey: string;
+  try {
+    ticketKey = await resolveTicketKey(env);
+  } catch {
+    return json({ error: "server_misconfigured", message: "The relay could not load its ticket key." }, 500);
+  }
+  const ticket = await signTicket(ticketKey, { repoId, userId: identity.userId, login: identity.login, exp: expiresAt });
   return json({ ticket, expiresAt, user: { id: identity.userId, login: identity.login } });
 }
 
@@ -114,7 +121,8 @@ async function guardParty(request: Request, lobby: { className: string; name: st
     return json({ error: "bad_room" }, 403);
   }
   const ticket = new URL(request.url).searchParams.get("ticket");
-  const result = await authorizeConnection(env, { party, room }, ticket);
+  const options = { getTicketKey: () => resolveTicketKey(env), DEV_AUTH_BYPASS: secrets(env).DEV_AUTH_BYPASS };
+  const result = await authorizeConnection(options, { party, room }, ticket);
   if (result.ok) return undefined;
   return json({ error: result.error }, AUTH_STATUS[result.error]);
 }
@@ -241,13 +249,13 @@ export class BackupRegistry extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const run = this.readRun();
     run.alarms += 1;
-    // The private key is a Worker secret (`wrangler secret put`), so generated types only know it when .dev.vars has it.
-    const privateKey = (this.env as Env & { GITHUB_APP_PRIVATE_KEY?: string }).GITHUB_APP_PRIVATE_KEY;
-    const clientId = this.env.GITHUB_APP_CLIENT_ID;
-    if (!privateKey || !clientId) {
-      console.log("backup: GITHUB_APP_PRIVATE_KEY or GITHUB_APP_CLIENT_ID is not configured; skipping");
+    // Env secrets if both are set, else the app stored by /setup.
+    const credentials = await resolveAppCredentials(this.env);
+    if (!credentials) {
+      console.log("backup: no GitHub App is configured (run /setup or set the env secrets); skipping");
       return;
     }
+    const { clientId, privateKeyPem: privateKey } = credentials;
 
     const client = new GitHubClient();
     const skip = new Set(run.skip);
@@ -287,13 +295,41 @@ export class BackupRegistry extends DurableObject<Env> {
   }
 }
 
+/** `GET /config`: what the desktop app needs to sign in through this relay. */
+async function handleConfigRequest(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "GET") {
+    return Response.json({ error: "method_not_allowed" }, { status: 405, headers: { Allow: "GET", "Cache-Control": "no-store" } });
+  }
+  let app: Awaited<ReturnType<typeof resolveConfiguredApp>>;
+  try {
+    app = await resolveConfiguredApp(env);
+  } catch {
+    return json({ error: "server_error", message: "The relay could not load its config." }, 500);
+  }
+  if (!app) {
+    const origin = new URL(request.url).origin;
+    return json({ error: "not_configured", message: `This relay is not set up yet. Open ${origin}/setup.` }, 503);
+  }
+  return json({ clientId: app.clientId, appSlug: app.slug });
+}
+
 function registry(env: Env) {
   return env.BackupRegistry.get(env.BackupRegistry.idFromName("global"));
 }
 
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname === "/auth/ticket") return handleTicketRequest(request, env);
+    const { pathname } = new URL(request.url);
+    if (pathname === "/auth/ticket") return handleTicketRequest(request, env);
+    if (pathname === "/config") return handleConfigRequest(request, env);
+    if (pathname === "/setup" || pathname.startsWith("/setup/")) {
+      return handleSetup(request, {
+        setupPassword: secrets(env).SETUP_PASSWORD,
+        getConfiguredApp: () => resolveConfiguredApp(env),
+        store: relayConfig(env),
+        log: (message) => console.log(message),
+      });
+    }
     const guard = (req: Request, lobby: { className: string; name: string }) => guardParty(req, lobby, env);
     return (
       (await routePartykitRequest(request, env, { onBeforeConnect: guard, onBeforeRequest: guard })) ??

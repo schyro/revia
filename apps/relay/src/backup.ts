@@ -1,4 +1,4 @@
-import { backupPath } from "@revia/core/backup-path";
+import { backupPath } from "./backup-path";
 import { commitFiles } from "./git-commit";
 import { GitHubClient, GitHubError, type InstallationRepo } from "./github-app";
 

@@ -8,13 +8,22 @@
       // One instance per Yjs doc; partyserver routes /parties/doc-room/<docName> here.
       { "name": "DocRoom", "class_name": "DocRoom" },
       // Single instance that tracks docs changed since the last backup.
-      { "name": "BackupRegistry", "class_name": "BackupRegistry" }
+      { "name": "BackupRegistry", "class_name": "BackupRegistry" },
+      // Single instance holding the relay's GitHub App config, ticket key and setup states.
+      { "name": "RelayConfig", "class_name": "RelayConfig" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DocRoom", "BackupRegistry"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["DocRoom", "BackupRegistry"] },
+    { "tag": "v2", "new_sqlite_classes": ["RelayConfig"] }
+  ],
   // Hourly backup to the private data repo.
   "triggers": { "crons": ["0 * * * *"] }
-  // Secrets (`wrangler secret put`, or `.dev.vars` locally): TICKET_SECRET,
-  // GITHUB_APP_CLIENT_ID (the backup signs its JWT with it; not secret, but
-  // deployment-specific) and GITHUB_APP_PRIVATE_KEY.
+  // Secrets (`wrangler secret put`, or `.dev.vars` locally), all optional:
+  // - SETUP_PASSWORD enables the /setup page, which creates the relay's GitHub App
+  //   and stores its config and a generated ticket key in the RelayConfig object.
+  // - TICKET_SECRET, GITHUB_APP_CLIENT_ID and GITHUB_APP_PRIVATE_KEY override the
+  //   stored values when set (the Client ID and key only as a pair); they are the
+  //   recovery path, since stored config cannot be reset.
+  // - DEV_AUTH_BYPASS=true accepts `dev:<repoId>` tickets. Local testing only.
 }

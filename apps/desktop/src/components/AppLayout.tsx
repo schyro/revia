@@ -6,45 +6,49 @@ import { acquireDoc, syncTarget, type SyncTarget } from "../lib/docs";
 import { useReminderClock } from "../lib/inbox";
 import { backfillIndex } from "../lib/search-index";
 import { QuickSwitcher } from "./QuickSwitcher";
-import { activeTeamspace, getTicket, loadUser, RELAY_URL, userColor, useSession } from "../lib/session";
+import { activeTeamspace, getTicket, loadRelay, loadUser, userColor, useSession } from "../lib/session";
 import { useApplyTheme } from "../lib/theme";
 import { openWorkspace, usePages, useWorkspaceReady, workspaceProvider } from "../lib/workspace";
 import { MoveLocalNotesPrompt } from "./MoveLocalNotesDialog";
 import { Sidebar } from "./Sidebar";
 
 /**
- * Opens the workspace for the active teamspace and the signed-in user, and
- * remounts everything below when either changes, so no component keeps a doc
- * from the previous teamspace.
+ * Opens the workspace for the active teamspace, the signed-in user and the
+ * chosen relay, and remounts everything below when any of them changes, so no
+ * component keeps a doc from the previous teamspace or connection. Without a
+ * relay or a user, a teamspace opens local-only from disk.
  */
 export function AppLayout() {
   useApplyTheme();
   const activeRepoId = useSession((s) => s.activeRepoId);
   const user = useSession((s) => s.user);
   const userLoaded = useSession((s) => s.userLoaded);
+  const relayUrl = useSession((s) => s.relay?.url ?? null);
+  const relayLoaded = useSession((s) => s.relayLoaded);
   const [openedKey, setOpenedKey] = useState<string | null>(null);
-  // The local workspace does not depend on the user, so signing in there keeps open dialogs.
-  const key = activeRepoId === null ? "local" : `${activeRepoId}:${user?.id ?? "anon"}`;
+  // The local workspace depends on neither the user nor the relay, so signing in there keeps open dialogs.
+  const key = activeRepoId === null ? "local" : `${activeRepoId}:${user?.id ?? "anon"}:${relayUrl ?? "no-relay"}`;
 
   useEffect(() => {
     void loadUser();
+    void loadRelay();
   }, []);
 
   useLayoutEffect(() => {
-    if (!userLoaded) return;
+    if (!userLoaded || !relayLoaded) return;
     const teamspace = activeTeamspace();
     const sync: SyncTarget | null =
-      teamspace && user
+      teamspace && user && relayUrl
         ? {
             repoId: teamspace.repoId,
-            relayUrl: RELAY_URL,
+            relayUrl,
             getTicket: () => getTicket(teamspace),
             user: { id: user.id, login: user.login, name: user.name ?? user.login, avatar: user.avatarUrl, color: userColor(user.id) },
           }
         : null;
     openWorkspace(teamspace?.repoId ?? null, sync);
     setOpenedKey(key);
-  }, [key, userLoaded, user]);
+  }, [key, userLoaded, relayLoaded, user, relayUrl]);
 
   return openedKey === key ? <Workspace key={key} /> : null;
 }

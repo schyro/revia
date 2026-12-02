@@ -1,26 +1,25 @@
-//! GitHub App sign-in (device flow), token storage and authenticated GitHub/relay requests.
+//! Relay choice, GitHub App sign-in (device flow), token storage and authenticated
+//! GitHub/relay requests.
 //!
 //! The user access token lives only in Rust and in the OS keychain; JavaScript sees
 //! the signed-in user and the results of proxied requests, never the token itself.
+//!
+//! No build carries deployment values: the user enters the relay URL, and the
+//! GitHub App's Client ID comes from that relay (`GET <relay>/config`). The relay
+//! receives the user's GitHub token, so the token only ever goes to the saved relay.
 
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use reqwest::{Method, RequestBuilder, StatusCode};
+use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::watch;
 
-/// Client ID of the GitHub App, set at build time through `REVIA_GITHUB_CLIENT_ID`
-/// (the environment, or `apps/desktop/.env.local`; see build.rs). Not a secret:
-/// device-flow tokens refresh without the client secret. Each deployment uses its
-/// own app, so the ID is not in the source.
-const GITHUB_CLIENT_ID: &str = match option_env!("REVIA_GITHUB_CLIENT_ID") {
-    Some(id) => id,
-    None => "",
-};
-
+/// File in the app config dir that holds the chosen relay.
+const RELAY_FILE: &str = "relay.json";
 const KEYCHAIN_SERVICE: &str = "io.github.schyro.revia";
 const KEYCHAIN_USER: &str = "github";
 const USER_AGENT: &str = "revia-desktop";
@@ -60,6 +59,24 @@ struct StoredToken {
     /// Cached after sign-in so the status works offline.
     #[serde(default)]
     user: Option<GithubUser>,
+    /// Client ID of the GitHub App that issued the token; refreshes must use the
+    /// same app. Missing in entries written by older builds (see `ensure_loaded`).
+    #[serde(default)]
+    client_id: Option<String>,
+}
+
+/// The chosen relay and what it reported at `GET /config`. Saved as JSON in the
+/// app config dir.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RelayConfig {
+    /// Normalized base URL (see `validate_relay_url`), no trailing slash.
+    pub url: String,
+    /// Client ID of the relay's GitHub App. Not a secret.
+    pub client_id: String,
+    /// The GitHub App's slug, for "install the app" links.
+    #[serde(default)]
+    pub app_slug: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -113,7 +130,7 @@ impl TokenError {
             Self::SlowDown => "Polling too fast".into(),
             Self::Expired => "The sign-in code expired. Start again.".into(),
             Self::Denied => "Sign-in was denied on GitHub".into(),
-            Self::DeviceFlowDisabled => "Device flow is not enabled for this GitHub App".into(),
+            Self::DeviceFlowDisabled => "Device Flow is turned off for this relay's GitHub App. Its owner has to tick \"Enable Device Flow\" in the app's settings on GitHub.".into(),
             Self::BadRefreshToken => "The saved session is no longer valid. Sign in again.".into(),
             Self::Other(message) => message.clone(),
         }
@@ -121,6 +138,8 @@ impl TokenError {
 }
 
 struct DeviceSession {
+    /// The Client ID the device code was requested with; the token is bound to it.
+    client_id: String,
     device_code: String,
     interval: u64,
     /// Unix seconds.
@@ -134,8 +153,17 @@ struct Slot {
     token: Option<StoredToken>,
 }
 
+#[derive(Default)]
+struct RelaySlot {
+    loaded: bool,
+    config: Option<RelayConfig>,
+}
+
+/// Lock order: `relay` before `slot`, never the other way round.
 pub struct AuthState {
     http: reqwest::Client,
+    /// Memory copy of the saved relay config, loaded lazily from `relay.json`.
+    relay: tokio::sync::Mutex<RelaySlot>,
     /// Memory copy of the token. Held across a refresh request, so only one
     /// refresh runs at a time.
     slot: tokio::sync::Mutex<Slot>,
@@ -151,6 +179,7 @@ impl AuthState {
             .expect("failed to build HTTP client");
         Self {
             http,
+            relay: tokio::sync::Mutex::new(RelaySlot::default()),
             slot: tokio::sync::Mutex::new(Slot::default()),
             device: std::sync::Mutex::new(None),
         }
@@ -166,14 +195,6 @@ fn now_secs() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0)
-}
-
-fn client_id() -> Result<&'static str, String> {
-    if GITHUB_CLIENT_ID.is_empty() {
-        Err("This build has no GitHub App Client ID; set REVIA_GITHUB_CLIENT_ID when building".into())
-    } else {
-        Ok(GITHUB_CLIENT_ID)
-    }
 }
 
 /// True when the access token is expired or about to expire.
@@ -192,11 +213,89 @@ fn validate_path(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_relay_url(url: &str) -> Result<&str, String> {
-    if !(url.starts_with("http://") || url.starts_with("https://")) {
-        return Err("Relay URL must start with http:// or https://".into());
+/// Checks a relay address and returns it normalized, without a trailing slash.
+///
+/// The relay receives the user's GitHub token, so only `https` is accepted, plus
+/// plain `http` to a loopback host for a relay running on this machine. No
+/// credentials, query or fragment, and no path: the sync WebSocket connects to
+/// the host's root, so a path prefix could not work.
+fn validate_relay_url(input: &str) -> Result<String, String> {
+    let url = Url::parse(input.trim())
+        .map_err(|_| "Enter the relay's full address, starting with https://".to_string())?;
+    let host = url.host_str().unwrap_or_default();
+    match url.scheme() {
+        "https" if !host.is_empty() => {}
+        "http" if matches!(host, "localhost" | "127.0.0.1" | "[::1]") => {}
+        "http" => {
+            return Err(
+                "The relay address must start with https://. Plain http:// is only allowed for a relay on this computer (localhost)."
+                    .into(),
+            );
+        }
+        _ => return Err("The relay address must start with https://".into()),
     }
-    Ok(url.trim_end_matches('/'))
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("The relay address must not contain a user name or password".into());
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err("The relay address must not contain \"?\" or \"#\"".into());
+    }
+    if url.path().trim_end_matches('/') != "" {
+        return Err("The relay address must not contain a path, only the host (and port)".into());
+    }
+    Ok(url.as_str().trim_end_matches('/').to_owned())
+}
+
+/// Interprets the answer to `GET <relay>/config`. `url` is the validated relay URL.
+fn parse_relay_config(url: &str, status: StatusCode, body: &str) -> Result<RelayConfig, String> {
+    let json = serde_json::from_str::<Value>(body).ok();
+    if !status.is_success() {
+        let not_configured = json
+            .as_ref()
+            .and_then(|v| v.get("error"))
+            .and_then(Value::as_str)
+            == Some("not_configured");
+        if status == StatusCode::SERVICE_UNAVAILABLE && not_configured {
+            return Err(format!(
+                "This relay is not set up yet. Its owner has to open {url}/setup."
+            ));
+        }
+        if status == StatusCode::NOT_FOUND {
+            return Err(format!("No Revia relay answered at {url}. Check the address."));
+        }
+        return Err(api_error("Relay", status, body));
+    }
+    let not_a_relay = || format!("No Revia relay answered at {url}. Check the address.");
+    let json = json.ok_or_else(not_a_relay)?;
+    let client_id = json
+        .get("clientId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .ok_or_else(not_a_relay)?;
+    let app_slug = json
+        .get("appSlug")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|slug| !slug.is_empty())
+        .map(str::to_owned);
+    Ok(RelayConfig {
+        url: url.to_owned(),
+        client_id: client_id.to_owned(),
+        app_slug,
+    })
+}
+
+async fn fetch_relay_config(http: &reqwest::Client, url: &str) -> Result<RelayConfig, String> {
+    let response = http
+        .get(format!("{url}/config"))
+        .header("Accept", "application/json")
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach the relay at {url}: {e}"))?;
+    let status = response.status();
+    let text = response.text().await.map_err(|e| e.to_string())?;
+    parse_relay_config(url, status, &text)
 }
 
 fn error_from_body(body: &Value) -> Option<TokenError> {
@@ -310,16 +409,111 @@ fn keychain_clear() -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
+// Relay config file
+// ---------------------------------------------------------------------------
+
+fn relay_file(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|dir| dir.join(RELAY_FILE))
+        .map_err(|e| format!("No config directory: {e}"))
+}
+
+/// Reads the saved relay. A missing, unreadable or invalid file counts as no relay.
+fn relay_load(app: &AppHandle) -> Result<Option<RelayConfig>, String> {
+    let path = relay_file(app)?;
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("Could not read {}: {e}", path.display())),
+    };
+    let Ok(config) = serde_json::from_str::<RelayConfig>(&text) else {
+        return Ok(None);
+    };
+    // Re-check what is on disk; the token is sent to this URL.
+    match validate_relay_url(&config.url) {
+        Ok(url) if url == config.url && !config.client_id.is_empty() => Ok(Some(config)),
+        _ => Ok(None),
+    }
+}
+
+fn relay_save(app: &AppHandle, config: &RelayConfig) -> Result<(), String> {
+    let path = relay_file(app)?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("Could not save the relay: {e}"))?;
+    }
+    let json = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
+    let temp = path.with_extension("json.tmp");
+    std::fs::write(&temp, json)
+        .and_then(|()| std::fs::rename(&temp, &path))
+        .map_err(|e| format!("Could not save the relay: {e}"))
+}
+
+// ---------------------------------------------------------------------------
 // Token access and refresh
 // ---------------------------------------------------------------------------
 
 impl AuthState {
     fn ensure_loaded(slot: &mut Slot) -> Result<(), String> {
         if !slot.loaded {
-            slot.token = keychain_load()?;
+            let mut token = keychain_load()?;
+            // Tokens saved by builds that compiled the Client ID in carry no
+            // `client_id`, and which app (and relay) they belong to is unknown. Drop
+            // such a token once, so the user signs in again through the chosen relay.
+            if token.as_ref().is_some_and(|t| t.client_id.is_none()) {
+                keychain_clear()?;
+                token = None;
+            }
+            slot.token = token;
             slot.loaded = true;
         }
         Ok(())
+    }
+
+    fn ensure_relay_loaded(relay: &mut RelaySlot, app: &AppHandle) -> Result<(), String> {
+        if !relay.loaded {
+            relay.config = relay_load(app)?;
+            relay.loaded = true;
+        }
+        Ok(())
+    }
+
+    async fn saved_relay(&self, app: &AppHandle) -> Result<Option<RelayConfig>, String> {
+        let mut relay = self.relay.lock().await;
+        Self::ensure_relay_loaded(&mut relay, app)?;
+        Ok(relay.config.clone())
+    }
+
+    /// Saves `next` as the relay. When the URL or the Client ID differs from the
+    /// saved one, signs out first: the token belongs to the previous relay's app.
+    /// The sign-out happens before the file is written, so a failure can never
+    /// leave the old token paired with the new relay.
+    async fn apply_relay(&self, app: &AppHandle, next: RelayConfig) -> Result<RelayConfig, String> {
+        let mut relay = self.relay.lock().await;
+        Self::ensure_relay_loaded(&mut relay, app)?;
+        let same_app = relay
+            .config
+            .as_ref()
+            .is_some_and(|c| c.url == next.url && c.client_id == next.client_id);
+        if !same_app {
+            self.sign_out().await?;
+        }
+        if relay.config.as_ref() != Some(&next) {
+            relay_save(app, &next)?;
+            relay.config = Some(next.clone());
+        }
+        Ok(next)
+    }
+
+    fn cancel_device_session(&self) {
+        if let Some(session) = self.device.lock().unwrap().take() {
+            let _ = session.cancel.send(true);
+        }
+    }
+
+    async fn sign_out(&self) -> Result<(), String> {
+        self.cancel_device_session();
+        self.clear().await
     }
 
     async fn clear(&self) -> Result<(), String> {
@@ -347,13 +541,15 @@ impl AuthState {
             keychain_clear()?;
             return Err("The GitHub session expired. Sign in again.".into());
         }
+        // `ensure_loaded` drops tokens without a Client ID, so this is always set.
+        let client_id = current.client_id.clone().ok_or("Not signed in to GitHub")?;
 
         let body = self
             .http
             .post(TOKEN_URL)
             .header("Accept", "application/json")
             .form(&[
-                ("client_id", client_id()?),
+                ("client_id", client_id.as_str()),
                 ("grant_type", "refresh_token"),
                 ("refresh_token", current.refresh_token.as_str()),
             ])
@@ -372,6 +568,7 @@ impl AuthState {
                     refresh_token: grant.refresh_token,
                     refresh_expires_at: grant.refresh_expires_at,
                     user: current.user,
+                    client_id: current.client_id,
                 };
                 // The refresh token rotates: persist it before the new access
                 // token is used, or a crash would lose the session.
@@ -449,23 +646,53 @@ pub async fn auth_status(state: State<'_, AuthState>) -> Result<AuthStatus, Stri
 }
 
 #[tauri::command]
+pub async fn relay_config(
+    app: AppHandle,
+    state: State<'_, AuthState>,
+) -> Result<Option<RelayConfig>, String> {
+    state.saved_relay(&app).await
+}
+
+/// Checks the relay at `url`, reads its config and saves it as the relay. Signs
+/// out when this changes the relay or its GitHub App.
+#[tauri::command]
+pub async fn relay_connect(
+    url: String,
+    app: AppHandle,
+    state: State<'_, AuthState>,
+) -> Result<RelayConfig, String> {
+    let url = validate_relay_url(&url)?;
+    let config = fetch_relay_config(&state.http, &url).await?;
+    state.apply_relay(&app, config).await
+}
+
+#[tauri::command]
 pub async fn auth_start(app: AppHandle, state: State<'_, AuthState>) -> Result<DeviceCode, String> {
-    let client_id = client_id()?;
-    let body = state
+    let saved = state.saved_relay(&app).await?.ok_or("Choose a relay first")?;
+    // Ask again: the relay's owner may have switched to another GitHub App. A new
+    // Client ID signs out (in `apply_relay`), before the new session is created.
+    let fresh = fetch_relay_config(&state.http, &saved.url).await?;
+    let config = state.apply_relay(&app, fresh).await?;
+    let client_id = config.client_id;
+
+    let response = state
         .http
         .post(DEVICE_CODE_URL)
         .header("Accept", "application/json")
-        .query(&[("client_id", client_id)])
+        .query(&[("client_id", client_id.as_str())])
         .send()
         .await
-        .map_err(|e| format!("Network error: {e}"))?
-        .json::<Value>()
-        .await
-        .map_err(|e| format!("Unexpected response from GitHub: {e}"))?;
+        .map_err(|e| format!("Network error: {e}"))?;
+    let status = response.status();
+    let text = response.text().await.map_err(|e| e.to_string())?;
+    // GitHub reports errors such as `device_flow_disabled` as JSON with an
+    // `error` field; anything that is not JSON is reported by status.
+    let body = serde_json::from_str::<Value>(&text).map_err(|_| api_error("GitHub", status, &text))?;
     let code = parse_device_code_response(&body)?;
 
     let (cancel, _) = watch::channel(false);
     let session = DeviceSession {
+        client_id,
         device_code: code.device_code,
         interval: code.interval,
         deadline: now_secs().saturating_add(code.expires_in),
@@ -489,11 +716,11 @@ pub async fn auth_start(app: AppHandle, state: State<'_, AuthState>) -> Result<D
 
 #[tauri::command]
 pub async fn auth_wait(state: State<'_, AuthState>) -> Result<GithubUser, String> {
-    let client_id = client_id()?;
-    let (device_code, mut interval, deadline, mut cancelled) = {
+    let (client_id, device_code, mut interval, deadline, mut cancelled) = {
         let guard = state.device.lock().unwrap();
         let session = guard.as_ref().ok_or("No sign-in in progress")?;
         (
+            session.client_id.clone(),
             session.device_code.clone(),
             session.interval,
             session.deadline,
@@ -503,7 +730,7 @@ pub async fn auth_wait(state: State<'_, AuthState>) -> Result<GithubUser, String
 
     let result = poll_for_token(
         &state,
-        client_id,
+        &client_id,
         &device_code,
         &mut interval,
         deadline,
@@ -527,6 +754,7 @@ pub async fn auth_wait(state: State<'_, AuthState>) -> Result<GithubUser, String
         refresh_token: grant.refresh_token,
         refresh_expires_at: grant.refresh_expires_at,
         user: Some(user.clone()),
+        client_id: Some(client_id),
     };
     let mut slot = state.slot.lock().await;
     keychain_save(&token)?;
@@ -578,18 +806,13 @@ async fn poll_for_token(
 
 #[tauri::command]
 pub async fn auth_cancel(state: State<'_, AuthState>) -> Result<(), String> {
-    if let Some(session) = state.device.lock().unwrap().take() {
-        let _ = session.cancel.send(true);
-    }
+    state.cancel_device_session();
     Ok(())
 }
 
 #[tauri::command]
 pub async fn auth_sign_out(state: State<'_, AuthState>) -> Result<(), String> {
-    if let Some(session) = state.device.lock().unwrap().take() {
-        let _ = session.cancel.send(true);
-    }
-    state.clear().await
+    state.sign_out().await
 }
 
 #[tauri::command]
@@ -610,15 +833,17 @@ pub async fn github_get(path: String, state: State<'_, AuthState>) -> Result<Val
     serde_json::from_str(&text).map_err(|e| format!("Unexpected response from GitHub: {e}"))
 }
 
+/// Exchanges the GitHub token for a relay ticket. The token only ever goes to the
+/// saved relay; the caller cannot choose the URL.
 #[tauri::command]
 pub async fn relay_ticket(
-    relay_url: String,
     repo_id: u64,
     full_name: String,
+    app: AppHandle,
     state: State<'_, AuthState>,
 ) -> Result<Value, String> {
-    let base = validate_relay_url(&relay_url)?;
-    let url = format!("{base}/auth/ticket");
+    let relay = state.saved_relay(&app).await?.ok_or("No relay is configured")?;
+    let url = format!("{}/auth/ticket", relay.url);
     let payload = json!({ "repoId": repo_id, "fullName": full_name });
     let response = state
         .send_authed(|http, token| http.post(&url).bearer_auth(token).json(&payload))
@@ -653,13 +878,82 @@ mod tests {
 
     #[test]
     fn relay_url_validation() {
-        assert_eq!(validate_relay_url("https://r.dev/").unwrap(), "https://r.dev");
+        let ok = |url: &str| validate_relay_url(url).unwrap();
+        assert_eq!(ok("https://r.dev/"), "https://r.dev");
+        assert_eq!(ok("https://r.dev///"), "https://r.dev");
+        assert_eq!(ok("  https://R.Example.dev:8443 "), "https://r.example.dev:8443");
+        assert_eq!(ok("https://r.dev:443"), "https://r.dev");
+        assert_eq!(ok("http://localhost:8787"), "http://localhost:8787");
+        assert_eq!(ok("http://127.0.0.1:8787/"), "http://127.0.0.1:8787");
+        assert_eq!(ok("http://[::1]:8787"), "http://[::1]:8787");
+
+        for bad in [
+            "",
+            "r.dev",
+            "ftp://r.dev",
+            "file:///etc/passwd",
+            "ws://localhost:8787",
+            "http://r.dev",
+            "http://localhost.evil.com",
+            "http://192.168.1.5:8787",
+            "https://u:p@r.dev",
+            "https://u@r.dev",
+            "https://r.dev/?",
+            "https://r.dev/?a=1",
+            "https://r.dev/#x",
+            "https://r.dev/relay",
+        ] {
+            assert!(validate_relay_url(bad).is_err(), "{bad} should be rejected");
+        }
+    }
+
+    #[test]
+    fn relay_config_parsing() {
+        let url = "https://r.dev";
+        let ok = |body: &str| parse_relay_config(url, StatusCode::OK, body);
+
+        let config = ok(r#"{"clientId":"Iv1.abc","appSlug":"revia-team"}"#).unwrap();
         assert_eq!(
-            validate_relay_url("http://localhost:8787").unwrap(),
-            "http://localhost:8787"
+            config,
+            RelayConfig {
+                url: url.into(),
+                client_id: "Iv1.abc".into(),
+                app_slug: Some("revia-team".into()),
+            }
         );
-        assert!(validate_relay_url("ftp://r.dev").is_err());
-        assert!(validate_relay_url("r.dev").is_err());
+        assert_eq!(ok(r#"{"clientId":"Iv1.abc","appSlug":null}"#).unwrap().app_slug, None);
+        assert_eq!(ok(r#"{"clientId":"Iv1.abc"}"#).unwrap().app_slug, None);
+        assert!(ok(r#"{"clientId":""}"#).is_err());
+        assert!(ok(r#"{"clientId":42}"#).is_err());
+        assert!(ok(r#"{}"#).is_err());
+        assert!(ok("<html>").is_err());
+
+        let err = parse_relay_config(
+            url,
+            StatusCode::SERVICE_UNAVAILABLE,
+            r#"{"error":"not_configured","message":"Open /setup"}"#,
+        )
+        .unwrap_err();
+        assert_eq!(
+            err,
+            "This relay is not set up yet. Its owner has to open https://r.dev/setup."
+        );
+        let err = parse_relay_config(url, StatusCode::SERVICE_UNAVAILABLE, "busy").unwrap_err();
+        assert_eq!(err, "Relay 503: Service Unavailable");
+        assert!(parse_relay_config(url, StatusCode::NOT_FOUND, "").unwrap_err().contains("No Revia relay"));
+    }
+
+    #[test]
+    fn relay_config_serializes_camel_case() {
+        let config = RelayConfig {
+            url: "https://r.dev".into(),
+            client_id: "id".into(),
+            app_slug: None,
+        };
+        assert_eq!(
+            serde_json::to_value(&config).unwrap(),
+            json!({ "url": "https://r.dev", "clientId": "id", "appSlug": null })
+        );
     }
 
     #[test]
@@ -721,9 +1015,15 @@ mod tests {
         assert_eq!(ok.user_code, "ABCD-1234");
         assert_eq!(ok.interval, 5);
 
-        let err =
-            parse_device_code_response(&json!({ "error": "device_flow_disabled" })).unwrap_err();
-        assert!(err.contains("Device flow"));
+        let err = parse_device_code_response(&json!({
+            "error": "device_flow_disabled",
+            "error_description": "Device Flow must be explicitly enabled for this App"
+        }))
+        .unwrap_err();
+        assert_eq!(
+            err,
+            "Device Flow is turned off for this relay's GitHub App. Its owner has to tick \"Enable Device Flow\" in the app's settings on GitHub."
+        );
         assert!(parse_device_code_response(&json!({})).is_err());
     }
 
@@ -743,12 +1043,15 @@ mod tests {
             refresh_token: "r".into(),
             refresh_expires_at: 2,
             user: None,
+            client_id: Some("Iv1.abc".into()),
         };
         let json = serde_json::to_string(&token).unwrap();
         assert_eq!(serde_json::from_str::<StoredToken>(&json).unwrap(), token);
-        // Entries written without a cached user still load.
+        // Entries from older builds (no cached user, no Client ID) still parse;
+        // `ensure_loaded` then drops them because `client_id` is missing.
         let old =
             r#"{"access_token":"a","expires_at":1,"refresh_token":"r","refresh_expires_at":2}"#;
-        assert!(serde_json::from_str::<StoredToken>(old).is_ok());
+        let old = serde_json::from_str::<StoredToken>(old).unwrap();
+        assert_eq!(old.client_id, None);
     }
 }
