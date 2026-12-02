@@ -9,6 +9,7 @@ import { syncTarget, waitForSync } from "../lib/docs";
 import { useSession } from "../lib/session";
 import { useThemeMode } from "../lib/appearance";
 import { MentionMenu } from "./editor/MentionMenu";
+import { SlashMenu } from "./editor/SlashMenu";
 import { editorSchema } from "./editor/schema";
 
 export type EditorHandle = { focus(): void };
@@ -87,8 +88,9 @@ function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider |
 
   return (
     <div className="revia-editor">
-      <BlockNoteView editor={editor} theme={theme}>
+      <BlockNoteView editor={editor} theme={theme} slashMenu={false}>
         <MentionMenu editor={editor} />
+        <SlashMenu editor={editor} />
       </BlockNoteView>
     </div>
   );
