@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 import type * as Y from "yjs";
 import { Archive, Check, CircleDot, Copy, Ellipsis, PanelRight, Pencil, Trash2 } from "lucide-react";
 import { readValue, setValue, type PropertyDefinition } from "@revia/core";
-import { archiveRow, deleteRow, type Row } from "../../lib/database";
+import { archiveRow, type Row } from "../../lib/database";
+import { moveToTrash } from "../../lib/trash";
 import { duplicateRow } from "../../lib/templates";
 import { undoableRows } from "../../lib/undo";
 import { MenuItem, MenuSeparator, Popover, Submenu } from "../ui/Popover";
@@ -99,7 +100,7 @@ function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close 
       <MenuItem onClick={run(() => archiveRow(databaseId, doc, rowId))}>
         <Archive className="size-3.5 text-muted" /> Archive
       </MenuItem>
-      <MenuItem danger onClick={run(() => deleteRow(databaseId, doc, rowId))}>
+      <MenuItem danger onClick={run(() => moveToTrash(rowId))}>
         <Trash2 className="size-3.5" /> Delete
       </MenuItem>
     </div>

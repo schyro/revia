@@ -146,11 +146,3 @@ export function createRow(
 export function archiveRow(databaseId: string, doc: Y.Doc, rowId: string): void {
   undoableRows(databaseId, doc, () => updatePage(workspaceDoc, rowId, { archived: true }));
 }
-
-/**
- * The single hook behind "Delete" on a row. There is no delete yet, so it archives;
- * a soft delete (Trash) replaces this body.
- */
-export function deleteRow(databaseId: string, doc: Y.Doc, rowId: string): void {
-  archiveRow(databaseId, doc, rowId);
-}
