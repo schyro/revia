@@ -5,6 +5,7 @@ import { createDatabase } from "../lib/database";
 import { undoableTree } from "../lib/undo";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId, useSession } from "../lib/session";
+import { PageIcon } from "../components/PageIcon";
 import { SyncBadge } from "../components/SyncBadge";
 import { windowControlsInset } from "../components/WindowControls";
 import type { PageMeta } from "@revia/core";
@@ -83,7 +84,7 @@ export function HomePage() {
                 className="group flex items-center gap-3 rounded-card border border-line bg-panel px-4 py-3 transition-colors hover:border-line-strong hover:bg-panel-2"
               >
                 <span className="grid size-8 place-items-center rounded-[9px] bg-panel-2 text-base">
-                  {page.icon ?? <FileText className="size-4 text-muted" />}
+                  <PageIcon page={page} size={16} className="text-muted" />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{page.title || "Untitled"}</span>
                 <ArrowRight className="size-4 text-faint opacity-0 transition-opacity group-hover:opacity-100" />

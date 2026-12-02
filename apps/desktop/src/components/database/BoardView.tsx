@@ -34,6 +34,7 @@ import {
 import { createRow, filterPrefill, type Row } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
 import { Popover } from "../ui/Popover";
+import { PageIcon } from "../PageIcon";
 import { colorHex, formatDate, isOptionType } from "./meta";
 import { AddOptionField, OptionEditMenu } from "./OptionEditMenu";
 import { ValueView } from "./PropertyValue";
@@ -443,7 +444,7 @@ function Card({ row, properties, tint, lifted }: { row: Row; properties: Propert
       }`}
     >
       <div className="flex items-start gap-1.5 text-[13.5px] leading-snug font-medium">
-        {row.page.icon && <span>{row.page.icon}</span>}
+        <PageIcon page={row.page} size={16} fallback={false} className="mt-px" />
         <span className={row.page.title ? "" : "text-faint"}>{row.page.title || "Untitled"}</span>
       </div>
       {chips.length > 0 && (

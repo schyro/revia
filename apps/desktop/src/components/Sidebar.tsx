@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useInbox } from "../lib/inbox";
-import { ChevronRight, FileText, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, Plus, Search, Settings, SquareKanban } from "lucide-react";
+import { ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban } from "lucide-react";
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { createDatabase } from "../lib/database";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
@@ -11,6 +12,8 @@ import { createPageTemplate, instantiate, pageTemplatesOf } from "../lib/templat
 import { undoableTree } from "../lib/undo";
 import { currentUserId, signOut, userColor, useSession } from "../lib/session";
 import { PageTree, TreeNode } from "./PageTree";
+import { hasOwnIcon, PageIcon } from "./PageIcon";
+import { setExpanded } from "../lib/tree-expanded";
 import { appSettingsHint, openAppSettings } from "./settings/AppSettings";
 import { SignInDialog } from "./SignInDialog";
 import { Avatar } from "./SyncBadge";
@@ -19,6 +22,10 @@ import { UpdateBanner } from "./UpdateBanner";
 
 export function Sidebar() {
   const navigate = useNavigate();
+  const width = useSidebarPrefs((s) => s.width);
+  const pagesCollapsed = useSidebarPrefs((s) => s.collapsed.pages);
+  const toggleCollapsed = useSidebarPrefs((s) => s.toggleCollapsed);
+  const toggleHidden = useSidebarPrefs((s) => s.toggleHidden);
 
   const addPage = () => {
     const id = undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() }));
@@ -39,10 +46,32 @@ export function Sidebar() {
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
+  const addFolder = () => {
+    const id = undoableTree(() =>
+      createPage(workspaceDoc, { title: "New folder", parentId: null, kind: "page", folder: true, createdBy: currentUserId() }),
+    );
+    setExpanded(id, true);
+    if (pagesCollapsed) toggleCollapsed("pages");
+  };
+
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-surface/80 backdrop-blur-xl">
-      <div data-tauri-drag-region className="px-2 pt-3 pb-2">
-        <TeamspaceSwitcher />
+    <aside
+      style={{ width }}
+      className="relative flex shrink-0 flex-col border-r border-line bg-surface/80 backdrop-blur-xl"
+    >
+      <div data-tauri-drag-region className="flex items-center gap-1 px-2 pt-3 pb-2">
+        <div className="min-w-0 flex-1">
+          <TeamspaceSwitcher />
+        </div>
+        <button
+          type="button"
+          onClick={toggleHidden}
+          title={`Hide sidebar (${sidebarToggleHint})`}
+          aria-label="Hide sidebar"
+          className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+        >
+          <PanelLeftClose className="size-4" />
+        </button>
       </div>
 
       <nav className="flex flex-col gap-0.5 px-2">
@@ -67,8 +96,16 @@ export function Sidebar() {
         <InboxLink />
       </nav>
 
-      <div className="mt-4 flex items-center justify-between px-4 pb-1">
-        <span className="text-[11px] font-semibold tracking-wider text-faint uppercase">Pages</span>
+      <div className="mt-4 flex items-center justify-between pr-3 pb-1 pl-3">
+        <button
+          type="button"
+          aria-expanded={!pagesCollapsed}
+          onClick={() => toggleCollapsed("pages")}
+          className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
+        >
+          <ChevronRight className={`size-3 transition-transform ${pagesCollapsed ? "" : "rotate-90"}`} />
+          Pages
+        </button>
         <Popover
           placement="bottom-end"
           trigger={(props) => (
@@ -76,7 +113,7 @@ export function Sidebar() {
               type="button"
               {...props}
               title="New"
-              aria-label="New page or board"
+              aria-label="New page, board or folder"
               className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
             >
               <Plus className="size-4" />
@@ -101,6 +138,14 @@ export function Sidebar() {
               >
                 <SquareKanban className="size-3.5 text-muted" /> Board
               </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  close();
+                  addFolder();
+                }}
+              >
+                <Folder className="size-3.5 text-muted" /> Folder
+              </MenuItem>
               {templates.length > 0 && (
                 <>
                   <MenuSeparator />
@@ -113,9 +158,11 @@ export function Sidebar() {
                         addFromTemplate(template.id);
                       }}
                     >
-                      <span className="grid size-3.5 place-items-center text-[12px]">
-                        {template.icon ?? <LayoutTemplate className="size-3.5 text-muted" />}
-                      </span>
+                      {hasOwnIcon(template) ? (
+                        <PageIcon page={template} size={14} />
+                      ) : (
+                        <LayoutTemplate className="size-3.5 text-muted" />
+                      )}
                       <span className="min-w-0 flex-1 truncate">{template.title || "Untitled"}</span>
                     </MenuItem>
                   ))}
@@ -127,7 +174,7 @@ export function Sidebar() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <PageTree />
+        {!pagesCollapsed && <PageTree />}
         <TemplatesSection templates={templates} />
       </div>
 
@@ -148,7 +195,54 @@ export function Sidebar() {
           </button>
         </div>
       </div>
+      <ResizeHandle />
     </aside>
+  );
+}
+
+/** Thin drag strip on the sidebar's right edge; double-click restores the default width. */
+function ResizeHandle() {
+  const width = useSidebarPrefs((s) => s.width);
+  const setWidth = useSidebarPrefs((s) => s.setWidth);
+  const resetWidth = useSidebarPrefs((s) => s.resetWidth);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ startX: number; startWidth: number; previousSelect: string } | null>(null);
+
+  const stop = () => {
+    if (!drag.current) return;
+    document.body.style.userSelect = drag.current.previousSelect;
+    document.body.style.cursor = "";
+    drag.current = null;
+    setDragging(false);
+  };
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize sidebar"
+      aria-valuemin={SIDEBAR_MIN_WIDTH}
+      aria-valuemax={SIDEBAR_MAX_WIDTH}
+      aria-valuenow={width}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { startX: event.clientX, startWidth: useSidebarPrefs.getState().width, previousSelect: document.body.style.userSelect };
+        document.body.style.userSelect = "none";
+        document.body.style.cursor = "col-resize";
+        setDragging(true);
+      }}
+      onPointerMove={(event) => {
+        if (drag.current) setWidth(drag.current.startWidth + event.clientX - drag.current.startX);
+      }}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onLostPointerCapture={stop}
+      onDoubleClick={resetWidth}
+      className={`absolute inset-y-0 -right-1 z-30 w-2 cursor-col-resize touch-none after:absolute after:inset-y-0 after:left-[3px] after:w-0.5 after:transition-colors hover:after:bg-line-strong ${
+        dragging ? "after:bg-accent" : ""
+      }`}
+    />
   );
 }
 
@@ -156,11 +250,12 @@ export function Sidebar() {
 function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemplatesOf> }) {
   const navigate = useNavigate();
   const pages = usePages();
-  const [expanded, setExpanded] = useState(true);
+  const expanded = useSidebarPrefs((s) => !s.collapsed.templates);
+  const setCollapsed = useSidebarPrefs((s) => s.setCollapsed);
 
   const addTemplate = () => {
     const id = createPageTemplate();
-    setExpanded(true);
+    setCollapsed("templates", false);
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
@@ -170,7 +265,7 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
         <button
           type="button"
           aria-expanded={expanded}
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => setCollapsed("templates", expanded)}
           className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
         >
           <ChevronRight className={`size-3 transition-transform ${expanded ? "rotate-90" : ""}`} />

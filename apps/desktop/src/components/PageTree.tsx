@@ -1,11 +1,15 @@
-import { useState, type DragEvent } from "react";
+import { useState, type DragEvent, type MouseEvent } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Archive, ChevronRight, FileText, LayoutTemplate, Plus, SquareKanban } from "lucide-react";
+import { Archive, ChevronRight, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus } from "lucide-react";
 import { childrenOf, createPage, descendantIds, movePage, updatePage, type PageMeta } from "@revia/core";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
 import { saveAsTemplate } from "../lib/templates";
+import { setExpanded, useExpanded } from "../lib/tree-expanded";
 import { undoableTree } from "../lib/undo";
+import { IconPicker } from "./IconPicker";
+import { PageIcon } from "./PageIcon";
+import { MenuItem, MenuSeparator, Popover } from "./ui/Popover";
 
 type DropPosition = "before" | "inside" | "after";
 
@@ -32,19 +36,36 @@ export function PageTree() {
 export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMeta[]; depth: number }) {
   const navigate = useNavigate();
   const params = useParams({ strict: false });
-  const [expanded, setExpanded] = useState(false);
+  const expanded = useExpanded(page.id);
+  const expand = (value: boolean) => setExpanded(page.id, value);
   const [drop, setDrop] = useState<DropPosition | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const isDatabase = page.kind === "database";
+  const isFolder = page.folder === true;
   // Database rows live inside the board/table, not in the sidebar.
   const children = isDatabase ? [] : childrenOf(pages, page.id);
   const active = params.pageId === page.id;
 
-  const open = () => void navigate({ to: "/p/$pageId", params: { pageId: page.id } });
+  // A folder has no content of its own, so clicking it opens or closes it instead.
+  const open = () => (isFolder ? expand(!expanded) : void navigate({ to: "/p/$pageId", params: { pageId: page.id } }));
 
   const addChild = () => {
     const id = undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() }));
-    setExpanded(true);
+    expand(true);
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
+  };
+
+  const addFolder = () => {
+    undoableTree(() =>
+      createPage(workspaceDoc, { title: "New folder", parentId: page.id, kind: "page", folder: true, createdBy: currentUserId() }),
+    );
+    expand(true);
+  };
+
+  const rename = (title: string) => {
+    setRenaming(false);
+    const next = title.trim();
+    if (next !== page.title) undoableTree(() => updatePage(workspaceDoc, page.id, { title: next }));
   };
 
   const archive = () => {
@@ -74,7 +95,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
     if (position === "inside" && isDatabase) return;
     if (position === "inside") {
       undoableTree(() => movePage(workspaceDoc, draggedId, { parentId: page.id }));
-      setExpanded(true);
+      expand(true);
     } else {
       undoableTree(() =>
         movePage(workspaceDoc, draggedId, {
@@ -91,7 +112,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         role="treeitem"
         aria-expanded={children.length > 0 ? expanded : undefined}
         aria-selected={active}
-        draggable
+        draggable={!renaming}
         onDragStart={(event) => {
           event.dataTransfer.setData(DRAG_TYPE, page.id);
           event.dataTransfer.effectAllowed = "move";
@@ -103,7 +124,10 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         }}
         onDragLeave={() => setDrop(null)}
         onDrop={onDrop}
-        onClick={open}
+        onClick={(event) => {
+          // React bubbles clicks from this row's popovers (rendered in portals) through here too.
+          if (event.currentTarget.contains(event.target as Node)) open();
+        }}
         style={{ paddingLeft: 6 + depth * 14 }}
         className={`group relative flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 text-[13.5px] select-none ${
           active ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
@@ -118,32 +142,117 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           aria-label={expanded ? "Collapse" : "Expand"}
           onClick={(event) => {
             event.stopPropagation();
-            setExpanded((value) => !value);
+            expand(!expanded);
           }}
           className="grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-hover hover:text-fg disabled:invisible"
         >
           <ChevronRight className={`size-3.5 transition-transform ${expanded ? "rotate-90" : ""}`} />
         </button>
-        <span className="grid size-5 shrink-0 place-items-center text-[14px]">
-          {page.icon ?? (isDatabase ? <SquareKanban className="size-4" /> : <FileText className="size-4" />)}
-        </span>
-        <span className="min-w-0 flex-1 truncate">{page.title || "Untitled"}</span>
+        <Popover
+          placement="bottom-start"
+          className="p-0"
+          trigger={(props) => (
+            <button
+              type="button"
+              {...props}
+              title="Change icon"
+              aria-label="Change icon"
+              onClick={(event: MouseEvent) => {
+                event.stopPropagation();
+                (props.onClick as ((e: MouseEvent) => void) | undefined)?.(event);
+              }}
+              className="grid size-5 shrink-0 place-items-center rounded hover:bg-hover"
+            >
+              <PageIcon page={page} open={expanded} />
+            </button>
+          )}
+        >
+          {(close) => (
+            <IconPicker
+              page={page}
+              onChange={(patch) => undoableTree(() => updatePage(workspaceDoc, page.id, patch))}
+              onClose={close}
+            />
+          )}
+        </Popover>
+        {renaming ? (
+          <RenameInput initial={page.title} onDone={rename} onCancel={() => setRenaming(false)} />
+        ) : (
+          <span className="min-w-0 flex-1 truncate" onDoubleClick={isFolder ? () => setRenaming(true) : undefined}>
+            {page.title || (isFolder ? "Untitled folder" : "Untitled")}
+          </span>
+        )}
 
-        <span className="hidden shrink-0 items-center group-hover:flex">
-          {!page.isTemplate && (
-            <RowAction label="Save as template" onClick={saveTemplate}>
-              <LayoutTemplate className="size-3.5" />
-            </RowAction>
-          )}
-          <RowAction label="Archive" onClick={archive}>
-            <Archive className="size-3.5" />
-          </RowAction>
-          {!isDatabase && (
-            <RowAction label="Add sub-page" onClick={addChild}>
-              <Plus className="size-3.5" />
-            </RowAction>
-          )}
-        </span>
+        {!renaming && (
+          <span className="hidden shrink-0 items-center group-hover:flex has-[[aria-expanded=true]]:flex">
+            <Popover
+              placement="bottom-start"
+              trigger={(props) => (
+                <button
+                  type="button"
+                  {...props}
+                  title="More"
+                  aria-label="More actions"
+                  onClick={(event: MouseEvent) => {
+                    event.stopPropagation();
+                    (props.onClick as ((e: MouseEvent) => void) | undefined)?.(event);
+                  }}
+                  className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+                >
+                  <MoreHorizontal className="size-3.5" />
+                </button>
+              )}
+            >
+              {(close) => (
+                <>
+                  <MenuItem
+                    onClick={() => {
+                      close();
+                      setRenaming(true);
+                    }}
+                  >
+                    <Pencil className="size-3.5 text-muted" /> Rename
+                  </MenuItem>
+                  {!isDatabase && (
+                    <MenuItem
+                      onClick={() => {
+                        close();
+                        addFolder();
+                      }}
+                    >
+                      <FolderPlus className="size-3.5 text-muted" /> New folder inside
+                    </MenuItem>
+                  )}
+                  {!page.isTemplate && !isFolder && (
+                    <MenuItem
+                      onClick={() => {
+                        close();
+                        saveTemplate();
+                      }}
+                    >
+                      <LayoutTemplate className="size-3.5 text-muted" /> Save as template
+                    </MenuItem>
+                  )}
+                  <MenuSeparator />
+                  <MenuItem
+                    danger
+                    onClick={() => {
+                      close();
+                      archive();
+                    }}
+                  >
+                    <Archive className="size-3.5" /> Archive
+                  </MenuItem>
+                </>
+              )}
+            </Popover>
+            {!isDatabase && (
+              <RowAction label={isFolder ? "Add page to folder" : "Add sub-page"} onClick={addChild}>
+                <Plus className="size-3.5" />
+              </RowAction>
+            )}
+          </span>
+        )}
       </div>
 
       {expanded &&
@@ -155,7 +264,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           </ul>
         ) : (
           <p className="py-1 text-[12.5px] text-faint" style={{ paddingLeft: 34 + depth * 14 }}>
-            No pages inside
+            {isFolder ? "Empty folder" : "No pages inside"}
           </p>
         ))}
     </li>
@@ -176,5 +285,34 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
     >
       {children}
     </button>
+  );
+}
+
+/** Inline title editor for a tree item; Enter or blur saves, Escape cancels. */
+function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone: (title: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState(initial);
+  const [done, setDone] = useState(false);
+  const finish = (save: boolean) => {
+    if (done) return;
+    setDone(true);
+    if (save) onDone(value);
+    else onCancel();
+  };
+  return (
+    <input
+      autoFocus
+      value={value}
+      aria-label="Name"
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setValue(event.target.value)}
+      onClick={(event) => event.stopPropagation()}
+      onBlur={() => finish(true)}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Enter") finish(true);
+        if (event.key === "Escape") finish(false);
+      }}
+      className="min-w-0 flex-1 rounded-sm bg-panel px-1 text-fg ring-1 ring-accent outline-none"
+    />
   );
 }

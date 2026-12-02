@@ -1,11 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarClock, FileText, X } from "lucide-react";
+import { CalendarClock, X } from "lucide-react";
 import type { PageMeta } from "@revia/core";
 import { dismissDue, markAllMentionsRead, markMentionRead, useInbox, type InboxItem } from "../lib/inbox";
 import { memberAvatar, useMembers } from "../lib/members";
 import { useSession } from "../lib/session";
 import { usePages } from "../lib/workspace";
 import { formatDate } from "./database/meta";
+import { PageIcon } from "./PageIcon";
 import { Avatar } from "./SyncBadge";
 
 type MentionItem = Extract<InboxItem, { type: "mention" }>;
@@ -100,7 +101,7 @@ const rowClass = "flex min-w-0 flex-1 items-center gap-3 rounded-control px-2.5 
 function PageLabel({ page }: { page: PageMeta }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1 align-middle">
-      <span className="shrink-0">{page.icon ?? <FileText className="size-3.5 text-muted" />}</span>
+      <PageIcon page={page} size={14} className="text-muted" />
       <span className="truncate font-medium">{page.title || "Untitled"}</span>
     </span>
   );

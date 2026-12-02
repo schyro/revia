@@ -12,6 +12,7 @@ import {
 import { createRow, filterPrefill, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
 import { usePages } from "../../lib/workspace";
 import { createRowTemplate, instantiate, rowTemplatesOf } from "../../lib/templates";
+import { PageIcon } from "../PageIcon";
 import { undoableRows } from "../../lib/undo";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "../ui/Popover";
 import { BoardView } from "./BoardView";
@@ -168,7 +169,9 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
                           applyTemplate(template.id);
                         }}
                       >
-                        <span className="grid size-3.5 place-items-center text-[12px]">{template.icon}</span>
+                        <span className="grid size-3.5 place-items-center">
+                          <PageIcon page={template} size={14} fallback={false} />
+                        </span>
                         <span className="min-w-0 flex-1 truncate">{template.title || "Untitled"}</span>
                       </MenuItem>
                     </div>

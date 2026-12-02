@@ -15,6 +15,7 @@ const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
     shortcuts: [
       { action: "Search pages", keys: [[MOD, "K"], [MOD, "P"]] },
       { action: "Open settings", keys: [[MOD, ","]] },
+      { action: "Hide or show the sidebar", keys: [[MOD, "\\"]] },
       { action: "Undo", keys: [[MOD, "Z"]] },
       { action: "Redo", keys: [[MOD, "Y"], [MOD, SHIFT, "Z"]] },
     ],

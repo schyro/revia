@@ -1,12 +1,13 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
-import { FileText, Search, SquareKanban } from "lucide-react";
+import { Search } from "lucide-react";
 import { templateTreeIds, type PageMeta } from "@revia/core";
 import { loadRecentPages, recordRecentPage } from "../lib/recent-pages";
 import { indexScope } from "../lib/search-index";
 import { searchPages, type SearchResult } from "../lib/search";
 import { ancestorsOf, usePages } from "../lib/workspace";
+import { PageIcon } from "./PageIcon";
 
 const OPEN_EVENT = "revia:open-quick-switcher";
 const RECENT_SHOWN = 8;
@@ -236,7 +237,6 @@ function ResultRow({
         .join(" / "),
     [all, page],
   );
-  const Icon = page.kind === "database" ? SquareKanban : FileText;
 
   return (
     <div
@@ -247,8 +247,8 @@ function ResultRow({
       onClick={onOpen}
       className={`flex cursor-pointer items-start gap-2.5 rounded-control px-2.5 py-2 ${active ? "bg-panel-2" : ""}`}
     >
-      <span className="mt-px grid size-5 shrink-0 place-items-center text-[15px] leading-none">
-        {page.icon ? page.icon : <Icon className="size-4 text-muted" />}
+      <span className="mt-px grid size-5 shrink-0 place-items-center">
+        <PageIcon page={page} size={16} className="text-muted" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">

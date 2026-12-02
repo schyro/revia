@@ -1,6 +1,7 @@
 import { createReactInlineContentSpec } from "@blocknote/react";
 import { useNavigate } from "@tanstack/react-router";
-import { FileText, SquareKanban } from "lucide-react";
+import { FileText } from "lucide-react";
+import { PageIcon } from "../PageIcon";
 import { memberAvatar, useMembers } from "../../lib/members";
 import { usePage } from "../../lib/workspace";
 
@@ -16,7 +17,6 @@ function PageMention({ id }: { id: string }) {
   const page = usePage(id);
   const navigate = useNavigate();
   const available = page !== undefined && !page.archived;
-  const Icon = page?.kind === "database" ? SquareKanban : FileText;
   const title = page?.title.trim() ? page.title : "Untitled";
 
   if (!available) {
@@ -34,7 +34,7 @@ function PageMention({ id }: { id: string }) {
       onClick={() => void navigate({ to: "/p/$pageId", params: { pageId: id } })}
       className={`${chip} cursor-pointer bg-hover hover:bg-line`}
     >
-      {page.icon ? <span className="shrink-0">{page.icon}</span> : <Icon className="size-[0.9em] shrink-0 text-muted" />}
+      <PageIcon page={page} size={14} className="text-muted" />
       <span className="truncate underline decoration-line-strong underline-offset-2">{title}</span>
     </span>
   );

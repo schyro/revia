@@ -4,6 +4,7 @@ import { updatePage, type DatabaseView, type PropertyDefinition } from "@revia/c
 import { createRow, filterPrefill, type Row } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
+import { PageIcon } from "../PageIcon";
 import { propertyTypeMeta } from "./meta";
 import { AddPropertyButton, PropertyMenu } from "./PropertyMenu";
 import { ValueEditor } from "./PropertyValue";
@@ -69,7 +70,7 @@ export function TableView({
             style={{ gridTemplateColumns: columns }}
           >
             <div role="cell" className="flex items-center gap-1 px-1.5 py-1">
-              {row.page.icon && <span className="pl-1">{row.page.icon}</span>}
+              <PageIcon page={row.page} size={16} fallback={false} className="ml-1" />
               <input
                 data-app-undo
                 value={row.page.title}
@@ -84,6 +85,7 @@ export function TableView({
               />
               <button
                 type="button"
+                data-peek-opener
                 onClick={() => onOpen(row.page.id)}
                 className="hidden items-center gap-1 rounded-md border border-line-strong bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-muted group-hover:flex hover:text-fg"
               >

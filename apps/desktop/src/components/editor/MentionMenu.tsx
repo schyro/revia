@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { SuggestionMenuController, type SuggestionMenuProps } from "@blocknote/react";
 import { searchTokens, templateTreeIds, titleScore } from "@revia/core";
-import { FileText, SquareKanban, User } from "lucide-react";
+import { User } from "lucide-react";
+import { PageIcon } from "../PageIcon";
 import { currentUserId, useSession } from "../../lib/session";
 import { useMembers } from "../../lib/members";
 import { usePages } from "../../lib/workspace";
@@ -60,13 +61,7 @@ export function MentionMenu({ editor }: { editor: MentionEditor }) {
           key: `page:${p.id}`,
           title: p.title.trim() ? p.title : "Untitled",
           group: "Pages",
-          icon: p.icon ? (
-            <span className="text-[14px] leading-none">{p.icon}</span>
-          ) : p.kind === "database" ? (
-            <SquareKanban className="size-4" />
-          ) : (
-            <FileText className="size-4" />
-          ),
+          icon: <PageIcon page={p} size={16} />,
           onItemClick: () => insert("page", p.id),
         }));
 

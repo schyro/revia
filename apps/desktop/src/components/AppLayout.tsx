@@ -12,6 +12,8 @@ import { activeTeamspace, getTicket, loadRelay, loadUser, userColor, useSession 
 import { openWorkspace, usePages, useWorkspaceReady, workspaceDoc, workspaceProvider } from "../lib/workspace";
 import { MoveLocalNotesPrompt } from "./MoveLocalNotesDialog";
 import { AppSettings } from "./settings/AppSettings";
+import { PanelLeftOpen } from "lucide-react";
+import { isSidebarToggleKey, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { Sidebar } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
 
@@ -90,10 +92,33 @@ function Workspace() {
 
   useAppUndo();
 
+  const sidebarHidden = useSidebarPrefs((s) => s.hidden);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isSidebarToggleKey(event)) return;
+      event.preventDefault();
+      useSidebarPrefs.getState().toggleHidden();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <div className="flex h-full">
-      <Sidebar />
+      {!sidebarHidden && <Sidebar />}
       <main className="relative flex min-w-0 flex-1 flex-col">
+        {sidebarHidden && (
+          // Left of the page headers' 32px side padding; the window drag region stays around it.
+          <button
+            type="button"
+            onClick={() => useSidebarPrefs.getState().setHidden(false)}
+            title={`Show sidebar (${sidebarToggleHint})`}
+            aria-label="Show sidebar"
+            className="absolute top-2.5 left-1 z-20 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+          >
+            <PanelLeftOpen className="size-4" />
+          </button>
+        )}
         {ready ? <Outlet /> : null}
         <WindowControls />
       </main>

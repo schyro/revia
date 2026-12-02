@@ -1,8 +1,10 @@
 import { useRef } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus, SmilePlus } from "lucide-react";
 import { childrenOf, createPage, docName, updatePage, type PageMeta } from "@revia/core";
 import { hasOwnIcon, PageIcon } from "../components/PageIcon";
+import { IconPicker, type IconPatch } from "../components/IconPicker";
+import { Popover } from "../components/ui/Popover";
 import { currentUserId } from "../lib/session";
 import { PresenceAvatars, SyncBadge } from "../components/SyncBadge";
 import { useDoc } from "../lib/docs";
@@ -100,9 +102,40 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
     undoable(databaseId ? databaseScope(databaseId) : TREE_SCOPE, [workspaceDoc], () => updatePage(workspaceDoc, page.id, { title }), {
       mergeKey: `title:${page.id}`,
     });
+  const setIcon = (patch: IconPatch) =>
+    undoable(databaseId ? databaseScope(databaseId) : TREE_SCOPE, [workspaceDoc], () => updatePage(workspaceDoc, page.id, patch));
+  const picker = (close: () => void) => <IconPicker page={page} onChange={setIcon} onClose={close} />;
   return (
-    <>
-      {hasOwnIcon(page) && <PageIcon page={page} size={48} className="mb-3" />}
+    <div className="group/title">
+      {hasOwnIcon(page) ? (
+        <Popover
+          className="p-0"
+          trigger={(props) => (
+            <button type="button" {...props} aria-label="Change icon" className="mb-3 block rounded-control p-1 -ml-1 hover:bg-hover">
+              <PageIcon page={page} size={48} />
+            </button>
+          )}
+        >
+          {picker}
+        </Popover>
+      ) : (
+        <div className="mb-1 h-7">
+          <Popover
+            className="p-0"
+            trigger={(props, open) => (
+              <button
+                type="button"
+                {...props}
+                className={`flex items-center gap-1.5 rounded-control px-2 py-1 -ml-2 text-[13px] text-faint hover:bg-hover hover:text-fg group-hover/title:opacity-100 focus-visible:opacity-100 ${open ? "opacity-100" : "opacity-0"}`}
+              >
+                <SmilePlus className="size-4" /> Add icon
+              </button>
+            )}
+          >
+            {picker}
+          </Popover>
+        </div>
+      )}
       <input
         key={page.id}
         data-app-undo
@@ -119,7 +152,7 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
         aria-label="Page title"
         className="w-full bg-transparent text-(length:--page-title) leading-tight font-bold tracking-tight outline-none placeholder:text-faint"
       />
-    </>
+    </div>
   );
 }
 
