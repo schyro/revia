@@ -102,7 +102,12 @@ export type DatabaseSettings = z.infer<typeof DatabaseSettings>;
 export const PageMeta = z.looseObject({
   id: z.string(),
   title: z.string(),
+  /** An emoji. `iconName` wins over it when both are set. */
   icon: z.string().optional(),
+  /** Name of a built-in sidebar icon (see the desktop app's page-icons). Unknown names fall back to `icon`. */
+  iconName: z.string().optional(),
+  /** An option color name (`optionColors`) that tints `iconName`. */
+  color: z.string().optional(),
   parentId: z.string().nullable(),
   rank: z.string(),
   kind: z.enum(["page", "database"]),
@@ -111,6 +116,11 @@ export const PageMeta = z.looseObject({
   archived: z.boolean().default(false),
   /** Template pages are hidden from the tree, views, search and reminders; see templates.ts. */
   isTemplate: z.boolean().optional(),
+  /**
+   * A folder groups pages in the tree and has no content of its own (no page doc).
+   * Older clients see it as an empty page that still holds its children (ADR 0007).
+   */
+  folder: z.boolean().optional(),
   /** Last content change (ms, throttled). Lets clients re-sync only pages that changed. */
   updatedAt: z.number().optional(),
 });

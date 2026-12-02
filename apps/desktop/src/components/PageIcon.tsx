@@ -1,0 +1,50 @@
+import type { CSSProperties } from "react";
+import { FileText, Folder, FolderOpen, SquareKanban } from "lucide-react";
+import type { PageMeta } from "@revia/core";
+import { pageIcons } from "../lib/page-icons";
+import { colorHex } from "./database/meta";
+
+type IconPage = Pick<PageMeta, "icon" | "iconName" | "color" | "kind" | "folder">;
+
+/**
+ * A page's icon: its built-in icon (tinted by `color`), else its emoji, else the
+ * default for its kind. `size` is the box in px; emoji scale with it. `fallback`
+ * false renders nothing when the page has no icon of its own.
+ */
+export function PageIcon({
+  page,
+  size = 16,
+  open = false,
+  fallback = true,
+  className = "",
+}: {
+  page: IconPage;
+  size?: number;
+  /** Folders show an open folder by default when expanded. */
+  open?: boolean;
+  fallback?: boolean;
+  className?: string;
+}) {
+  const box: CSSProperties = { width: size, height: size };
+  const tint: CSSProperties | undefined = page.color ? { color: colorHex(page.color) } : undefined;
+
+  const Named = page.iconName ? pageIcons[page.iconName] : undefined;
+  if (Named) {
+    return <Named aria-hidden style={{ ...box, ...tint }} className={`shrink-0 ${className}`} />;
+  }
+  if (page.icon) {
+    return (
+      <span aria-hidden style={{ ...box, fontSize: size * 0.9 }} className={`grid shrink-0 place-items-center leading-none ${className}`}>
+        {page.icon}
+      </span>
+    );
+  }
+  if (!fallback) return null;
+  const Default = page.folder ? (open ? FolderOpen : Folder) : page.kind === "database" ? SquareKanban : FileText;
+  return <Default aria-hidden style={{ ...box, ...tint }} className={`shrink-0 ${className}`} />;
+}
+
+/** True when the page has an icon of its own (emoji or built-in). */
+export function hasOwnIcon(page: IconPage): boolean {
+  return Boolean((page.iconName && pageIcons[page.iconName]) || page.icon);
+}

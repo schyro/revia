@@ -1,5 +1,5 @@
 import type * as Y from "yjs";
-import { docName, extractPageText, foldText, type PageMention, type PageMeta } from "@revia/core";
+import { docName, extractPageText, foldText, hasContent, type PageMention, type PageMeta } from "@revia/core";
 import { indexedPageIds, indexPut } from "./search-store";
 import { useSession } from "./session";
 
@@ -71,7 +71,7 @@ export async function backfillIndex(
   isCancelled: () => boolean,
 ): Promise<void> {
   const indexed = new Set(await indexedPageIds(indexScope()));
-  const missing = pages.filter((page) => !indexed.has(page.id));
+  const missing = pages.filter((page) => hasContent(page) && !indexed.has(page.id));
   for (const page of missing) {
     if (isCancelled()) return;
     const acquired = acquire(docName.page(page.id));

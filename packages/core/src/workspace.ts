@@ -47,6 +47,11 @@ export function childrenOf(
   );
 }
 
+/** False for folders, which have no page doc to load, sync or index. */
+export function hasContent(page: PageMeta): boolean {
+  return !page.folder;
+}
+
 /** Returns the ids of every page below `id`, at any depth. */
 export function descendantIds(pages: PageMeta[], id: string): Set<string> {
   const result = new Set<string>();
@@ -98,6 +103,8 @@ export function createPage(
     afterId?: string | null;
     /** Creates a template page (hidden from the tree and views; see templates.ts). */
     isTemplate?: boolean;
+    /** Creates a folder (kind "page", no content; see `PageMeta.folder`). */
+    folder?: boolean;
   },
 ): string {
   const id = crypto.randomUUID();
@@ -115,6 +122,7 @@ export function createPage(
     page.set("createdBy", input.createdBy);
     page.set("archived", false);
     if (input.isTemplate) page.set("isTemplate", true);
+    if (input.folder) page.set("folder", true);
   });
   return id;
 }
@@ -131,7 +139,7 @@ export function setTemplate(doc: Y.Doc, id: string, isTemplate: boolean): void {
 export function updatePage(
   doc: Y.Doc,
   id: string,
-  patch: Partial<Pick<PageMeta, "title" | "icon" | "archived">>,
+  patch: Partial<Pick<PageMeta, "title" | "icon" | "iconName" | "color" | "archived">>,
 ): void {
   doc.transact(() => {
     const page = requirePage(doc, id);

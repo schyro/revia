@@ -1,7 +1,9 @@
 import { useRef } from "react";
-import { Link, useParams } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
-import { docName, updatePage, type PageMeta } from "@revia/core";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { ChevronRight, Plus } from "lucide-react";
+import { childrenOf, createPage, docName, updatePage, type PageMeta } from "@revia/core";
+import { hasOwnIcon, PageIcon } from "../components/PageIcon";
+import { currentUserId } from "../lib/session";
 import { PresenceAvatars, SyncBadge } from "../components/SyncBadge";
 import { useDoc } from "../lib/docs";
 import { DatabaseContent } from "../components/database/DatabaseContent";
@@ -10,7 +12,7 @@ import { Editor, type EditorHandle } from "../components/Editor";
 import { useDatabaseDoc, useDatabaseState } from "../lib/database";
 import { usePageDoc } from "../lib/page-doc";
 import { windowControlsInset } from "../components/WindowControls";
-import { databaseScope, TREE_SCOPE, undoable } from "../lib/undo";
+import { databaseScope, TREE_SCOPE, undoable, undoableTree } from "../lib/undo";
 import { ancestorsOf, usePage, usePages, workspaceDoc } from "../lib/workspace";
 
 export function PagePage() {
@@ -62,14 +64,16 @@ export function PagePage() {
           </>
         )}
         <span data-tauri-drag-region className="flex-1 self-stretch" />
-        <DocPresence name={isDatabase ? docName.database(page.id) : docName.page(page.id)} />
+        {!page.folder && <DocPresence name={isDatabase ? docName.database(page.id) : docName.page(page.id)} />}
         <span className="ml-3">
           <SyncBadge />
         </span>
       </header>
 
       <div className="flex-1 overflow-y-auto">
-        {isDatabase ? (
+        {page.folder ? (
+          <FolderBody page={page} pages={pages} />
+        ) : isDatabase ? (
           <div className="px-12 pt-10 pb-24">
             <TitleInput page={page} />
             <div className="mt-6">
@@ -98,7 +102,7 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
     });
   return (
     <>
-      {page.icon && <div className="mb-3 text-5xl">{page.icon}</div>}
+      {hasOwnIcon(page) && <PageIcon page={page} size={48} className="mb-3" />}
       <input
         key={page.id}
         data-app-undo
@@ -140,6 +144,45 @@ function RowProperties({ databaseId, rowId }: { databaseId: string; rowId: strin
   return (
     <div className="mt-5 border-b border-line pb-4">
       <PropertyList doc={doc} properties={state.properties} rowId={rowId} values={state.rows.get(rowId)?.values ?? {}} />
+    </div>
+  );
+}
+
+/** A folder has no content of its own; its page lists what it holds. */
+function FolderBody({ page, pages }: { page: PageMeta; pages: PageMeta[] }) {
+  const navigate = useNavigate();
+  const children = childrenOf(pages, page.id);
+
+  const addPage = () => {
+    const id = undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() }));
+    void navigate({ to: "/p/$pageId", params: { pageId: id } });
+  };
+
+  return (
+    <div className="mx-auto max-w-(--page-width) px-12 pt-14 pb-32">
+      <TitleInput page={page} />
+      <ul className="mt-6 flex flex-col gap-px">
+        {children.map((child) => (
+          <li key={child.id}>
+            <Link
+              to="/p/$pageId"
+              params={{ pageId: child.id }}
+              className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[14px] text-muted hover:bg-hover hover:text-fg"
+            >
+              <PageIcon page={child} className="text-muted" />
+              <span className="min-w-0 flex-1 truncate">{child.title || "Untitled"}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {children.length === 0 && <p className="px-2.5 py-1.5 text-[14px] text-faint">This folder is empty.</p>}
+      <button
+        type="button"
+        onClick={addPage}
+        className="mt-2 flex items-center gap-2 rounded-control px-2.5 py-1.5 text-[13.5px] text-faint hover:bg-hover hover:text-fg"
+      >
+        <Plus className="size-4" /> New page
+      </button>
     </div>
   );
 }

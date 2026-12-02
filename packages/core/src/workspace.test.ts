@@ -4,6 +4,7 @@ import {
   childrenOf,
   createPage,
   descendantIds,
+  hasContent,
   movePage,
   observePages,
   readPages,
@@ -142,5 +143,32 @@ describe("touchPage", () => {
     expect(touchPage(doc, id, 100)).toBe(false);
     expect(readPages(doc)[0]?.updatedAt).toBe(100);
     expect(touchPage(doc, "missing", 200)).toBe(false);
+  });
+});
+
+describe("folders", () => {
+  it("creates a folder that holds pages and has no content", () => {
+    const doc = new Y.Doc();
+    const folder = createPage(doc, { title: "Projects", parentId: null, kind: "page", createdBy: "u1", folder: true });
+    const page = make(doc, "a");
+    movePage(doc, page, { parentId: folder });
+    const meta = readPages(doc).find((p) => p.id === folder);
+    expect(meta).toMatchObject({ kind: "page", folder: true });
+    expect(meta && hasContent(meta)).toBe(false);
+    expect(titles(doc, folder)).toEqual(["a"]);
+    const child = readPages(doc).find((p) => p.id === page);
+    expect(child && hasContent(child)).toBe(true);
+  });
+
+  it("sets and clears the icon name and color", () => {
+    const doc = new Y.Doc();
+    const id = make(doc, "a");
+    updatePage(doc, id, { iconName: "star", color: "blue", icon: undefined });
+    expect(readPages(doc)[0]).toMatchObject({ iconName: "star", color: "blue" });
+    updatePage(doc, id, { iconName: undefined, color: undefined, icon: "x" });
+    const page = readPages(doc)[0];
+    expect(page?.iconName).toBeUndefined();
+    expect(page?.color).toBeUndefined();
+    expect(page?.icon).toBe("x");
   });
 });

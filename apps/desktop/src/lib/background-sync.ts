@@ -1,4 +1,4 @@
-import { docName, type PageMeta } from "@revia/core";
+import { docName, hasContent, type PageMeta } from "@revia/core";
 import { isOwnTouch } from "./change-signal";
 import { acquireDoc, isOpen, syncTarget, waitForSync } from "./docs";
 
@@ -64,6 +64,7 @@ export function createBackgroundSync() {
   const api = {
     schedule(pages: PageMeta[]) {
       for (const page of pages) {
+        if (!hasContent(page)) continue;
         const names = [docName.page(page.id), ...(page.kind === "database" ? [docName.database(page.id)] : [])];
         const version = page.updatedAt ?? 0;
         for (const name of names) {
