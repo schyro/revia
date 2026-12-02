@@ -49,7 +49,7 @@ const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
 
 function Key({ children }: { children: string }) {
   return (
-    <kbd className="min-w-5 rounded border border-line bg-panel-2 px-1.5 text-center font-sans text-[11.5px] text-muted">
+    <kbd className="min-w-5 rounded border border-line bg-panel-2 px-1.5 text-center font-sans text-[12.5px] text-muted">
       {children}
     </kbd>
   );
@@ -62,15 +62,15 @@ export function ShortcutsSettings() {
       <SettingsHeading>Keyboard shortcuts</SettingsHeading>
       {GROUPS.map((group) => (
         <section key={group.title} className="mt-5">
-          <h3 className="text-[11px] font-semibold tracking-wider text-faint uppercase">{group.title}</h3>
+          <h3 className="text-[12px] font-semibold tracking-wider text-faint uppercase">{group.title}</h3>
           <div className="mt-1 divide-y divide-line">
             {group.shortcuts.map((shortcut) => (
               <div key={shortcut.action} className="flex items-center justify-between gap-6 py-2">
-                <span className="text-[13px] text-fg">{shortcut.action}</span>
+                <span className="text-[14px] text-fg">{shortcut.action}</span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   {shortcut.keys.map((combo, index) => (
                     <Fragment key={index}>
-                      {index > 0 && <span className="text-[11.5px] text-faint">or</span>}
+                      {index > 0 && <span className="text-[12.5px] text-faint">or</span>}
                       <span className="flex gap-1">
                         {combo.map((key) => (
                           <Key key={key}>{key}</Key>

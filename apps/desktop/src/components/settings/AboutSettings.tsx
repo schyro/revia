@@ -29,7 +29,7 @@ function ExternalLinkRow({ label, href, value }: { label: string; href: string; 
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="flex items-center justify-between gap-6 py-2.5 text-[13px] text-muted hover:text-fg"
+      className="flex items-center justify-between gap-6 py-2.5 text-[14px] text-muted hover:text-fg"
     >
       <span>{label}</span>
       <span className="flex items-center gap-1.5">
@@ -106,10 +106,10 @@ export function AboutSettings() {
         <img src={logo} alt="" className="size-12" />
         <div>
           <div className="text-lg font-semibold">Revia</div>
-          <div className="text-[13px] text-muted">Version {version}</div>
+          <div className="text-[14px] text-muted">Version {version}</div>
         </div>
       </div>
-      <p className="mt-3 text-[13px] text-muted">Local-first notes and boards for small teams.</p>
+      <p className="mt-3 text-[14px] text-muted">Local-first notes and boards for small teams.</p>
 
       <div className="mt-4 divide-y divide-line border-y border-line">
         <SettingRow label="Updates" description={description}>

@@ -24,16 +24,16 @@ export function AppearanceSettings() {
   return (
     <div>
       <SettingsHeading>Appearance</SettingsHeading>
-      <p className="mt-1 text-[12.5px] text-muted">These settings apply to this device only.</p>
+      <p className="mt-1 text-[13.5px] text-muted">These settings apply to this device only.</p>
 
-      <div className="mt-5 text-[13.5px] text-fg">Theme</div>
+      <div className="mt-5 text-[14.5px] text-fg">Theme</div>
       <div role="radiogroup" aria-label="Theme" className="mt-2 grid grid-cols-3 gap-3">
         <ThemeTile value="system" label="System" selected={theme === "system"} onSelect={setTheme} />
         {themes.map((t) => (
           <ThemeTile key={t.id} value={t.id} label={t.name} selected={theme === t.id} onSelect={setTheme} />
         ))}
       </div>
-      <p className="mt-2 text-[12px] text-faint">System switches between Daylight and Midnight with your OS setting.</p>
+      <p className="mt-2 text-[13px] text-faint">System switches between Daylight and Midnight with your OS setting.</p>
 
       <div className="mt-4 divide-y divide-line border-t border-line">
         <SettingRow label="Text size" description="Page titles and text in the editor.">
@@ -76,7 +76,7 @@ function ThemeTile({
           <ThemePreview theme={value} />
         )}
       </div>
-      <span className={`flex items-center gap-1 text-[12.5px] ${selected ? "text-fg" : "text-muted group-hover:text-fg"}`}>
+      <span className={`flex items-center gap-1 text-[13.5px] ${selected ? "text-fg" : "text-muted group-hover:text-fg"}`}>
         {label}
         {selected && <Check className="size-3.5 text-accent" />}
       </span>
@@ -94,7 +94,7 @@ function ThemePreview({ theme }: { theme: ThemeId }) {
         <span className="h-1.5 w-3/5 rounded-full bg-line-strong" />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-2">
-        <span className="text-[11px] leading-none font-semibold text-fg">Aa</span>
+        <span className="text-[12px] leading-none font-semibold text-fg">Aa</span>
         <span className="h-1 w-11/12 rounded-full bg-line-strong" />
         <span className="h-1 w-3/4 rounded-full bg-line-strong" />
         <span className="bg-accent-gradient mt-auto h-2.5 w-8 rounded-[3px]" />

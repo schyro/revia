@@ -28,8 +28,8 @@ export function AccountSettings({ onSignIn }: { onSignIn: () => void }) {
         <div className="mt-4 flex items-center gap-3 rounded-card border border-line bg-surface p-3">
           <Avatar user={{ login: user.login, avatar: user.avatarUrl, color: userColor(user.id) }} size={36} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13.5px] font-medium">{user.name ?? user.login}</div>
-            <div className="truncate text-[12.5px] text-muted">@{user.login} on GitHub</div>
+            <div className="truncate text-[14.5px] font-medium">{user.name ?? user.login}</div>
+            <div className="truncate text-[13.5px] text-muted">@{user.login} on GitHub</div>
           </div>
           <SecondaryButton onClick={doSignOut}>
             <LogOut className="size-3.5" /> Sign out
@@ -37,7 +37,7 @@ export function AccountSettings({ onSignIn }: { onSignIn: () => void }) {
         </div>
       ) : (
         <div className="mt-4 rounded-card border border-line bg-surface p-4">
-          <p className="text-[13px] text-muted">
+          <p className="text-[14px] text-muted">
             Sign in with GitHub through your team's relay to share and sync teamspaces. Local notes work without an account.
           </p>
           <div className="mt-3">
@@ -47,7 +47,7 @@ export function AccountSettings({ onSignIn }: { onSignIn: () => void }) {
           </div>
         </div>
       )}
-      {error && <p className="mt-2 text-[12.5px] text-danger">{error}</p>}
+      {error && <p className="mt-2 text-[13.5px] text-danger">{error}</p>}
 
       <div className="mt-4 divide-y divide-line border-t border-line">
         <SettingRow label="Relay" description={relay ? relay.url : "No relay chosen yet. It is set when you sign in."}>

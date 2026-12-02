@@ -61,17 +61,17 @@ export function AppSettings() {
 
   return (
     <>
-      <Modal open={open} onClose={() => setOpen(false)} label="Settings" width={720}>
-        <div className="flex h-[500px] max-h-[calc(100vh-48px)]">
-          <nav className="flex w-48 shrink-0 flex-col gap-0.5 border-r border-line bg-surface p-2" aria-label="Settings sections">
-            <div className="px-2.5 pt-2 pb-2 text-[11px] font-semibold tracking-wider text-faint uppercase">Settings</div>
+      <Modal open={open} onClose={() => setOpen(false)} label="Settings" width={920}>
+        <div className="flex h-[min(80vh,760px)] max-h-[calc(100vh-48px)]">
+          <nav className="flex w-44 shrink-0 flex-col gap-0.5 border-r border-line bg-surface p-2.5 sm:w-52" aria-label="Settings sections">
+            <div className="px-2.5 pt-2 pb-2.5 text-[12px] font-semibold tracking-wider text-faint uppercase">Settings</div>
             {tabs.map(({ id, label, Icon }) => (
               <button
                 key={id}
                 type="button"
                 aria-current={tab === id ? "page" : undefined}
                 onClick={() => setTab(id)}
-                className={`flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13px] ${
+                className={`flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[14px] ${
                   tab === id ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
                 }`}
               >
@@ -80,7 +80,7 @@ export function AppSettings() {
               </button>
             ))}
           </nav>
-          <div className="min-w-0 flex-1 overflow-y-auto px-7 pt-6 pb-6">
+          <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-8 pb-8 sm:px-10">
             {tab === "appearance" && <AppearanceSettings />}
             {tab === "account" && <AccountSettings onSignIn={signIn} />}
             {tab === "shortcuts" && <ShortcutsSettings />}
