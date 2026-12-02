@@ -7,3 +7,4 @@ export * from "./view-query";
 export * from "./page-text";
 export * from "./reminders";
 export * from "./templates";
+export * from "./trash";

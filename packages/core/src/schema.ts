@@ -123,8 +123,28 @@ export const PageMeta = z.looseObject({
   folder: z.boolean().optional(),
   /** Last content change (ms, throttled). Lets clients re-sync only pages that changed. */
   updatedAt: z.number().optional(),
+  /**
+   * Set when the page was moved to the Trash (ms). Only the trashed page carries it; its
+   * descendants go with it. A trashed page is also `archived`, so clients that do not know
+   * the Trash still hide it. See trash.ts.
+   */
+  deletedAt: z.number().optional(),
+  /** User id of whoever moved the page to the Trash. */
+  deletedBy: z.string().optional(),
+  /** The page's `archived` value before it went to the Trash; restoring puts it back. */
+  archivedBeforeTrash: z.boolean().optional(),
 });
 export type PageMeta = z.infer<typeof PageMeta>;
+
+/** Teamspace-wide settings, in the workspace doc's `settings` map. */
+export const WorkspaceSettings = z.looseObject({
+  /**
+   * Days a page stays in the Trash before any client purges it. Missing: the default
+   * (`DEFAULT_TRASH_RETENTION_DAYS`). Null: never purge automatically.
+   */
+  trashRetentionDays: z.number().int().positive().nullable().optional().catch(undefined),
+});
+export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 
 /** Yjs document names: one workspace doc per teamspace, one doc per page, one doc per database. */
 export const docName = {
