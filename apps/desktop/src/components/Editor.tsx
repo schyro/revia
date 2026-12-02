@@ -8,6 +8,7 @@ import "@blocknote/mantine/style.css";
 import { syncTarget, waitForSync } from "../lib/docs";
 import { useSession } from "../lib/session";
 import { useThemeMode } from "../lib/appearance";
+import { capitalizeListItems } from "./editor/capitalizeListItems";
 import { EditorCaret } from "./editor/EditorCaret";
 import { MentionMenu } from "./editor/MentionMenu";
 import { SlashMenu } from "./editor/SlashMenu";
@@ -74,6 +75,7 @@ function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider |
     {
       schema: editorSchema,
       extensions: [
+        capitalizeListItems,
         CollaborationExtension({
           fragment: doc.getXmlFragment("content"),
           user: { name: me?.name ?? "You", color: me?.color ?? "#5b7cff" },
