@@ -17,6 +17,7 @@ import { undoableTree } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
 import { markCreated } from "../../lib/motion";
 import { PersonList, PersonView } from "../database/PersonValue";
+import { CheckBox } from "../ui/CheckBox";
 import { DatePicker } from "../ui/DatePicker";
 import { Dialog, PrimaryButton, SecondaryButton } from "../ui/Dialog";
 import { Popover } from "../ui/Popover";
@@ -48,12 +49,10 @@ function TimeRange({
   const allDay = !start;
   return (
     <div className="flex flex-wrap items-center gap-2 px-1.5 py-1 text-[13px]">
-      <label className="flex items-center gap-1.5 text-muted">
-        <input
-          type="checkbox"
+      <label className="flex items-center gap-1.5 text-muted select-none hover:text-fg">
+        <CheckBox
           checked={allDay}
-          onChange={(e) => onChange(e.target.checked ? { start: null, end: null } : { start: "09:00", end: "10:00" })}
-          className="accent-(--accent)"
+          onClick={() => onChange(allDay ? { start: "09:00", end: "10:00" } : { start: null, end: null })}
         />
         All day
       </label>
