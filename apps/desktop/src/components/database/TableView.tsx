@@ -64,75 +64,75 @@ export function TableView({
 
   return (
     <div ref={containerRef}>
-    <div className="overflow-x-auto rounded-card border border-line bg-panel/60">
-      <div className="min-w-max" role="table">
-        <div role="row" className="grid border-b border-line text-[12.5px] text-muted" style={{ gridTemplateColumns: columns }}>
-          <div role="columnheader" className="grid place-items-center">
-            <SelectBox
-              label="Select all rows"
-              checked={allSelected ? true : selectedRows.length > 0 ? "mixed" : false}
-              onClick={() => setSelection(allSelected ? emptySelection : selectAllRows(order))}
-            />
-          </div>
-          <div role="columnheader" className="flex items-center gap-2 px-3 py-2">
-            <Type className="size-3.5" /> Name
-          </div>
-          {shown.map((property) => {
-            const { Icon } = propertyTypeMeta[property.type];
-            return (
-              <PropertyMenu
-                key={property.id}
-                doc={doc}
-                property={property}
-                view={view}
-                trigger={(props) => (
-                  <button
-                    type="button"
-                    role="columnheader"
-                    {...props}
-                    className="flex min-w-0 items-center gap-2 border-l border-line px-3 py-2 text-left hover:bg-hover"
-                  >
-                    <Icon className="size-3.5 shrink-0" />
-                    <span className="truncate">{property.name || "Untitled"}</span>
-                  </button>
-                )}
+      <div className="overflow-x-auto rounded-card border border-line bg-panel/60">
+        <div className="min-w-max" role="table">
+          <div role="row" className="grid border-b border-line text-[12.5px] text-muted" style={{ gridTemplateColumns: columns }}>
+            <div role="columnheader" className="grid place-items-center">
+              <SelectBox
+                label="Select all rows"
+                checked={allSelected ? true : selectedRows.length > 0 ? "mixed" : false}
+                onClick={() => setSelection(allSelected ? emptySelection : selectAllRows(order))}
               />
-            );
-          })}
-          <div className="grid place-items-center border-l border-line">
-            <AddPropertyButton doc={doc} className="grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg" />
+            </div>
+            <div role="columnheader" className="flex items-center gap-2 px-3 py-2">
+              <Type className="size-3.5" /> Name
+            </div>
+            {shown.map((property) => {
+              const { Icon } = propertyTypeMeta[property.type];
+              return (
+                <PropertyMenu
+                  key={property.id}
+                  doc={doc}
+                  property={property}
+                  view={view}
+                  trigger={(props) => (
+                    <button
+                      type="button"
+                      role="columnheader"
+                      {...props}
+                      className="flex min-w-0 items-center gap-2 border-l border-line px-3 py-2 text-left hover:bg-hover"
+                    >
+                      <Icon className="size-3.5 shrink-0" />
+                      <span className="truncate">{property.name || "Untitled"}</span>
+                    </button>
+                  )}
+                />
+              );
+            })}
+            <div className="grid place-items-center border-l border-line">
+              <AddPropertyButton doc={doc} className="grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg" />
+            </div>
           </div>
+
+          {rows.map((row) => (
+            <TableRow
+              key={row.page.id}
+              databaseId={databaseId}
+              doc={doc}
+              row={row}
+              shown={shown}
+              columns={columns}
+              onOpen={onOpen}
+              selected={selection.ids.has(row.page.id)}
+              onSelect={(range) => setSelection(toggleRowSelection(selection, order, row.page.id, range))}
+            />
+          ))}
+
+          <button
+            type="button"
+            onClick={() =>
+              markCreated(
+                undoableRows(databaseId, doc, () =>
+                  createRow(databaseId, doc, { afterId: last?.page.id ?? null, values: filterPrefill(view, properties) }),
+                ),
+              )
+            }
+            className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
+          >
+            <Plus className="size-3.5" /> New
+          </button>
         </div>
-
-        {rows.map((row) => (
-          <TableRow
-            key={row.page.id}
-            databaseId={databaseId}
-            doc={doc}
-            row={row}
-            shown={shown}
-            columns={columns}
-            onOpen={onOpen}
-            selected={selection.ids.has(row.page.id)}
-            onSelect={(range) => setSelection(toggleRowSelection(selection, order, row.page.id, range))}
-          />
-        ))}
-
-        <button
-          type="button"
-          onClick={() =>
-            markCreated(
-              undoableRows(databaseId, doc, () =>
-                createRow(databaseId, doc, { afterId: last?.page.id ?? null, values: filterPrefill(view, properties) }),
-              ),
-            )
-          }
-          className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
-        >
-          <Plus className="size-3.5" /> New
-        </button>
       </div>
-    </div>
       {selectedRows.length > 0 && (
         <BulkActionBar
           databaseId={databaseId}
