@@ -34,7 +34,7 @@ function useCanInvite(): boolean {
 }
 
 const timeInputClass =
-  "rounded-[6px] border border-line bg-panel px-1.5 py-0.5 text-[13px] tabular-nums outline-none focus:border-accent disabled:opacity-40";
+  "h-6 rounded-[6px] border border-line bg-panel px-1.5 text-[13px] tabular-nums outline-none focus:border-accent disabled:opacity-40";
 
 /** All-day switch plus start and end time inputs. */
 function TimeRange({
@@ -48,7 +48,8 @@ function TimeRange({
 }) {
   const allDay = !start;
   return (
-    <div className="flex flex-wrap items-center gap-2 px-1.5 py-1 text-[13px]">
+    // Fixed height, so switching between all-day and timed does not resize the row.
+    <div className="flex h-8 items-center gap-2 px-1.5 text-[13px]">
       <label className="flex items-center gap-1.5 text-muted select-none hover:text-fg">
         <CheckBox
           checked={allDay}

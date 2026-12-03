@@ -8,6 +8,7 @@ import { indexScope } from "../lib/search-index";
 import { searchPages, type SearchResult } from "../lib/search";
 import { ancestorsOf, usePages } from "../lib/workspace";
 import { PageIcon } from "./PageIcon";
+import { CheckBox } from "./ui/CheckBox";
 import { MOTION, usePresence, type PresenceState } from "../lib/motion";
 
 const OPEN_EVENT = "revia:open-quick-switcher";
@@ -197,12 +198,7 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
                 <span className="mx-1.5">&middot;</span> <Kbd>Esc</Kbd> to close
               </span>
               <label className="flex cursor-pointer items-center gap-1.5 select-none hover:text-muted">
-                <input
-                  type="checkbox"
-                  checked={includeArchived}
-                  onChange={(e) => setIncludeArchived(e.target.checked)}
-                  className="accent-[var(--accent)]"
-                />
+                <CheckBox checked={includeArchived} onClick={() => setIncludeArchived(!includeArchived)} />
                 Include archived
               </label>
             </div>

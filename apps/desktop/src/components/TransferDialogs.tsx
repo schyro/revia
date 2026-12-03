@@ -8,6 +8,7 @@ import { setExpanded } from "../lib/tree-expanded";
 import type { ExportFormat } from "../lib/transfer/export";
 import { ImportError } from "../lib/transfer/import";
 import { exportPage, importFiles, readPickedFiles } from "../lib/transfer/app";
+import { CheckBox } from "./ui/CheckBox";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 
 const FORMATS: { value: ExportFormat; label: string; hint: string }[] = [
@@ -67,8 +68,8 @@ export function ExportDialog({ page, open, onClose }: { page: PageMeta; open: bo
       </div>
       <p className="mt-2 min-h-[2.6em] text-[12.5px] text-muted">{FORMATS.find((f) => f.value === format)!.hint}</p>
       {askSubpages && (
-        <label className="mt-3 flex items-center gap-2 text-[13.5px]">
-          <input type="checkbox" checked={includeSubpages} onChange={(event) => setIncludeSubpages(event.target.checked)} />
+        <label className="mt-3 flex w-fit items-center gap-2 text-[13.5px] select-none">
+          <CheckBox checked={includeSubpages} onClick={() => setIncludeSubpages(!includeSubpages)} />
           Include subpages
         </label>
       )}
