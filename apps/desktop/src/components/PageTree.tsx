@@ -1,16 +1,17 @@
 import { useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Archive, ChevronRight, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Star, Trash2 } from "lucide-react";
-import { childrenOf, createPage, descendantIds, movePage, updatePage, type PageMeta } from "@revia/core";
+import { Archive, ChevronRight, Copy, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { childrenOf, createPage, descendantIds, hasSubpages, movePage, updatePage, type PageMeta } from "@revia/core";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
 import { useFavorite } from "../lib/favorites";
-import { saveAsTemplate } from "../lib/templates";
+import { duplicatePage, saveAsTemplate } from "../lib/templates";
 import { setExpanded, useExpanded } from "../lib/tree-expanded";
 import { undoableTree } from "../lib/undo";
 import { moveToTrash } from "../lib/trash";
 import { IconPicker } from "./IconPicker";
 import { PageIcon } from "./PageIcon";
+import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "./ui/Popover";
 
 type DropPosition = "before" | "inside" | "after";
@@ -42,6 +43,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const expand = (value: boolean) => setExpanded(page.id, value);
   const [drop, setDrop] = useState<DropPosition | null>(null);
   const [renaming, setRenaming] = useState(false);
+  const [askDuplicate, setAskDuplicate] = useState(false);
   const menuHandle = useRef<PopoverHandle>(null);
   const [favorite, toggleFavorite] = useFavorite(page.id);
   const isDatabase = page.kind === "database";
@@ -87,6 +89,16 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
       .then((id) => navigate({ to: "/p/$pageId", params: { pageId: id } }))
       .catch((error: unknown) => console.error("Could not save the template", error));
   };
+
+  const duplicate = (includeSubpages: boolean) => {
+    setAskDuplicate(false);
+    void duplicatePage(page.id, { includeSubpages })
+      .then((id) => navigate({ to: "/p/$pageId", params: { pageId: id } }))
+      .catch((error: unknown) => console.error("Could not duplicate the page", error));
+  };
+
+  // Asks about sub-pages only when there are some; otherwise duplicates at once.
+  const startDuplicate = () => (hasSubpages(pages, page.id) ? setAskDuplicate(true) : duplicate(false));
 
   const positionFor = (event: DragEvent<HTMLDivElement>): DropPosition => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -234,6 +246,14 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                       <FolderPlus className="size-3.5 text-muted" /> New folder inside
                     </MenuItem>
                   )}
+                  <MenuItem
+                    onClick={() => {
+                      close();
+                      startDuplicate();
+                    }}
+                  >
+                    <Copy className="size-3.5 text-muted" /> Duplicate
+                  </MenuItem>
                   {!page.isTemplate && !isFolder && (
                     <MenuItem
                       onClick={() => {
@@ -284,6 +304,17 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           </span>
         )}
       </div>
+
+      <Dialog open={askDuplicate} onClose={() => setAskDuplicate(false)} title="Duplicate page">
+        <p className="text-[13.5px] text-muted">
+          {page.title || (isFolder ? "Untitled folder" : "Untitled")} has pages inside. Copy them too?
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <SecondaryButton onClick={() => setAskDuplicate(false)}>Cancel</SecondaryButton>
+          <SecondaryButton onClick={() => duplicate(false)}>Only this page</SecondaryButton>
+          <PrimaryButton onClick={() => duplicate(true)}>Duplicate with subpages</PrimaryButton>
+        </div>
+      </Dialog>
 
       {expanded &&
         (children.length > 0 ? (

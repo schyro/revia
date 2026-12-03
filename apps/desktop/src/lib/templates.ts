@@ -2,8 +2,10 @@ import type * as Y from "yjs";
 import {
   childrenOf,
   copyContent,
+  copyDatabaseRows,
   copyDatabaseSchema,
   createPage,
+  duplicatePageEntries,
   docName,
   ensureRow,
   readPages,
@@ -14,6 +16,7 @@ import {
 import { acquireDoc, waitForSync } from "./docs";
 import { createRow } from "./database";
 import { currentUserId } from "./session";
+import { undoableTree } from "./undo";
 import { usePages, workspaceDoc } from "./workspace";
 
 // Templates are ordinary pages flagged `isTemplate` in the workspace doc; their content lives
@@ -67,8 +70,16 @@ function createCopies(
   return newId;
 }
 
-/** Copies the content (or database schema) of one page doc into another new doc. */
-async function copyDocs(sourceId: string, targetId: string, kind: PageMeta["kind"]): Promise<void> {
+/**
+ * Copies the content (or database schema) of one page doc into another new doc. With `rows`
+ * (source row id to copy id), a database's row entries are copied too.
+ */
+async function copyDocs(
+  sourceId: string,
+  targetId: string,
+  kind: PageMeta["kind"],
+  rows?: ReadonlyMap<string, string>,
+): Promise<void> {
   const name = kind === "database" ? docName.database : docName.page;
   const from = acquireDoc(name(sourceId));
   const to = acquireDoc(name(targetId));
@@ -77,8 +88,10 @@ async function copyDocs(sourceId: string, targetId: string, kind: PageMeta["kind
     // An unsynced template doc is empty locally; copying it would silently lose its content.
     const provider = from.handle().provider;
     if (provider) await waitForSync(provider, SYNC_WAIT_MS);
-    if (kind === "database") copyDatabaseSchema(from.doc, to.doc);
-    else copyContent(from.doc, to.doc, { by: currentUserId() });
+    if (kind === "database") {
+      copyDatabaseSchema(from.doc, to.doc);
+      if (rows) copyDatabaseRows(from.doc, to.doc, rows);
+    } else copyContent(from.doc, to.doc, { by: currentUserId() });
   } finally {
     from.release();
     to.release();
@@ -144,6 +157,24 @@ export function duplicateRow(databaseId: string, doc: Y.Doc, rowId: string): Pro
     if (rank !== undefined && row.rank > rank && (!next || row.rank < next.rank)) next = { id, rank: row.rank };
   }
   return instantiate(rowId, { kind: "row", databaseId, doc, afterId: rowId, beforeId: next?.id ?? null });
+}
+
+/**
+ * Copies a page right after itself (see `duplicatePageEntries`): a database with its
+ * properties, views and rows, and with `includeSubpages` every sub-page. The workspace
+ * entries are created at once in the page tree's undo history; the copies' docs are filled
+ * before the returned promise resolves, so the caller can navigate to a filled page.
+ */
+export async function duplicatePage(pageId: string, opts: { includeSubpages: boolean }): Promise<string> {
+  const { id, copies, idMap } = undoableTree(() =>
+    duplicatePageEntries(workspaceDoc, pageId, { includeSubpages: opts.includeSubpages, createdBy: currentUserId() }),
+  );
+  await Promise.all(
+    copies
+      .filter((copy) => copy.hasContent)
+      .map((copy) => copyDocs(copy.sourceId, copy.newId, copy.kind, copy.kind === "database" ? idMap : undefined)),
+  );
+  return id;
 }
 
 /** Creates a page template that is a copy of `pageId` and its sub-pages. Returns the template id. */
