@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 /** Heading of a settings tab. */
 export function SettingsHeading({ children }: { children: ReactNode }) {
@@ -18,7 +18,10 @@ export function SettingRow({ label, description, children }: { label: string; de
   );
 }
 
-/** A small single-choice switch, for settings with two to four values. */
+/**
+ * A small single-choice switch, for settings with two to four values. One pill slides to the
+ * selected option (200ms).
+ */
 export function Segmented<T extends string>({
   label,
   value,
@@ -30,8 +33,38 @@ export function Segmented<T extends string>({
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
 }) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  // The first placement appears in place; later ones slide.
+  const [placed, setPlaced] = useState(false);
+
+  useLayoutEffect(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    // offsetLeft/offsetWidth ignore transforms, so a dialog scaling in does not skew them.
+    const measure = () => {
+      const selected = group.querySelector<HTMLElement>('[aria-checked="true"]');
+      setPill(selected ? { left: selected.offsetLeft, width: selected.offsetWidth } : null);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, [value]);
+
+  useLayoutEffect(() => {
+    if (pill && !placed) requestAnimationFrame(() => setPlaced(true));
+  }, [pill, placed]);
+
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-0.5 rounded-control border border-line bg-surface p-0.5">
+    <div ref={groupRef} role="radiogroup" aria-label={label} className="relative flex gap-0.5 rounded-control border border-line bg-surface p-0.5">
+      {pill && (
+        <span
+          aria-hidden
+          style={{ width: pill.width, translate: `${pill.left}px 0` }}
+          className={`absolute inset-y-0.5 left-0 rounded-[7px] bg-panel-2 shadow-[inset_0_0_0_1px_var(--line-strong)] ${placed ? "m-pill" : ""}`}
+        />
+      )}
       {options.map((option) => (
         <button
           key={option.value}
@@ -39,8 +72,8 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
-          className={`rounded-[7px] px-2.5 py-1 text-[13.5px] transition-colors ${
-            value === option.value ? "bg-panel-2 text-fg shadow-[inset_0_0_0_1px_var(--line-strong)]" : "text-muted hover:text-fg"
+          className={`relative rounded-[7px] px-2.5 py-1 text-[13.5px] transition-colors ${
+            value === option.value ? "text-fg" : "text-muted hover:text-fg"
           }`}
         >
           {option.label}

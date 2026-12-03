@@ -51,12 +51,27 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
   }
 }
 
-/** The newest available update, checked at start and every few hours. */
-export function useAvailableUpdate(): AvailableUpdate | null {
-  const [update, setUpdate] = useState<AvailableUpdate | null>(null);
+/** Versions the banner has already shown, and whether the launch check has finished. */
+const shownVersions = new Set<string>();
+let launchCheckDone = false;
+
+/**
+ * The newest available update, checked at start and every few hours. `fresh` is true for an
+ * update found after launch that was not shown before, so the banner can announce it with
+ * motion; one found at launch, or shown again after a remount, appears in place.
+ */
+export function useAvailableUpdate(): { update: AvailableUpdate; fresh: boolean } | null {
+  const [found, setFound] = useState<{ update: AvailableUpdate; fresh: boolean } | null>(null);
   useEffect(() => {
     let active = true;
-    const run = () => void checkForUpdate().then((found) => active && found && setUpdate(found));
+    const run = () =>
+      void checkForUpdate().then((update) => {
+        const fresh = launchCheckDone && !!update && !shownVersions.has(update.version);
+        launchCheckDone = true;
+        if (!active || !update) return;
+        shownVersions.add(update.version);
+        setFound({ update, fresh });
+      });
     run();
     const timer = window.setInterval(run, CHECK_EVERY_MS);
     return () => {
@@ -64,5 +79,5 @@ export function useAvailableUpdate(): AvailableUpdate | null {
       window.clearInterval(timer);
     };
   }, []);
-  return update;
+  return found;
 }

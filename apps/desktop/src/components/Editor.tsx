@@ -115,6 +115,7 @@ function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider |
   );
 
   const containerRef = useRef<HTMLDivElement>(null);
+  useChecklistMotion(containerRef);
   const getView = useCallback(() => {
     try {
       return editor.prosemirrorView;
@@ -132,4 +133,45 @@ function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider |
       </BlockNoteView>
     </div>
   );
+}
+
+/**
+ * Marks a checklist box the user just checked, so app.css fades its fill and draws its tick.
+ * BlockNote replaces the input when the block changes, so the mark goes on the new input,
+ * before it first paints; boxes that render checked (page load, sync) stay still.
+ */
+function useChecklistMotion(containerRef: { current: HTMLDivElement | null }) {
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const onChange = (event: Event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== "checkbox" || !input.checked) return;
+      const blockId = input.closest<HTMLElement>("[data-id]")?.dataset.id;
+      if (!blockId) return;
+      const find = () =>
+        container.querySelector<HTMLInputElement>(`[data-id="${CSS.escape(blockId)}"] input[type="checkbox"]`);
+      const mark = (target: HTMLInputElement | null) => {
+        if (!target?.checked) return;
+        target.dataset.justChecked = "";
+        window.setTimeout(() => delete target.dataset.justChecked, 400);
+      };
+      // Mutation callbacks run before the next paint.
+      const observer = new MutationObserver(() => {
+        const next = find();
+        if (next && next !== input) {
+          observer.disconnect();
+          mark(next);
+        }
+      });
+      observer.observe(container, { childList: true, subtree: true });
+      window.setTimeout(() => {
+        observer.disconnect();
+        // The input was kept: mark it directly.
+        if (find() === input) mark(input);
+      }, 0);
+    };
+    container.addEventListener("change", onChange, true);
+    return () => container.removeEventListener("change", onChange, true);
+  }, [containerRef]);
 }

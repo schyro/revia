@@ -663,9 +663,50 @@ html:active-view-transition-type(theme)::view-transition-new(root) {
   mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M20 6 9 17l-5-5'/></svg>") center / 12px 12px no-repeat;
 }
 
+/* Fill fades in and the tick wipes in along the stroke when the user checks a box (Editor.tsx
+   marks it data-just-checked); the box presses in while held. An input cannot hold an SVG,
+   so the tick is revealed left to right instead of drawn as a stroke. */
+.revia-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"] {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.revia-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"]:active {
+  transform: scale(calc(1 - 0.1 * var(--m-move)));
+}
+.revia-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"][data-just-checked] {
+  animation: m-check-fill var(--motion-fast) var(--ease-out);
+}
+.revia-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"][data-just-checked]::after {
+  animation: m-tick-wipe var(--motion-base) var(--ease-out);
+}
+@keyframes m-check-fill {
+  from {
+    border-color: var(--line-strong);
+    background-color: var(--panel);
+  }
+}
+@keyframes m-tick-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
 .revia-editor .bn-block-content[data-content-type="checkListItem"] > div > input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Slash menu, mention menu and formatting toolbar pop in (their positioned wrappers stay put). */
+@keyframes m-bn-pop {
+  from {
+    opacity: 0;
+    transform: scale(calc(1 - 0.02 * var(--m-move)));
+  }
+}
+.revia-editor .bn-suggestion-menu,
+.revia-editor .bn-formatting-toolbar,
+.revia-editor .revia-mention-menu {
+  animation: m-bn-pop var(--motion-fast) var(--ease-out);
+  transform-origin: top left;
 }
 
 .revia-caret {

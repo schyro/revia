@@ -46,9 +46,11 @@ export function usePresence(open: boolean, exitMs: number): PresenceState | null
   const [wasOpen, setWasOpen] = useState(open);
 
   // Derived during render, so the frame where `open` turns false already shows "closing".
+  let isClosing = closing;
   if (wasOpen !== open) {
     setWasOpen(open);
     setClosing(!open);
+    isClosing = !open;
   }
 
   useEffect(() => {
@@ -58,7 +60,7 @@ export function usePresence(open: boolean, exitMs: number): PresenceState | null
   }, [closing, exitMs]);
 
   if (open) return "open";
-  return closing ? "closing" : null;
+  return isClosing ? "closing" : null;
 }
 
 /**

@@ -95,7 +95,7 @@ function MentionList({ items, selectedIndex, onItemClick }: SuggestionMenuProps<
     <div
       ref={listRef}
       role="listbox"
-      className="max-h-80 w-64 overflow-y-auto rounded-[12px] border border-line-strong bg-panel p-1 text-fg shadow-[0_20px_50px_-20px_rgba(0,0,0,0.6)]"
+      className="revia-mention-menu max-h-80 w-64 overflow-y-auto rounded-[12px] border border-line-strong bg-panel p-1 text-fg shadow-[0_20px_50px_-20px_rgba(0,0,0,0.6)]"
     >
       {items.map((item, index) => (
         <div key={item.key}>
