@@ -1,10 +1,14 @@
+import { useRef, type MouseEvent, type Ref } from "react";
 import type * as Y from "yjs";
-import { ArrowUpRight, Plus, Type } from "lucide-react";
+import { Archive, ArrowUpRight, Copy, Ellipsis, PanelRight, Plus, Trash2, Type } from "lucide-react";
 import { updatePage, type DatabaseView, type PropertyDefinition } from "@revia/core";
-import { createRow, filterPrefill, type Row } from "../../lib/database";
+import { archiveRow, createRow, filterPrefill, type Row } from "../../lib/database";
+import { duplicateRow } from "../../lib/templates";
+import { moveToTrash } from "../../lib/trash";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
 import { PageIcon } from "../PageIcon";
+import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "../ui/Popover";
 import { propertyTypeMeta } from "./meta";
 import { AddPropertyButton, PropertyMenu } from "./PropertyMenu";
 import { ValueEditor } from "./PropertyValue";
@@ -63,42 +67,7 @@ export function TableView({
         </div>
 
         {rows.map((row) => (
-          <div
-            key={row.page.id}
-            role="row"
-            className="group grid border-b border-line hover:bg-hover/50"
-            style={{ gridTemplateColumns: columns }}
-          >
-            <div role="cell" className="flex items-center gap-1 px-1.5 py-1">
-              <PageIcon page={row.page} size={16} fallback={false} className="ml-1" />
-              <input
-                data-app-undo
-                value={row.page.title}
-                onChange={(e) =>
-                  undoableRows(databaseId, doc, () => updatePage(workspaceDoc, row.page.id, { title: e.target.value }), {
-                    mergeKey: `title:${row.page.id}`,
-                  })
-                }
-                placeholder="Untitled"
-                aria-label="Row title"
-                className="min-w-0 flex-1 rounded-[6px] bg-transparent px-1.5 py-1 text-[13.5px] font-medium outline-none placeholder:text-faint focus:bg-panel focus:ring-1 focus:ring-accent"
-              />
-              <button
-                type="button"
-                data-peek-opener
-                onClick={() => onOpen(row.page.id)}
-                className="hidden items-center gap-1 rounded-md border border-line-strong bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-muted group-hover:flex hover:text-fg"
-              >
-                <ArrowUpRight className="size-3" /> Open
-              </button>
-            </div>
-            {shown.map((property) => (
-              <div key={property.id} role="cell" className="flex items-center border-l border-line px-1.5 py-0.5">
-                <ValueEditor doc={doc} property={property} rowId={row.page.id} raw={row.values[property.id]} />
-              </div>
-            ))}
-            <div className="border-l border-line" />
-          </div>
+          <TableRow key={row.page.id} databaseId={databaseId} doc={doc} row={row} shown={shown} columns={columns} onOpen={onOpen} />
         ))}
 
         <button
@@ -114,5 +83,138 @@ export function TableView({
         </button>
       </div>
     </div>
+  );
+}
+
+function TableRow({
+  databaseId,
+  doc,
+  row,
+  shown,
+  columns,
+  onOpen,
+}: {
+  databaseId: string;
+  doc: Y.Doc;
+  row: Row;
+  shown: PropertyDefinition[];
+  columns: string;
+  onOpen: (rowId: string) => void;
+}) {
+  const menuHandle = useRef<PopoverHandle>(null);
+  const openMenu = openContextMenu(menuHandle);
+
+  return (
+    <div
+      role="row"
+      className="group grid border-b border-line hover:bg-hover/50"
+      style={{ gridTemplateColumns: columns }}
+      onContextMenu={(event: MouseEvent) => {
+        // Text fields keep their own context menu (cut, copy, paste).
+        if ((event.target as HTMLElement).closest("input, textarea, [contenteditable='true']")) return;
+        openMenu(event);
+      }}
+    >
+      <div role="cell" className="flex items-center gap-1 px-1.5 py-1">
+        <PageIcon page={row.page} size={16} fallback={false} className="ml-1" />
+        <input
+          data-app-undo
+          value={row.page.title}
+          onChange={(e) =>
+            undoableRows(databaseId, doc, () => updatePage(workspaceDoc, row.page.id, { title: e.target.value }), {
+              mergeKey: `title:${row.page.id}`,
+            })
+          }
+          placeholder="Untitled"
+          aria-label="Row title"
+          className="min-w-0 flex-1 rounded-[6px] bg-transparent px-1.5 py-1 text-[13.5px] font-medium outline-none placeholder:text-faint focus:bg-panel focus:ring-1 focus:ring-accent"
+        />
+        <button
+          type="button"
+          data-peek-opener
+          onClick={() => onOpen(row.page.id)}
+          className="hidden items-center gap-1 rounded-md border border-line-strong bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-muted group-hover:flex hover:text-fg"
+        >
+          <ArrowUpRight className="size-3" /> Open
+        </button>
+      </div>
+      {shown.map((property) => (
+        <div key={property.id} role="cell" className="flex items-center border-l border-line px-1.5 py-0.5">
+          <ValueEditor doc={doc} property={property} rowId={row.page.id} raw={row.values[property.id]} />
+        </div>
+      ))}
+      <div className="grid place-items-center border-l border-line">
+        <RowMenu handleRef={menuHandle} databaseId={databaseId} doc={doc} row={row} onOpen={onOpen} />
+      </div>
+    </div>
+  );
+}
+
+/** The "⋯" button at the end of a table row, shown on hover. A right-click on the row opens it too. */
+function RowMenu({
+  handleRef,
+  databaseId,
+  doc,
+  row,
+  onOpen,
+}: {
+  handleRef: Ref<PopoverHandle>;
+  databaseId: string;
+  doc: Y.Doc;
+  row: Row;
+  onOpen: (rowId: string) => void;
+}) {
+  const rowId = row.page.id;
+
+  const duplicate = () => {
+    void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).catch((error: unknown) =>
+      console.error("Could not duplicate the row", error),
+    );
+  };
+
+  return (
+    <Popover
+      placement="bottom-end"
+      handleRef={handleRef}
+      trigger={(triggerProps, open) => (
+        <button
+          type="button"
+          {...triggerProps}
+          // Keeps an open row peek from closing before the menu is used.
+          data-peek-opener
+          title="Row actions"
+          aria-label={`Actions for ${row.page.title || "Untitled"}`}
+          className={`grid size-6 place-items-center rounded-md text-muted group-hover:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
+            open ? "bg-hover text-fg opacity-100" : "opacity-0"
+          }`}
+        >
+          <Ellipsis className="size-4" />
+        </button>
+      )}
+    >
+      {(close) => {
+        const run = (action: () => void) => () => {
+          close();
+          action();
+        };
+        return (
+          <div className="w-52">
+            <MenuItem onClick={run(() => onOpen(rowId))}>
+              <PanelRight className="size-3.5 text-muted" /> Open in side peek
+            </MenuItem>
+            <MenuItem onClick={run(duplicate)}>
+              <Copy className="size-3.5 text-muted" /> Duplicate
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem onClick={run(() => archiveRow(databaseId, doc, rowId))}>
+              <Archive className="size-3.5 text-muted" /> Archive
+            </MenuItem>
+            <MenuItem danger onClick={run(() => moveToTrash(rowId))}>
+              <Trash2 className="size-3.5" /> Delete
+            </MenuItem>
+          </div>
+        );
+      }}
+    </Popover>
   );
 }
