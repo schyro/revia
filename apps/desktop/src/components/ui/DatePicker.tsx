@@ -1,28 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Popover } from "./Popover";
-
-const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
-
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-function toKey(year: number, month: number, day: number): string {
-  return `${year}-${pad(month + 1)}-${pad(day)}`;
-}
-
-function parseKey(value: string | undefined): { year: number; month: number; day: number } | null {
-  if (!value) return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  if (!m) return null;
-  return { year: Number(m[1]), month: Number(m[2]) - 1, day: Number(m[3]) };
-}
-
-function todayParts() {
-  const d = new Date();
-  return { year: d.getFullYear(), month: d.getMonth(), day: d.getDate() };
-}
+import { monthGrid, parseDateKey as parseKey, toDateKey as toKey, todayParts, WEEKDAYS } from "../../lib/dates";
 
 function formatValue(value: string): string {
   const p = parseKey(value);
@@ -83,16 +62,7 @@ export function Calendar({ value, onPick }: { value: string | undefined; onPick:
     setView({ year: d.getFullYear(), month: d.getMonth() });
   };
 
-  // Monday-first offset of the 1st of the visible month.
-  const offset = (new Date(view.year, view.month, 1).getDay() + 6) % 7;
-  const cells = Array.from({ length: 42 }, (_, i) => {
-    const d = new Date(view.year, view.month, 1 - offset + i);
-    return {
-      key: toKey(d.getFullYear(), d.getMonth(), d.getDate()),
-      day: d.getDate(),
-      inMonth: d.getMonth() === view.month,
-    };
-  });
+  const cells = monthGrid(view.year, view.month);
 
   const label = new Date(view.year, view.month, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 

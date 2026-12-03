@@ -110,6 +110,31 @@ export const RowAssignment = z.looseObject({
 });
 export type RowAssignment = z.infer<typeof RowAssignment>;
 
+/** A local wall-clock time, "HH:MM" (24 h). */
+const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** Who added a participant to a meeting (user id) and when (ms). */
+export const MeetingParticipant = z.looseObject({
+  by: z.string(),
+  at: z.number(),
+});
+export type MeetingParticipant = z.infer<typeof MeetingParticipant>;
+
+/**
+ * Makes a page a meeting, in the page entry's nested `meeting` map; see meetings.ts. Dates
+ * and times are local wall-clock values without a time zone, like date properties. No
+ * `start` means an all-day meeting.
+ */
+export const MeetingInfo = z.looseObject({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  start: TimeOfDay.optional().catch(undefined),
+  end: TimeOfDay.optional().catch(undefined),
+  description: z.string().optional().catch(undefined),
+  /** Keyed by user id, so concurrent invitations of different people all survive. */
+  participants: z.record(z.string(), MeetingParticipant).catch({}).default({}),
+});
+export type MeetingInfo = z.infer<typeof MeetingInfo>;
+
 export const PageMeta = z.looseObject({
   id: z.string(),
   title: z.string(),
@@ -144,6 +169,11 @@ export const PageMeta = z.looseObject({
   deletedBy: z.string().optional(),
   /** The page's `archived` value before it went to the Trash; restoring puts it back. */
   archivedBeforeTrash: z.boolean().optional(),
+  /**
+   * Set on meeting pages, which the Meetings calendar lists instead of the tree. A malformed
+   * value turns the entry back into a plain page rather than hiding it.
+   */
+  meeting: MeetingInfo.optional().catch(undefined),
 });
 export type PageMeta = z.infer<typeof PageMeta>;
 

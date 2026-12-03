@@ -1,10 +1,10 @@
 import type { CSSProperties } from "react";
-import { FileText, Folder, FolderOpen, SquareKanban } from "lucide-react";
+import { CalendarDays, FileText, Folder, FolderOpen, SquareKanban } from "lucide-react";
 import type { PageMeta } from "@revia/core";
 import { pageIcons } from "../lib/page-icons";
 import { colorHex } from "./database/meta";
 
-type IconPage = Pick<PageMeta, "icon" | "iconName" | "color" | "kind" | "folder">;
+type IconPage = Pick<PageMeta, "icon" | "iconName" | "color" | "kind" | "folder"> & { meeting?: unknown };
 
 /**
  * A page's icon: its built-in icon (tinted by `color`), else its emoji, else the
@@ -46,7 +46,7 @@ export function PageIcon({
     );
   }
   if (!fallback) return null;
-  const Default = page.folder ? (open ? FolderOpen : Folder) : page.kind === "database" ? SquareKanban : FileText;
+  const Default = page.folder ? (open ? FolderOpen : Folder) : page.kind === "database" ? SquareKanban : page.meeting ? CalendarDays : FileText;
   return <Default aria-hidden style={{ ...box, ...tint }} className={`shrink-0 ${className}`} />;
 }
 

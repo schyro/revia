@@ -8,7 +8,14 @@ import {
   readPages,
   hiddenTreeIds,
   inactiveTreeIds,
+  meetingEndsAt,
+  meetingInvitations,
+  meetingReminderAt,
+  meetingReminderKey,
+  meetingsOf,
   templateTreeIds,
+  type MeetingInfo,
+  type MeetingInvitation,
   type AssignedOpenRow,
   type PageMention,
   type PageMeta,
@@ -21,7 +28,9 @@ import { usePages, workspaceDoc } from "./workspace";
 
 /**
  * Personal inbox: @mentions of the signed-in user, rows someone assigned to them (person
- * properties, ADR 0010) and due-date reminders for rows assigned to them. Everything here is derived on this device from docs it loads
+ * properties, ADR 0010), due-date reminders for rows assigned to them, and meetings they
+ * were invited to or take part in today. Meetings live in the workspace doc, which is
+ * always loaded, so they are read from it directly instead of being recorded. Everything here is derived on this device from docs it loads
  * (background sync plus the change signal in change-signal.ts); only read, dismissed and
  * notified marks are personal state, kept locally per teamspace and user.
  */
@@ -92,6 +101,7 @@ function boxKey(): string | null {
 const dueKey = (entry: { rowId: string; date: string }) => `${entry.rowId}|${entry.date}`;
 const assignKey = (entry: { rowId: string; propertyId: string; at: number }) =>
   `assign|${entry.rowId}|${entry.propertyId}|${entry.at}`;
+const inviteKey = (invite: MeetingInvitation) => `invite|${invite.pageId}|${invite.at}`;
 
 export function localDate(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -276,12 +286,66 @@ export function checkAssignments() {
   }
 }
 
+/**
+ * Notifies about meeting invitations by someone else, once (invitations from before this
+ * inbox existed start out read), and reminds the user of their meetings shortly before
+ * they start (see `meetingReminderAt`), once per date and start time. Reminders whose time
+ * passed before this inbox existed, or whose meeting is already over, never fire.
+ */
+export function checkMeetings(now = new Date()) {
+  const key = boxKey();
+  const me = syncTarget()?.user;
+  if (!key || !me) return;
+  const stored = useInboxStore.getState().boxes[key];
+  if (!stored) return;
+  const box = normalizeBox(stored);
+  const pages = readPages(workspaceDoc);
+  const userId = String(me.id);
+
+  const baseline: string[] = [];
+  const invited: MeetingInvitation[] = [];
+  for (const invite of meetingInvitations(pages, userId)) {
+    const k = inviteKey(invite);
+    if (box.read[k] || box.notified[k] || box.dismissed[k]) continue;
+    if (invite.at < box.since) baseline.push(k);
+    else invited.push(invite);
+  }
+  const reminders: { pageId: string; meeting: MeetingInfo }[] = [];
+  for (const { page, meeting } of meetingsOf(pages, userId)) {
+    const k = meetingReminderKey(page.id, meeting);
+    if (box.notified[k] || box.dismissed[k]) continue;
+    const at = meetingReminderAt(meeting).getTime();
+    if (at < box.since || now.getTime() < at || now.getTime() >= meetingEndsAt(meeting).getTime()) continue;
+    reminders.push({ pageId: page.id, meeting });
+  }
+  if (baseline.length === 0 && invited.length === 0 && reminders.length === 0) return;
+
+  useInboxStore.getState().update(key, (b) => {
+    const read = { ...b.read };
+    const notified = { ...b.notified };
+    for (const k of baseline) read[k] = true;
+    for (const invite of invited) notified[inviteKey(invite)] = true;
+    for (const r of reminders) notified[meetingReminderKey(r.pageId, r.meeting)] = true;
+    return { ...b, read, notified };
+  });
+  for (const invite of invited) {
+    void notify(`${personName(invite.by)} invited you to a meeting`, pageTitle(invite.pageId));
+  }
+  for (const { pageId, meeting } of reminders) {
+    void notify(meeting.start ? `Meeting at ${meeting.start}` : "Meeting today", pageTitle(pageId));
+  }
+}
+
 /** Runs the reminder check every minute and when the window comes back (timers stall in sleep). */
 export function useReminderClock() {
+  const pages = usePages();
+  // Invitations arrive with workspace changes; check them without waiting for the clock.
+  useEffect(() => checkMeetings(), [pages]);
   useEffect(() => {
     const check = () => {
       checkReminders();
       checkAssignments();
+      checkMeetings();
     };
     check();
     const timer = window.setInterval(check, CLOCK_MS);
@@ -310,11 +374,14 @@ export type InboxItem =
       at: number;
       read: boolean;
     }
-  | { type: "due"; key: string; page: PageMeta; databaseId: string; date: string; overdue: boolean };
+  | { type: "due"; key: string; page: PageMeta; databaseId: string; date: string; overdue: boolean }
+  | { type: "invited"; key: string; page: PageMeta; by: string; at: number; read: boolean }
+  /** A meeting of the user today that is not over yet. */
+  | { type: "meeting"; key: string; page: PageMeta; meeting: MeetingInfo };
 
 /**
- * Inbox items of the active teamspace: unread mentions and assignments first (newest
- * first), then due and overdue rows by date, then read mentions and assignments.
+ * Inbox items of the active teamspace: unread mentions, assignments and invitations first
+ * (newest first), then today's meetings and due and overdue rows, then read ones.
  */
 export function useInbox(): { items: InboxItem[]; unread: number } {
   const pages = usePages();
@@ -343,7 +410,19 @@ export function useInbox(): { items: InboxItem[]; unread: number } {
         ? [{ type: "assigned" as const, key: k, page, databaseId: a.databaseId, propertyId: a.propertyId, by: a.by, at: a.at, read: !!box.read[k] }]
         : [];
     });
-  const news = [...mentions, ...assigned].sort(
+  const userId = String(me?.id);
+  const invited: InboxItem[] = meetingInvitations(pages, userId)
+    .filter((i) => !box.dismissed[inviteKey(i)])
+    .flatMap((i) => {
+      const page = byId.get(i.pageId);
+      const k = inviteKey(i);
+      return page ? [{ type: "invited" as const, key: k, page, by: i.by, at: i.at, read: !!box.read[k] }] : [];
+    });
+  const now = Date.now();
+  const meetings: InboxItem[] = meetingsOf(pages, userId)
+    .filter(({ page, meeting }) => meeting.date === today && meetingEndsAt(meeting).getTime() > now && !box.dismissed[meetingReminderKey(page.id, meeting)])
+    .map(({ page, meeting }) => ({ type: "meeting" as const, key: meetingReminderKey(page.id, meeting), page, meeting }));
+  const news = [...mentions, ...assigned, ...invited].sort(
     (a, b) => Number(isRead(a)) - Number(isRead(b)) || timeOf(b) - timeOf(a),
   );
   const due: InboxItem[] = Object.values(box.due)
@@ -357,11 +436,14 @@ export function useInbox(): { items: InboxItem[]; unread: number } {
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   const unreadNews = news.filter((n) => !isRead(n));
-  return { items: [...unreadNews, ...due, ...news.filter(isRead)], unread: unreadNews.length + due.length };
+  return {
+    items: [...unreadNews, ...meetings, ...due, ...news.filter(isRead)],
+    unread: unreadNews.length + meetings.length + due.length,
+  };
 }
 
-const isRead = (item: InboxItem): boolean => (item.type === "due" ? false : item.read);
-const timeOf = (item: InboxItem): number => (item.type === "due" ? 0 : item.at);
+const isRead = (item: InboxItem): boolean => (item.type === "due" || item.type === "meeting" ? false : item.read);
+const timeOf = (item: InboxItem): number => (item.type === "due" || item.type === "meeting" ? 0 : item.at);
 
 function useBoxKey(): string | null {
   const [key, setKey] = useState(boxKey);
@@ -413,19 +495,22 @@ export function markAssignmentRead(itemKey: string) {
   markMentionRead(itemKey);
 }
 
-/** Marks every mention and assignment read. */
+/** Marks every mention, assignment and meeting invitation read. */
 export function markAllRead() {
   const key = boxKey();
+  const me = syncTarget()?.user;
   if (!key) return;
+  const invitations = me ? meetingInvitations(readPages(workspaceDoc), String(me.id)) : [];
   useInboxStore.getState().update(key, (box) => {
     const read = { ...box.read };
     for (const m of Object.values(box.mentions).flat()) read[m.mentionId] = true;
     for (const a of Object.values(box.assigned).flat()) read[assignKey(a)] = true;
+    for (const i of invitations) read[inviteKey(i)] = true;
     return { ...box, read };
   });
 }
 
-/** Hides a due or assignment item (its inbox item key). */
+/** Hides a due, assignment, invitation or meeting item (its inbox item key). */
 export function dismissDue(itemKey: string) {
   const key = boxKey();
   if (key) useInboxStore.getState().update(key, (box) => ({ ...box, dismissed: { ...box.dismissed, [itemKey]: true } }));

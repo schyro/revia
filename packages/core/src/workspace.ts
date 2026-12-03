@@ -29,20 +29,21 @@ export function readPages(doc: Y.Doc): PageMeta[] {
 }
 
 /**
- * Returns the children of `parentId` in rank order. Archived pages and template pages
- * are hidden by default.
+ * Returns the children of `parentId` in rank order. Archived pages, template pages and
+ * meetings (listed by the Meetings calendar, not the tree) are hidden by default.
  */
 export function childrenOf(
   pages: PageMeta[],
   parentId: string | null,
-  opts: { includeArchived?: boolean; includeTemplates?: boolean } = {},
+  opts: { includeArchived?: boolean; includeTemplates?: boolean; includeMeetings?: boolean } = {},
 ): PageMeta[] {
   return sortByRank(
     pages.filter(
       (p) =>
         p.parentId === parentId &&
         (opts.includeArchived || !p.archived) &&
-        (opts.includeTemplates || !p.isTemplate),
+        (opts.includeTemplates || !p.isTemplate) &&
+        (opts.includeMeetings || !p.meeting),
     ),
   );
 }
@@ -109,7 +110,7 @@ export function createPage(
 ): string {
   const id = crypto.randomUUID();
   doc.transact(() => {
-    const siblings = childrenOf(readPages(doc), input.parentId, { includeArchived: true, includeTemplates: true });
+    const siblings = childrenOf(readPages(doc), input.parentId, { includeArchived: true, includeTemplates: true, includeMeetings: true });
     const page: PageMap = new Y.Map<unknown>();
     pagesMap(doc).set(id, page);
     page.set("id", id);
@@ -178,7 +179,7 @@ export function movePage(
         throw new Error("Cannot move a page into itself or one of its descendants");
       }
     }
-    const siblings = childrenOf(pages, target.parentId, { includeArchived: true, includeTemplates: true }).filter(
+    const siblings = childrenOf(pages, target.parentId, { includeArchived: true, includeTemplates: true, includeMeetings: true }).filter(
       (p) => p.id !== id,
     );
     page.set("parentId", target.parentId);

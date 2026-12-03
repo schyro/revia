@@ -1,17 +1,20 @@
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarClock, X } from "lucide-react";
+import { CalendarClock, CalendarDays, X } from "lucide-react";
 import type { PageMeta } from "@revia/core";
 import { dismissDue, markAllRead, markAssignmentRead, markMentionRead, useInbox, type InboxItem } from "../lib/inbox";
 import { memberAvatar, useMembers } from "../lib/members";
 import { useSession } from "../lib/session";
 import { usePages } from "../lib/workspace";
 import { formatDate } from "./database/meta";
+import { formatMeetingTime } from "./meetings/MeetingFields";
 import { PageIcon } from "./PageIcon";
 import { Avatar } from "./SyncBadge";
 
 type MentionItem = Extract<InboxItem, { type: "mention" }>;
 type DueItem = Extract<InboxItem, { type: "due" }>;
 type AssignedItem = Extract<InboxItem, { type: "assigned" }>;
+type InvitedItem = Extract<InboxItem, { type: "invited" }>;
+type MeetingItem = Extract<InboxItem, { type: "meeting" }>;
 
 /** "5 min ago", "Yesterday", or a date for anything older. */
 export function relativeTime(at: number, now = Date.now()): string {
@@ -38,7 +41,9 @@ export function InboxPanel({ onNavigate }: { onNavigate: () => void }) {
   const due = items.filter((i): i is DueItem => i.type === "due");
   const mentions = items.filter((i): i is MentionItem => i.type === "mention");
   const assigned = items.filter((i): i is AssignedItem => i.type === "assigned");
-  const hasUnread = mentions.some((m) => !m.read) || assigned.some((a) => !a.read);
+  const invited = items.filter((i): i is InvitedItem => i.type === "invited");
+  const meetings = items.filter((i): i is MeetingItem => i.type === "meeting");
+  const hasUnread = mentions.some((m) => !m.read) || assigned.some((a) => !a.read) || invited.some((i) => !i.read);
 
   return (
     <div className="flex max-h-[min(560px,70vh)] w-96 flex-col">
@@ -63,10 +68,24 @@ export function InboxPanel({ onNavigate }: { onNavigate: () => void }) {
         ) : items.length === 0 && unread === 0 ? (
           <div className="px-3 py-8 text-center">
             <p className="text-sm font-medium">You're all caught up.</p>
-            <p className="mt-1 text-[12.5px] text-faint">Mentions of you, cards assigned to you and rows due for you appear here.</p>
+            <p className="mt-1 text-[12.5px] text-faint">Mentions of you, cards assigned to you, rows due for you and your meetings appear here.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
+            {meetings.length > 0 && (
+              <Section title="Meetings today">
+                {meetings.map((item) => (
+                  <MeetingRow key={item.key} item={item} onNavigate={onNavigate} />
+                ))}
+              </Section>
+            )}
+            {invited.length > 0 && (
+              <Section title="Invitations">
+                {invited.map((item) => (
+                  <InvitedRow key={item.key} item={item} onNavigate={onNavigate} />
+                ))}
+              </Section>
+            )}
             {due.length > 0 && (
               <Section title="Due">
                 {due.map((item) => (
@@ -162,6 +181,56 @@ function AssignedRow({ item, onNavigate }: { item: AssignedItem; onNavigate: () 
           <PageLabel page={item.page} />
         </span>
         <span className="shrink-0 text-[12px] text-faint">{relativeTime(item.at)}</span>
+      </button>
+      <DismissButton onClick={() => dismissDue(item.key)} />
+    </div>
+  );
+}
+
+function InvitedRow({ item, onNavigate }: { item: InvitedItem; onNavigate: () => void }) {
+  const navigate = useNavigate();
+  const members = useMembers();
+  const person = memberAvatar(members, item.by);
+  const meeting = item.page.meeting;
+
+  const open = () => {
+    markAssignmentRead(item.key);
+    void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } });
+    onNavigate();
+  };
+
+  return (
+    <div className="group flex items-center">
+      <button type="button" onClick={open} className={rowClass}>
+        <span className={`size-1.5 shrink-0 rounded-full ${item.read ? "bg-transparent" : "bg-accent"}`} />
+        <Avatar user={person} size={22} />
+        <span className={`flex min-w-0 flex-1 items-center gap-1.5 ${item.read ? "text-muted" : "font-medium"}`}>
+          <span className="shrink-0">{person.login} invited you to</span>
+          <PageLabel page={item.page} />
+        </span>
+        {meeting && <span className="shrink-0 text-[12px] text-faint">{formatDate(meeting.date)}</span>}
+      </button>
+      <DismissButton onClick={() => dismissDue(item.key)} />
+    </div>
+  );
+}
+
+function MeetingRow({ item, onNavigate }: { item: MeetingItem; onNavigate: () => void }) {
+  const navigate = useNavigate();
+
+  const open = () => {
+    void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } });
+    onNavigate();
+  };
+
+  return (
+    <div className="group flex items-center">
+      <button type="button" onClick={open} className={rowClass}>
+        <CalendarDays className="size-4 shrink-0 text-accent" />
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <PageLabel page={item.page} />
+        </span>
+        <span className="shrink-0 text-[12px] text-faint tabular-nums">{formatMeetingTime(item.meeting)}</span>
       </button>
       <DismissButton onClick={() => dismissDue(item.key)} />
     </div>

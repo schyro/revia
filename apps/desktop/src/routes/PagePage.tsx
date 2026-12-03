@@ -12,6 +12,7 @@ import { useDoc } from "../lib/docs";
 import { DatabaseContent } from "../components/database/DatabaseContent";
 import { PropertyList } from "../components/database/PropertyList";
 import { Backlinks } from "../components/Backlinks";
+import { MeetingDetails } from "../components/meetings/MeetingFields";
 import { Editor, type EditorHandle } from "../components/Editor";
 import { focusEditorOnBlankClick } from "../components/editor/blank-click";
 import { useDatabaseDoc, useDatabaseState } from "../lib/database";
@@ -45,6 +46,14 @@ export function PagePage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header data-tauri-drag-region className={`flex h-12 shrink-0 items-center gap-1 border-b border-line px-8 text-[13px] ${windowControlsInset}`}>
+        {page.meeting && (
+          <span className="flex items-center gap-1">
+            <Link to="/meetings" className="text-muted hover:text-fg">
+              Meetings
+            </Link>
+            <ChevronRight className="size-3.5 text-faint" />
+          </span>
+        )}
         {trail.map((ancestor) => (
           <span key={ancestor.id} className="flex items-center gap-1">
             <Link to="/p/$pageId" params={{ pageId: ancestor.id }} className="max-w-40 truncate text-muted hover:text-fg">
@@ -173,6 +182,7 @@ function DocumentBody({ page, databaseId }: { page: PageMeta; databaseId: string
       <div className="mx-auto max-w-(--page-width) px-12 pt-14 pb-32">
         <TitleInput page={page} databaseId={databaseId} onEnter={() => editorRef.current?.focus()} />
         {databaseId && <RowProperties databaseId={databaseId} rowId={page.id} />}
+        {page.meeting && <MeetingDetails page={page} meeting={page.meeting} />}
         <div ref={editorAreaRef} className="mt-4">
           {doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : null}
         </div>
