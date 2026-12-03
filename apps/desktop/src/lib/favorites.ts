@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { pruneFavorites, visibleFavorites, type PageMeta } from "@revia/core";
+import { pruneFavorites, readPages, visibleFavorites, type PageMeta } from "@revia/core";
 import { useSession } from "./session";
-import { usePages } from "./workspace";
+import { usePages, workspaceDoc } from "./workspace";
 
 /*
  * Personal favorites: page ids the user pinned in the sidebar, per workspace scope (a
@@ -86,6 +86,12 @@ export function useFavorite(pageId: string): [boolean, () => void] {
   const toggle = useFavoritesStore((s) => s.toggle);
   const pages = usePages();
   return [favorite, () => toggle(scope, pageId, pages)];
+}
+
+/** Flips a page outside React rendering (keyboard shortcuts). */
+export function toggleFavoritePage(pageId: string): void {
+  const { activeRepoId } = useSession.getState();
+  useFavoritesStore.getState().toggle(activeRepoId === null ? "local" : String(activeRepoId), pageId, readPages(workspaceDoc));
 }
 
 /**

@@ -22,6 +22,7 @@ import { Avatar } from "./SyncBadge";
 import { TeamspaceSwitcher } from "./TeamspaceSwitcher";
 import { UpdateBanner } from "./UpdateBanner";
 import { Collapse } from "./ui/Collapse";
+import { Tree } from "./ui/Tree";
 import { markCreated } from "../lib/motion";
 
 export function Sidebar() {
@@ -282,11 +283,11 @@ function FavoritesSection() {
         </button>
       </div>
       <Collapse open={expanded}>
-        <ul className="mt-1 flex max-h-[30vh] flex-col gap-px overflow-y-auto">
+        <Tree label="Favorites" className="mt-1 flex max-h-[30vh] flex-col gap-px overflow-y-auto">
           {favorites.map((page) => (
             <FavoriteRow key={page.id} page={page} />
           ))}
-        </ul>
+        </Tree>
       </Collapse>
     </div>
   );
@@ -299,12 +300,14 @@ function FavoriteRow({ page }: { page: PageMeta }) {
   const active = params.pageId === page.id;
 
   return (
-    <li>
+    <li role="none">
       <div
         role="treeitem"
+        aria-label={page.title || "Untitled"}
+        aria-level={1}
         aria-selected={active}
         onClick={() => void navigate({ to: "/p/$pageId", params: { pageId: page.id } })}
-        className={`group flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 pl-[6px] text-[13.5px] select-none ${
+        className={`group flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 pl-[6px] text-[13.5px] select-none -outline-offset-2 ${
           active ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
         }`}
       >
@@ -368,11 +371,11 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
       </div>
       <Collapse open={expanded}>
         {templates.length > 0 ? (
-          <ul className="flex flex-col gap-px">
+          <Tree label="Templates" className="flex flex-col gap-px">
             {templates.map((template) => (
               <TreeNode key={template.id} page={template} pages={pages} depth={0} />
             ))}
-          </ul>
+          </Tree>
         ) : (
           <p className="px-2.5 py-1 text-[12.5px] text-faint">No templates yet.</p>
         )}
@@ -408,6 +411,7 @@ function InboxLink() {
         <button
           type="button"
           {...props}
+          data-inbox-trigger
           className={`flex w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13.5px] hover:bg-hover hover:text-fg ${
             open ? "bg-panel-2 text-fg" : "text-muted"
           }`}

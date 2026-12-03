@@ -1,0 +1,72 @@
+import { useEffect, useRef } from "react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { createPage, readPages, trashedTreeIds } from "@revia/core";
+import { currentUserId } from "./session";
+import { toggleFavoritePage } from "./favorites";
+import { markCreated } from "./motion";
+import { setExpanded } from "./tree-expanded";
+import { undoableTree } from "./undo";
+import { workspaceDoc } from "./workspace";
+
+const isMac = /mac/i.test(navigator.platform);
+
+/**
+ * App-wide shortcuts (Ctrl, or Cmd on macOS):
+ * Mod+N new page, Mod+Shift+N new subpage of the open page, Mod+Shift+I toggle the Inbox,
+ * Mod+Shift+F add or remove the open page to or from Favorites. None of these combinations
+ * means anything inside a text field, so they also work while typing (e.g. in a page title).
+ */
+export function useAppShortcuts() {
+  const navigate = useNavigate();
+  const openId = useParams({ strict: false }).pageId ?? null;
+  const current = useRef({ navigate, openId });
+  current.current = { navigate, openId };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing || event.altKey || !(isMac ? event.metaKey : event.ctrlKey)) return;
+      // Layouts without Latin letters report another character; fall back to the physical key.
+      const typed = event.key.toLowerCase();
+      const key = /^[a-z]$/.test(typed) ? typed : /^Key([A-Z])$/.exec(event.code)?.[1]?.toLowerCase() ?? typed;
+      const { navigate, openId } = current.current;
+
+      const open = () => {
+        if (!openId) return undefined;
+        const all = readPages(workspaceDoc);
+        const page = all.find((p) => p.id === openId);
+        return page && !page.archived && !trashedTreeIds(all).has(page.id) ? { page, all } : undefined;
+      };
+
+      const create = (parentId: string | null) => {
+        const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId, kind: "page", createdBy: currentUserId() })));
+        if (parentId) setExpanded(parentId, true);
+        void navigate({ to: "/p/$pageId", params: { pageId: id } });
+      };
+
+      if (key === "n" && !event.shiftKey) {
+        event.preventDefault();
+        create(null);
+      } else if (key === "n" && event.shiftKey) {
+        event.preventDefault();
+        const found = open();
+        // Database rows live inside their board or table, so they and databases hold no subpages.
+        const parent = found?.all.find((p) => p.id === found.page.parentId);
+        const canHold = found && found.page.kind !== "database" && parent?.kind !== "database";
+        create(canHold ? found.page.id : null);
+      } else if (key === "i" && event.shiftKey) {
+        // Only exists in a signed-in teamspace, and while the sidebar is shown.
+        const trigger = document.querySelector<HTMLElement>("[data-inbox-trigger]");
+        if (!trigger) return;
+        event.preventDefault();
+        trigger.click();
+      } else if (key === "f" && event.shiftKey) {
+        event.preventDefault();
+        const page = open()?.page;
+        // The page menu offers Favorites for neither templates nor folders.
+        if (page && !page.isTemplate && page.folder !== true) toggleFavoritePage(page.id);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}

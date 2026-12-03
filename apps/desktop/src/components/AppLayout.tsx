@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { readPages, trashedTreeIds } from "@revia/core";
 import { databaseScope, TREE_SCOPE, useUndoShortcuts } from "../lib/undo";
+import { useAppShortcuts } from "../lib/app-shortcuts";
 import { createBackgroundSync } from "../lib/background-sync";
 import { publishMember } from "../lib/members";
 import { acquireDoc, syncTarget, type SyncTarget } from "../lib/docs";
@@ -96,6 +97,7 @@ function Workspace() {
   }, [ready]);
 
   useAppUndo();
+  useAppShortcuts();
 
   const sidebarHidden = useSidebarPrefs((s) => s.hidden);
   const sidebarState = usePresence(!sidebarHidden, reducedMotion() ? 0 : MOTION.slow);

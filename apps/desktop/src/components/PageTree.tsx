@@ -14,6 +14,7 @@ import { PageIcon } from "./PageIcon";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "./ui/Popover";
 import { Collapse } from "./ui/Collapse";
+import { Tree } from "./ui/Tree";
 import { exitThen, flash, markCreated, useFlashing, useGrowIn } from "../lib/motion";
 
 type DropPosition = "before" | "inside" | "after";
@@ -29,11 +30,11 @@ export function PageTree() {
   }
 
   return (
-    <ul className="flex flex-col gap-px">
+    <Tree label="Pages" className="flex flex-col gap-px">
       {roots.map((page) => (
         <TreeNode key={page.id} page={page} pages={pages} depth={0} />
       ))}
-    </ul>
+    </Tree>
   );
 }
 
@@ -137,9 +138,12 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   };
 
   return (
-    <li ref={itemRef} data-motion-item={page.id}>
+    <li ref={itemRef} role="none" data-motion-item={page.id}>
       <div
         role="treeitem"
+        data-tree-id={page.id}
+        aria-label={page.title || (isFolder ? "Untitled folder" : "Untitled")}
+        aria-level={depth + 1}
         aria-expanded={children.length > 0 ? expanded : undefined}
         aria-selected={active}
         draggable={!renaming}
@@ -164,7 +168,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           if (event.currentTarget.contains(event.target as Node)) open();
         }}
         style={{ paddingLeft: 6 + depth * 14 }}
-        className={`group relative flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 text-[13.5px] select-none ${
+        className={`group relative flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 text-[13.5px] select-none -outline-offset-2 ${
           active ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
         } ${drop === "inside" ? "ring-1 ring-accent ring-inset" : ""} ${flashing ? "m-flash" : ""}`}
       >
@@ -331,7 +335,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
 
       <Collapse open={expanded}>
         {children.length > 0 ? (
-          <ul className="flex flex-col gap-px">
+          <ul role="group" className="flex flex-col gap-px">
             {children.map((child) => (
               <TreeNode key={child.id} page={child} pages={pages} depth={depth + 1} />
             ))}

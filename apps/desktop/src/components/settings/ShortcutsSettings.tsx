@@ -16,8 +16,22 @@ const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
       { action: "Search pages", keys: [[MOD, "K"], [MOD, "P"]] },
       { action: "Open settings", keys: [[MOD, ","]] },
       { action: "Hide or show the sidebar", keys: [[MOD, "\\"]] },
+      { action: "New page", keys: [[MOD, "N"]] },
+      { action: "New subpage in the open page", keys: [[MOD, SHIFT, "N"]] },
+      { action: "Open or close the Inbox", keys: [[MOD, SHIFT, "I"]] },
+      { action: "Add or remove the open page from Favorites", keys: [[MOD, SHIFT, "F"]] },
       { action: "Undo", keys: [[MOD, "Z"]] },
       { action: "Redo", keys: [[MOD, "Y"], [MOD, SHIFT, "Z"]] },
+    ],
+  },
+  {
+    title: "Sidebar",
+    shortcuts: [
+      { action: "Previous or next page", keys: [["↑"], ["↓"]] },
+      { action: "Expand, or go to the first subpage", keys: [["→"]] },
+      { action: "Collapse, or go to the parent", keys: [["←"]] },
+      { action: "First or last page", keys: [["Home"], ["End"]] },
+      { action: "Open the page", keys: [["Enter"]] },
     ],
   },
   {
