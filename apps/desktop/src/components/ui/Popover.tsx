@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useImperativeHandle, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import {
   autoUpdate,
   flip,
@@ -19,9 +19,28 @@ import { ChevronRight } from "lucide-react";
 
 type TriggerProps = Record<string, unknown> & { ref: (node: HTMLElement | null) => void };
 
+/** Imperative handle of a Popover: opens (or moves) the same menu at a screen point. */
+export type PopoverHandle = { openAt: (x: number, y: number) => void };
+
+/**
+ * An `onContextMenu` handler that opens the Popover behind `handle` at the cursor. Put it on a
+ * row that holds the popover's trigger. It ignores events bubbling out of portalled popovers
+ * and leaves the native menu alone while no popover is mounted (for example during a rename).
+ */
+export function openContextMenu(handle: RefObject<PopoverHandle | null>) {
+  return (event: MouseEvent) => {
+    if (!event.currentTarget.contains(event.target as Node) || !handle.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    handle.current.openAt(event.clientX, event.clientY);
+  };
+}
+
 /**
  * Click-to-open popover rendered in a portal. `trigger` receives props to spread
- * on the anchor element; `children` receives a `close` callback.
+ * on the anchor element; `children` receives a `close` callback. A right-click opens the
+ * same menu at the cursor: with `contextMenu` on the trigger itself, or on any other element
+ * through `handleRef` and `openContextMenu`.
  */
 export function Popover({
   trigger,
@@ -30,6 +49,8 @@ export function Popover({
   className = "p-1",
   initialFocus,
   returnFocus,
+  contextMenu,
+  handleRef,
 }: {
   trigger: (props: TriggerProps, open: boolean) => ReactNode;
   children: (close: () => void) => ReactNode;
@@ -38,13 +59,24 @@ export function Popover({
   initialFocus?: number;
   /** False when a menu action moves focus elsewhere, for example into an inline input. */
   returnFocus?: boolean;
+  /** Also open on a right-click on the trigger. */
+  contextMenu?: boolean;
+  handleRef?: Ref<PopoverHandle>;
 }) {
   const [open, setOpen] = useState(false);
+  const [atPoint, setAtPoint] = useState(false);
   const { refs, floatingStyles, context } = useFloating({
     open,
-    onOpenChange: setOpen,
-    placement,
-    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
+    onOpenChange: (next) => {
+      // A click on the trigger anchors the menu to the trigger again.
+      if (next) {
+        setAtPoint(false);
+        refs.setPositionReference(null);
+      }
+      setOpen(next);
+    },
+    placement: atPoint ? "bottom-start" : placement,
+    middleware: [offset(atPoint ? 2 : 6), flip({ padding: 8 }), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   });
   const { getReferenceProps, getFloatingProps } = useInteractions([
@@ -53,9 +85,20 @@ export function Popover({
     useRole(context, { role: "dialog" }),
   ]);
 
+  const openAt = (x: number, y: number) => {
+    refs.setPositionReference({
+      getBoundingClientRect: () => ({ x, y, left: x, top: y, right: x, bottom: y, width: 0, height: 0 }),
+    });
+    setAtPoint(true);
+    setOpen(true);
+  };
+  useImperativeHandle(handleRef, () => ({ openAt }));
+
+  const contextProps = contextMenu ? { onContextMenu: openContextMenu({ current: { openAt } }) } : {};
+
   return (
     <>
-      {trigger({ ref: refs.setReference, ...getReferenceProps() }, open)}
+      {trigger({ ref: refs.setReference, ...getReferenceProps(contextProps) }, open)}
       {open && (
         <FloatingPortal>
           <FloatingFocusManager context={context} modal={false} initialFocus={initialFocus} returnFocus={returnFocus}>

@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import type * as Y from "yjs";
 import {
   closestCenter,
@@ -35,7 +35,7 @@ import {
 import { createRow, filterPrefill, queryViewRows, type Row } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
-import { Popover } from "../ui/Popover";
+import { openContextMenu, Popover, type PopoverHandle } from "../ui/Popover";
 import { PageIcon } from "../PageIcon";
 import { RenameInput } from "../PageTree";
 import { CardMenu } from "./CardMenu";
@@ -267,14 +267,15 @@ export function BoardView({
                   ))}
                 </SortableContext>
               );
-              return column.option ? (
+              const option = column.option;
+              return option ? (
                 <SortableColumn
                   key={column.key}
                   column={column}
                   count={shown.length}
                   highlight={dropTarget?.columnKey === column.key}
                   onAdd={() => addCard(column)}
-                  menu={<ColumnMenu databaseId={databaseId} doc={doc} property={groupBy} option={column.option} />}
+                  menu={(handleRef) => <ColumnMenu handleRef={handleRef} databaseId={databaseId} doc={doc} property={groupBy} option={option} />}
                 >
                   {cards}
                 </SortableColumn>
@@ -339,10 +340,11 @@ function SortableColumn({
   column: Column;
   count: number;
   highlight: boolean;
-  menu: ReactNode;
+  menu: (handleRef: RefObject<PopoverHandle | null>) => ReactNode;
   onAdd: () => void;
   children: ReactNode;
 }) {
+  const menuHandle = useRef<PopoverHandle>(null);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: column.key,
     data: { type: "column" },
@@ -354,7 +356,8 @@ function SortableColumn({
       nodeRef={setNodeRef}
       highlight={highlight}
       onAdd={onAdd}
-      menu={menu}
+      menu={menu(menuHandle)}
+      menuHandle={menuHandle}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={isDragging ? "relative z-10 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)]" : ""}
       handle={{ ref: setActivatorNodeRef, props: { ...attributes, ...listeners } }}
@@ -371,6 +374,7 @@ function ColumnShell({
   highlight,
   onAdd,
   menu,
+  menuHandle,
   style,
   className = "",
   handle,
@@ -382,6 +386,8 @@ function ColumnShell({
   highlight: boolean;
   onAdd: () => void;
   menu?: ReactNode;
+  /** The menu's popover handle; a right-click on the header opens the menu at the cursor. */
+  menuHandle?: RefObject<PopoverHandle | null>;
   style?: CSSProperties;
   className?: string;
   handle?: { ref: (node: HTMLElement | null) => void; props: Record<string, unknown> };
@@ -396,7 +402,10 @@ function ColumnShell({
         highlight ? "border-[color-mix(in_srgb,var(--c)_55%,transparent)]" : "border-line"
       } [background-image:linear-gradient(180deg,color-mix(in_srgb,var(--c)_7%,transparent),transparent_120px)] ${className}`}
     >
-      <header className="flex items-center gap-2 px-1.5 pt-0.5 pb-1 text-[13px] font-semibold">
+      <header
+        onContextMenu={menuHandle ? openContextMenu(menuHandle) : undefined}
+        className="flex items-center gap-2 px-1.5 pt-0.5 pb-1 text-[13px] font-semibold"
+      >
         {/* Only the title area is the drag handle: the menu renders in a portal, and React
             bubbles its pointer events through the component tree, so a handle around the
             menu would start a column drag from inside it. */}
@@ -437,11 +446,13 @@ function ColumnShell({
 
 /** The "⋯" button in an option column's header: rename, color, done, delete. */
 function ColumnMenu({
+  handleRef,
   databaseId,
   doc,
   property,
   option,
 }: {
+  handleRef: Ref<PopoverHandle>;
   databaseId: string;
   doc: Y.Doc;
   property: PropertyDefinition;
@@ -449,6 +460,7 @@ function ColumnMenu({
 }) {
   return (
     <Popover
+      handleRef={handleRef}
       trigger={(props, open) => (
         <button
           type="button"
@@ -486,6 +498,7 @@ function SortableCard({
   onOpen: (id: string) => void;
 }) {
   const [renaming, setRenaming] = useState(false);
+  const menuHandle = useRef<PopoverHandle>(null);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.page.id,
     disabled: renaming,
@@ -506,6 +519,7 @@ function SortableCard({
         isDragging ? "rounded-[10px] outline-1 outline-dashed outline-[color-mix(in_srgb,var(--c)_70%,transparent)] *:opacity-40" : ""
       }`}
       data-board-card={row.page.id}
+      onContextMenu={openContextMenu(menuHandle)}
     >
       {/* The menu stays outside this element: it renders in a portal, and React bubbles its
           events through the component tree, which would start a drag or open the peek. */}
@@ -527,7 +541,15 @@ function SortableCard({
         />
       </div>
       {!renaming && (
-        <CardMenu databaseId={databaseId} doc={doc} groupBy={groupBy} row={row} onOpen={onOpen} onRename={() => setRenaming(true)} />
+        <CardMenu
+          handleRef={menuHandle}
+          databaseId={databaseId}
+          doc={doc}
+          groupBy={groupBy}
+          row={row}
+          onOpen={onOpen}
+          onRename={() => setRenaming(true)}
+        />
       )}
     </div>
   );

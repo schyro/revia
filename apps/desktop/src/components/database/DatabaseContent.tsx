@@ -254,6 +254,7 @@ function ViewTab({
   const groupable = properties.filter((p) => p.type === "status" || p.type === "select");
   return (
     <Popover
+      contextMenu
       trigger={(props) => (
         <button type="button" {...props} className={tabClass}>
           <Icon className="size-3.5" /> {view.name}

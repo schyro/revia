@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, Ref } from "react";
 import type * as Y from "yjs";
 import { Archive, Check, CircleDot, Copy, Ellipsis, PanelRight, Pencil, Trash2 } from "lucide-react";
 import { readValue, setValue, type PropertyDefinition } from "@revia/core";
@@ -6,7 +6,7 @@ import { archiveRow, type Row } from "../../lib/database";
 import { moveToTrash } from "../../lib/trash";
 import { duplicateRow } from "../../lib/templates";
 import { undoableRows } from "../../lib/undo";
-import { MenuItem, MenuSeparator, Popover, Submenu } from "../ui/Popover";
+import { MenuItem, MenuSeparator, Popover, Submenu, type PopoverHandle } from "../ui/Popover";
 import { colorHex } from "./meta";
 
 type CardMenuProps = {
@@ -20,10 +20,11 @@ type CardMenuProps = {
 };
 
 /** The "⋯" button in a board card's corner, shown on hover. */
-export function CardMenu(props: CardMenuProps) {
+export function CardMenu({ handleRef, ...props }: CardMenuProps & { handleRef?: Ref<PopoverHandle> }) {
   return (
     <Popover
       placement="bottom-end"
+      handleRef={handleRef}
       // Taking focus back would blur the rename input and end the rename at once.
       returnFocus={false}
       trigger={(triggerProps, open) => (

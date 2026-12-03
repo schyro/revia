@@ -232,6 +232,7 @@ function OptionRow({
         <GripVertical className="size-3.5" />
       </button>
       <Popover
+        contextMenu
         trigger={(props, open) => (
           <button
             type="button"

@@ -37,7 +37,7 @@ export function PropertyMenu({
     property.type === "date" &&
     resolveDueProperty(readProperties(doc), readDatabaseSettings(doc))?.id === property.id;
   return (
-    <Popover trigger={(props) => trigger(props)}>
+    <Popover contextMenu trigger={(props) => trigger(props)}>
       {(close) => (
         <div className="w-64">
           <input

@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type MouseEvent } from "react";
+import { useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Archive, ChevronRight, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { childrenOf, createPage, descendantIds, movePage, updatePage, type PageMeta } from "@revia/core";
@@ -10,7 +10,7 @@ import { undoableTree } from "../lib/undo";
 import { moveToTrash } from "../lib/trash";
 import { IconPicker } from "./IconPicker";
 import { PageIcon } from "./PageIcon";
-import { MenuItem, MenuSeparator, Popover } from "./ui/Popover";
+import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "./ui/Popover";
 
 type DropPosition = "before" | "inside" | "after";
 
@@ -41,6 +41,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const expand = (value: boolean) => setExpanded(page.id, value);
   const [drop, setDrop] = useState<DropPosition | null>(null);
   const [renaming, setRenaming] = useState(false);
+  const menuHandle = useRef<PopoverHandle>(null);
   const isDatabase = page.kind === "database";
   const isFolder = page.folder === true;
   // Database rows live inside the board/table, not in the sidebar.
@@ -130,6 +131,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         }}
         onDragLeave={() => setDrop(null)}
         onDrop={onDrop}
+        onContextMenu={openContextMenu(menuHandle)}
         onClick={(event) => {
           // React bubbles clicks from this row's popovers (rendered in portals) through here too.
           if (event.currentTarget.contains(event.target as Node)) open();
@@ -193,6 +195,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           <span className="hidden shrink-0 items-center group-hover:flex has-[[aria-expanded=true]]:flex">
             <Popover
               placement="bottom-start"
+              handleRef={menuHandle}
               trigger={(props) => (
                 <button
                   type="button"
