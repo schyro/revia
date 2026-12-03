@@ -163,6 +163,19 @@ export function startAutoPurge(): () => void {
   };
 }
 
+/** The Trash retention choices offered in the teamspace settings; `null` keeps items until deleted by hand. */
+export const RETENTION_CHOICES: ReadonlyArray<{ days: number | null; label: string }> = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+  { days: null, label: "Never" },
+];
+
+/** Label of a retention period, e.g. "30 days" or "Never". */
+export function retentionLabel(days: number | null): string {
+  return RETENTION_CHOICES.find((c) => c.days === days)?.label ?? `${days} days`;
+}
+
 /** Live workspace settings (Trash retention). */
 export function useWorkspaceSettings(): WorkspaceSettings {
   const [settings, setSettings] = useState(() => readWorkspaceSettings(workspaceDoc));

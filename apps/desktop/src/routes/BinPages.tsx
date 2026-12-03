@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import {
   archiveItems,
   purgeDueAt,
-  setTrashRetentionDays,
   trashItems,
   trashRetentionDays,
   type PageMeta,
@@ -11,25 +10,21 @@ import {
 import { relativeTime } from "../components/InboxPanel";
 import { PageIcon } from "../components/PageIcon";
 import { Dialog, PrimaryButton, SecondaryButton } from "../components/ui/Dialog";
-import { MenuItem, Popover } from "../components/ui/Popover";
+import { openAppSettings } from "../components/settings/AppSettings";
 import { windowControlsInset } from "../components/WindowControls";
 import { memberAvatar, useMembers } from "../lib/members";
 import { currentUserId } from "../lib/session";
-import { deletePermanently, restoreArchived, restoreTrashed, trashArchived, useWorkspaceSettings } from "../lib/trash";
-import { ancestorsOf, isLocalWorkspace, usePages, workspaceDoc } from "../lib/workspace";
-
-const RETENTION_CHOICES: Array<{ days: number | null; label: string }> = [
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 90, label: "90 days" },
-  { days: null, label: "Never" },
-];
+import {
+  deletePermanently,
+  restoreArchived,
+  restoreTrashed,
+  retentionLabel,
+  trashArchived,
+  useWorkspaceSettings,
+} from "../lib/trash";
+import { ancestorsOf, isLocalWorkspace, usePages } from "../lib/workspace";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-function retentionLabel(days: number | null): string {
-  return RETENTION_CHOICES.find((c) => c.days === days)?.label ?? `${days} days`;
-}
 
 /** Where a page lived: its ancestors' titles, or "Top level". */
 function locationOf(pages: PageMeta[], page: PageMeta): string {
@@ -154,35 +149,14 @@ export function TrashPage() {
 
   const actions = (
     <>
-      <Popover
-        placement="bottom-end"
-        trigger={(props) => (
-          <button
-            type="button"
-            {...props}
-            title="How long pages stay in the Trash before they are deleted for good"
-            className="inline-flex items-center gap-1 rounded-control px-2.5 py-1 text-muted hover:bg-hover hover:text-fg"
-          >
-            Keep for {retentionLabel(retention).toLowerCase()}
-            <ChevronDown className="size-3.5" />
-          </button>
-        )}
+      <span className="text-faint">{retention === null ? "Kept until deleted" : `Kept for ${retentionLabel(retention)}`}</span>
+      <button
+        type="button"
+        onClick={() => openAppSettings("teamspace")}
+        className="rounded-control px-2.5 py-1 text-muted hover:bg-hover hover:text-fg"
       >
-        {(close) =>
-          RETENTION_CHOICES.map((choice) => (
-            <MenuItem
-              key={choice.label}
-              active={choice.days === retention}
-              onClick={() => {
-                close();
-                setTrashRetentionDays(workspaceDoc, choice.days);
-              }}
-            >
-              {choice.days === null ? "Never delete automatically" : `Delete after ${choice.label}`}
-            </MenuItem>
-          ))
-        }
-      </Popover>
+        Change in Settings
+      </button>
       <button
         type="button"
         disabled={items.length === 0}

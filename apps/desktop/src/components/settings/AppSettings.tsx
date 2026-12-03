@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
-import { Cloud, Info, Keyboard, Palette, type LucideIcon } from "lucide-react";
+import { Cloud, Info, Keyboard, Palette, Users, type LucideIcon } from "lucide-react";
 import { Modal } from "../ui/Dialog";
 import { SignInDialog } from "../SignInDialog";
+import { RestoreBackupDialog } from "../RestoreBackupDialog";
+import type { Teamspace } from "../../lib/session";
 import { AboutSettings } from "./AboutSettings";
 import { AccountSettings } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { ShortcutsSettings } from "./ShortcutsSettings";
+import { TeamspaceSettings } from "./TeamspaceSettings";
 
-export type AppSettingsTab = "appearance" | "account" | "shortcuts" | "about";
+export type AppSettingsTab = "appearance" | "account" | "teamspace" | "shortcuts" | "about";
 
 const OPEN_EVENT = "revia:open-app-settings";
 
@@ -22,6 +25,7 @@ export function openAppSettings(tab: AppSettingsTab = "appearance"): void {
 const tabs: { id: AppSettingsTab; label: string; Icon: LucideIcon }[] = [
   { id: "appearance", label: "Appearance", Icon: Palette },
   { id: "account", label: "Account and sync", Icon: Cloud },
+  { id: "teamspace", label: "Teamspace", Icon: Users },
   { id: "shortcuts", label: "Shortcuts", Icon: Keyboard },
   { id: "about", label: "About", Icon: Info },
 ];
@@ -34,6 +38,9 @@ export function AppSettings() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<AppSettingsTab>("appearance");
   const [signingIn, setSigningIn] = useState(false);
+  // The teamspace stays set after closing so the dialog can animate out.
+  const [restoreTarget, setRestoreTarget] = useState<Teamspace | null>(null);
+  const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -57,6 +64,13 @@ export function AppSettings() {
   const signIn = () => {
     setOpen(false);
     setSigningIn(true);
+  };
+
+  // Restoring is a dialog of its own too.
+  const restore = (teamspace: Teamspace) => {
+    setOpen(false);
+    setRestoreTarget(teamspace);
+    setRestoring(true);
   };
 
   return (
@@ -83,12 +97,14 @@ export function AppSettings() {
           <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-8 pb-8 sm:px-10">
             {tab === "appearance" && <AppearanceSettings />}
             {tab === "account" && <AccountSettings onSignIn={signIn} />}
+            {tab === "teamspace" && <TeamspaceSettings onRestore={restore} />}
             {tab === "shortcuts" && <ShortcutsSettings />}
             {tab === "about" && <AboutSettings />}
           </div>
         </div>
       </Modal>
       <SignInDialog open={signingIn} onClose={() => setSigningIn(false)} />
+      {restoreTarget && <RestoreBackupDialog open={restoring} teamspace={restoreTarget} onClose={() => setRestoring(false)} />}
     </>
   );
 }

@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, HardDrive, History, Plus, Upload, Users } from "lucide-react";
+import { ChevronsUpDown, HardDrive, Plus, Settings, Upload, Users } from "lucide-react";
 import { activeTeamspace, useSession } from "../lib/session";
 import logo from "../assets/logo.svg";
 import { AddTeamspaceDialog } from "./AddTeamspaceDialog";
 import { MoveLocalNotesDialog } from "./MoveLocalNotesDialog";
-import { RestoreBackupDialog } from "./RestoreBackupDialog";
+import { openAppSettings } from "./settings/AppSettings";
 import { SignInDialog } from "./SignInDialog";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
 
@@ -17,7 +17,7 @@ export function TeamspaceSwitcher() {
   const activeRepoId = useSession((s) => s.activeRepoId);
   const setActive = useSession((s) => s.setActive);
   const addTeamspace = useSession((s) => s.addTeamspace);
-  const [dialog, setDialog] = useState<"signin" | "add" | "move" | "restore" | null>(null);
+  const [dialog, setDialog] = useState<"signin" | "add" | "move" | null>(null);
   const current = activeTeamspace();
 
   const switchTo = (repoId: number | null) => {
@@ -86,16 +86,14 @@ export function TeamspaceSwitcher() {
                 <Upload className="size-3.5 text-muted" /> Move local notes…
               </MenuItem>
             )}
-            {current && user && (
-              <MenuItem
-                onClick={() => {
-                  close();
-                  setDialog("restore");
-                }}
-              >
-                <History className="size-3.5 text-muted" /> Restore from backup…
-              </MenuItem>
-            )}
+            <MenuItem
+              onClick={() => {
+                close();
+                openAppSettings("teamspace");
+              }}
+            >
+              <Settings className="size-3.5 text-muted" /> Teamspace settings…
+            </MenuItem>
           </>
         )}
       </Popover>
@@ -111,7 +109,6 @@ export function TeamspaceSwitcher() {
         }}
       />
       <MoveLocalNotesDialog open={dialog === "move"} onClose={() => setDialog(null)} />
-      {current && user && <RestoreBackupDialog open={dialog === "restore"} teamspace={current} onClose={() => setDialog(null)} />}
     </>
   );
 }
