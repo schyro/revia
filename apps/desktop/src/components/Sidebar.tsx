@@ -21,6 +21,8 @@ import { SignInDialog } from "./SignInDialog";
 import { Avatar } from "./SyncBadge";
 import { TeamspaceSwitcher } from "./TeamspaceSwitcher";
 import { UpdateBanner } from "./UpdateBanner";
+import { Collapse } from "./ui/Collapse";
+import { markCreated } from "../lib/motion";
 
 export function Sidebar() {
   const navigate = useNavigate();
@@ -30,7 +32,7 @@ export function Sidebar() {
   const toggleHidden = useSidebarPrefs((s) => s.toggleHidden);
 
   const addPage = () => {
-    const id = undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() }));
+    const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() })));
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
@@ -39,18 +41,20 @@ export function Sidebar() {
   const addFromTemplate = (templateId: string) => {
     // The pages are created before `instantiate` first awaits, so they are recorded.
     void undoableTree(() => instantiate(templateId, { kind: "page" }))
-      .then((id) => navigate({ to: "/p/$pageId", params: { pageId: id } }))
+      .then((id) => navigate({ to: "/p/$pageId", params: { pageId: markCreated(id) } }))
       .catch((error: unknown) => console.error("Could not create a page from the template", error));
   };
 
   const addBoard = () => {
-    const id = undoableTree(createDatabase);
+    const id = markCreated(undoableTree(createDatabase));
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
   const addFolder = () => {
-    const id = undoableTree(() =>
-      createPage(workspaceDoc, { title: "New folder", parentId: null, kind: "page", folder: true, createdBy: currentUserId() }),
+    const id = markCreated(
+      undoableTree(() =>
+        createPage(workspaceDoc, { title: "New folder", parentId: null, kind: "page", folder: true, createdBy: currentUserId() }),
+      ),
     );
     setExpanded(id, true);
     if (pagesCollapsed) toggleCollapsed("pages");
@@ -107,7 +111,7 @@ export function Sidebar() {
           onClick={() => toggleCollapsed("pages")}
           className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
         >
-          <ChevronRight className={`size-3 transition-transform ${pagesCollapsed ? "" : "rotate-90"}`} />
+          <ChevronRight data-open={!pagesCollapsed || undefined} className={`m-chevron size-3 ${pagesCollapsed ? "" : "rotate-90"}`} />
           Pages
         </button>
         <Popover
@@ -178,7 +182,9 @@ export function Sidebar() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {!pagesCollapsed && <PageTree />}
+        <Collapse open={!pagesCollapsed}>
+          <PageTree />
+        </Collapse>
         <TemplatesSection templates={templates} />
       </div>
 
@@ -271,17 +277,17 @@ function FavoritesSection() {
           onClick={() => setCollapsed("favorites", expanded)}
           className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
         >
-          <ChevronRight className={`size-3 transition-transform ${expanded ? "rotate-90" : ""}`} />
+          <ChevronRight data-open={expanded || undefined} className={`m-chevron size-3 ${expanded ? "rotate-90" : ""}`} />
           Favorites
         </button>
       </div>
-      {expanded && (
+      <Collapse open={expanded}>
         <ul className="mt-1 flex max-h-[30vh] flex-col gap-px overflow-y-auto">
           {favorites.map((page) => (
             <FavoriteRow key={page.id} page={page} />
           ))}
         </ul>
-      )}
+      </Collapse>
     </div>
   );
 }
@@ -333,7 +339,7 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
   const setCollapsed = useSidebarPrefs((s) => s.setCollapsed);
 
   const addTemplate = () => {
-    const id = createPageTemplate();
+    const id = markCreated(createPageTemplate());
     setCollapsed("templates", false);
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
@@ -347,7 +353,7 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
           onClick={() => setCollapsed("templates", expanded)}
           className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
         >
-          <ChevronRight className={`size-3 transition-transform ${expanded ? "rotate-90" : ""}`} />
+          <ChevronRight data-open={expanded || undefined} className={`m-chevron size-3 ${expanded ? "rotate-90" : ""}`} />
           Templates
         </button>
         <button
@@ -360,8 +366,8 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
           <Plus className="size-4" />
         </button>
       </div>
-      {expanded &&
-        (templates.length > 0 ? (
+      <Collapse open={expanded}>
+        {templates.length > 0 ? (
           <ul className="flex flex-col gap-px">
             {templates.map((template) => (
               <TreeNode key={template.id} page={template} pages={pages} depth={0} />
@@ -369,7 +375,8 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
           </ul>
         ) : (
           <p className="px-2.5 py-1 text-[12.5px] text-faint">No templates yet.</p>
-        ))}
+        )}
+      </Collapse>
     </div>
   );
 }

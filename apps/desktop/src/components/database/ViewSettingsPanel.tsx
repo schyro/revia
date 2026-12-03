@@ -6,6 +6,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { CircleCheck, Ellipsis, Eye, EyeOff, GripVertical, X } from "lucide-react";
 import { moveOption, updateView, type DatabaseView, type PropertyDefinition, type SelectOption } from "@revia/core";
 import { undoableRows } from "../../lib/undo";
+import { MOTION, useReducedMotion } from "../../lib/motion";
 import { Popover } from "../ui/Popover";
 import { useSidePanelDismiss } from "../ui/useSidePanelDismiss";
 import { windowControlsInset } from "../WindowControls";
@@ -22,12 +23,15 @@ export function ViewSettingsPanel({
   doc,
   view,
   properties,
+  closing = false,
   onClose,
 }: {
   databaseId: string;
   doc: Y.Doc;
   view: DatabaseView;
   properties: PropertyDefinition[];
+  /** True while the panel slides out after closing. */
+  closing?: boolean;
   onClose: () => void;
 }) {
   const asideRef = useRef<HTMLElement>(null);
@@ -47,7 +51,8 @@ export function ViewSettingsPanel({
     <aside
       ref={asideRef}
       aria-label="View settings"
-      className="fixed inset-y-0 right-0 z-40 flex w-[min(380px,90vw)] animate-[peek-in_180ms_cubic-bezier(0.2,0,0,1)] flex-col border-l border-line-strong bg-panel shadow-[-24px_0_60px_-30px_rgba(0,0,0,0.6)]"
+      data-state={closing ? "closing" : "open"}
+      className="m-peek fixed inset-y-0 right-0 z-40 flex w-[min(380px,90vw)] flex-col border-l border-line-strong bg-panel shadow-[-24px_0_60px_-30px_rgba(0,0,0,0.6)]"
     >
       {/* The panel reaches the window's top edge, so its bar is a drag region that clears the window controls. */}
       <div data-tauri-drag-region className={`flex h-12 shrink-0 items-center gap-2 border-b border-line px-3 ${windowControlsInset}`}>
@@ -213,7 +218,11 @@ function OptionRow({
   property: PropertyDefinition;
   option: SelectOption;
 }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: option.id });
+  const reduced = useReducedMotion();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: option.id,
+    transition: reduced ? null : { duration: MOTION.slow, easing: MOTION.easeOut },
+  });
   return (
     <div
       ref={setNodeRef}

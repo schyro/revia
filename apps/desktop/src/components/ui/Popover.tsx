@@ -1,4 +1,17 @@
-import { useImperativeHandle, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
 import {
   autoUpdate,
   flip,
@@ -16,6 +29,28 @@ import {
   type Placement,
 } from "@floating-ui/react";
 import { ChevronRight } from "lucide-react";
+import { MOTION, usePresence } from "../../lib/motion";
+
+/**
+ * Entry animation variables for a floating panel at `placement`: it starts 4px towards its
+ * anchor and grows from the corner nearest to it, so a flipped menu grows upward.
+ */
+function enterFrom(placement: Placement, scale: number): CSSProperties {
+  const [side, align] = placement.split("-") as [string, string | undefined];
+  const vertical = side === "top" || side === "bottom";
+  const along = align === "start" ? (vertical ? "left" : "top") : align === "end" ? (vertical ? "right" : "bottom") : "center";
+  const across = { top: "bottom", bottom: "top", left: "right", right: "left" }[side] ?? "center";
+  const shift = { top: [0, 4], bottom: [0, -4], left: [4, 0], right: [-4, 0] }[side] ?? [0, 0];
+  return {
+    "--m-x": `${shift[0]}px`,
+    "--m-y": `${shift[1]}px`,
+    "--m-scale": scale,
+    transformOrigin: vertical ? `${along} ${across}` : `${across} ${along}`,
+  } as CSSProperties;
+}
+
+/** Which submenu of a popover is open, so one that closes because another opens skips its exit. */
+const SubmenuGroup = createContext<{ active: string | null; setActive: (id: string | null) => void } | null>(null);
 
 type TriggerProps = Record<string, unknown> & { ref: (node: HTMLElement | null) => void };
 
@@ -65,7 +100,13 @@ export function Popover({
 }) {
   const [open, setOpen] = useState(false);
   const [atPoint, setAtPoint] = useState(false);
-  const { refs, floatingStyles, context } = useFloating({
+  const [activeSubmenu, setActiveSubmenu] = useState<string | null>(null);
+  const state = usePresence(open, MOTION.fast);
+  const close = () => setOpen(false);
+  // While closing, the menu keeps showing what it showed when it was open.
+  const content = useRef<ReactNode>(null);
+  if (open) content.current = children(close);
+  const { refs, floatingStyles, context, placement: resolved } = useFloating({
     open,
     onOpenChange: (next) => {
       // A click on the trigger anchors the menu to the trigger again.
@@ -100,16 +141,18 @@ export function Popover({
   return (
     <>
       {trigger({ ref: refs.setReference, ...getReferenceProps(contextProps) }, open)}
-      {open && (
+      {state && (
         <FloatingPortal>
           <FloatingFocusManager context={context} modal={false} initialFocus={initialFocus} returnFocus={returnFocus}>
-            <div
-              ref={refs.setFloating}
-              style={floatingStyles}
-              {...getFloatingProps()}
-              className={`z-50 min-w-48 rounded-[12px] border border-line-strong bg-panel-2 text-fg shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)] ${className}`}
-            >
-              {children(() => setOpen(false))}
+            {/* floating-ui positions the outer element with a transform; the inner one animates. */}
+            <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-50">
+              <div
+                data-state={state}
+                style={enterFrom(resolved, 0.96)}
+                className={`m-popover min-w-48 rounded-[12px] border border-line-strong bg-panel-2 text-fg shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)] ${className}`}
+              >
+                <SubmenuGroup.Provider value={{ active: activeSubmenu, setActive: setActiveSubmenu }}>{content.current}</SubmenuGroup.Provider>
+              </div>
             </div>
           </FloatingFocusManager>
         </FloatingPortal>
@@ -133,6 +176,7 @@ export function MenuItem({
   return (
     <button
       type="button"
+      data-menu-row
       onClick={onClick}
       className={`flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-[13px] hover:bg-hover ${
         danger ? "text-danger" : active ? "text-fg" : "text-fg/90"
@@ -149,7 +193,16 @@ export function MenuItem({
  */
 export function Submenu({ label, children }: { label: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const { refs, floatingStyles, context } = useFloating({
+  const id = useId();
+  const group = useContext(SubmenuGroup);
+  const state = usePresence(open, MOTION.fast);
+  const groupRef = useRef(group);
+  groupRef.current = group;
+  useEffect(() => {
+    if (open) groupRef.current?.setActive(id);
+  }, [open, id]);
+  const skipExit = state === "closing" && group?.active != null && group.active !== id;
+  const { refs, floatingStyles, context, placement } = useFloating({
     open,
     onOpenChange: setOpen,
     placement: "right-start",
@@ -162,6 +215,7 @@ export function Submenu({ label, children }: { label: ReactNode; children: React
     <>
       <button
         type="button"
+        data-menu-row
         ref={refs.setReference}
         aria-haspopup="true"
         aria-expanded={open}
@@ -173,14 +227,16 @@ export function Submenu({ label, children }: { label: ReactNode; children: React
         {label}
         <ChevronRight className="size-3.5 text-faint" />
       </button>
-      {open && (
-        <div
-          ref={refs.setFloating}
-          style={floatingStyles}
-          {...getFloatingProps()}
-          className="z-50 w-48 rounded-[12px] border border-line-strong bg-panel-2 p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
-        >
-          {children}
+      {state && (
+        <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-50">
+          <div
+            data-state={state}
+            data-skip-exit={skipExit || undefined}
+            style={enterFrom(placement, 1)}
+            className="m-popover w-48 rounded-[12px] border border-line-strong bg-panel-2 p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
+          >
+            {children}
+          </div>
         </div>
       )}
     </>

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -6,7 +7,8 @@ import { persist } from "zustand/middleware";
  * Per-device appearance preferences. They are UI state, not shared team data, so they
  * live in localStorage: it is synchronous, which lets the inline script in index.html
  * apply them before the first paint. That script duplicates STORAGE_KEY, LEGACY_KEY,
- * the theme ids with their modes and the attribute names; keep both in sync.
+ * the theme ids with their modes, the attribute names and the accepted values; keep both
+ * in sync.
  */
 
 export const themes = [
@@ -28,6 +30,8 @@ export type ThemePreference = "system" | ThemeId;
 export type TextSize = "small" | "default" | "large";
 /** Width of document pages. Boards and tables always use the full width. */
 export type PageWidth = "default" | "full";
+/** Reduce motion: "system" follows the OS setting (prefers-reduced-motion). */
+export type MotionPreference = "system" | "reduced" | "full";
 
 const STORAGE_KEY = "revia-appearance";
 /** Before named themes, only the mode was stored here as "system" | "light" | "dark". */
@@ -39,13 +43,16 @@ type AppearanceState = {
   theme: ThemePreference;
   textSize: TextSize;
   pageWidth: PageWidth;
+  motion: MotionPreference;
   setTheme: (theme: ThemePreference) => void;
   setTextSize: (textSize: TextSize) => void;
   setPageWidth: (pageWidth: PageWidth) => void;
+  setMotion: (motion: MotionPreference) => void;
 };
 
 const textSizes: readonly TextSize[] = ["small", "default", "large"];
 const pageWidths: readonly PageWidth[] = ["default", "full"];
+const motions: readonly MotionPreference[] = ["system", "reduced", "full"];
 
 function isTheme(value: unknown): value is ThemePreference {
   return value === "system" || themes.some((t) => t.id === value);
@@ -64,14 +71,16 @@ export const useAppearance = create<AppearanceState>()(
       theme: "system",
       textSize: "default",
       pageWidth: "default",
+      motion: "system",
       setTheme: (theme) => set({ theme }),
       setTextSize: (textSize) => set({ textSize }),
       setPageWidth: (pageWidth) => set({ pageWidth }),
+      setMotion: (motion) => set({ motion }),
     }),
     {
       name: STORAGE_KEY,
       version: 1,
-      partialize: ({ theme, textSize, pageWidth }) => ({ theme, textSize, pageWidth }),
+      partialize: ({ theme, textSize, pageWidth, motion }) => ({ theme, textSize, pageWidth, motion }),
       // Values written by a newer or older version must not break the app.
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as Partial<Record<keyof AppearanceState, unknown>>;
@@ -80,6 +89,7 @@ export const useAppearance = create<AppearanceState>()(
           theme: themeFrom(stored.theme) ?? current.theme,
           textSize: textSizes.includes(stored.textSize as TextSize) ? (stored.textSize as TextSize) : current.textSize,
           pageWidth: pageWidths.includes(stored.pageWidth as PageWidth) ? (stored.pageWidth as PageWidth) : current.pageWidth,
+          motion: motions.includes(stored.motion as MotionPreference) ? (stored.motion as MotionPreference) : current.motion,
         };
       },
     },
@@ -102,6 +112,7 @@ try {
 }
 
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function subscribeSystem(onChange: () => void) {
   darkQuery.addEventListener("change", onChange);
@@ -124,18 +135,34 @@ export function useThemeMode(): ThemeMode {
   return modeOf(resolveTheme(preference, systemDark));
 }
 
+/**
+ * Changes the theme with a short cross-fade (240ms). Everything that follows the theme,
+ * including BlockNote's colour scheme, renders inside the transition's update, so the
+ * new snapshot already shows it.
+ */
+export function changeTheme(theme: ThemePreference): void {
+  const { theme: current, setTheme } = useAppearance.getState();
+  const changes = resolveTheme(current, darkQuery.matches) !== resolveTheme(theme, darkQuery.matches);
+  if (!changes || typeof document.startViewTransition !== "function") return setTheme(theme);
+  const transition = document.startViewTransition({ update: () => flushSync(() => setTheme(theme)), types: ["theme"] });
+  // Rejects when a newer transition replaces this one; the theme is applied either way.
+  transition.ready.catch(() => {});
+}
+
 /** Writes the preferences to <html> attributes, which app.css reads. */
 function applyAppearance() {
-  const { theme, textSize, pageWidth } = useAppearance.getState();
+  const { theme, textSize, pageWidth, motion } = useAppearance.getState();
   const resolved = resolveTheme(theme, darkQuery.matches);
   const root = document.documentElement.dataset;
   root.theme = resolved;
   root.mode = modeOf(resolved);
   root.textSize = textSize;
   root.pageWidth = pageWidth;
+  root.motion = motion === "system" ? (reducedMotionQuery.matches ? "reduced" : "full") : motion;
 }
 
 // Applied when this module loads, before React renders, and kept in sync afterwards.
 applyAppearance();
 useAppearance.subscribe(applyAppearance);
 darkQuery.addEventListener("change", applyAppearance);
+reducedMotionQuery.addEventListener("change", applyAppearance);

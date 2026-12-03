@@ -10,6 +10,7 @@ import {
   type PageMeta,
 } from "@revia/core";
 import { createRow, filterPrefill, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
+import { markCreated, MOTION, useLingering } from "../../lib/motion";
 import { usePages } from "../../lib/workspace";
 import { createRowTemplate, instantiate, rowTemplatesOf } from "../../lib/templates";
 import { PageIcon } from "../PageIcon";
@@ -35,6 +36,9 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
   const peekId = panel?.kind === "peek" ? panel.rowId : null;
   const setPeekId = useCallback((rowId: string) => setPanel({ kind: "peek", rowId }), []);
   const closePanel = useCallback(() => setPanel(null), []);
+  // Each panel stays mounted while it slides out.
+  const peek = useLingering(peekId, MOTION.base);
+  const settings = useLingering(panel?.kind === "settings" ? true : null, MOTION.base);
   const pages = usePages();
 
   if (!doc || !state) return null;
@@ -59,13 +63,15 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
   const rows = queryViewRows(allRows, state.properties, view);
   // The peeked row stays open even when an edit makes it fall out of the filters. Templates
   // are not in `allRows`, so the peek takes the page and values directly.
-  const peekPage = peekId ? pages.find((p) => p.id === peekId && p.parentId === page.id) : undefined;
+  const peekPage = peek.value ? pages.find((p) => p.id === peek.value && p.parentId === page.id) : undefined;
   const templates = rowTemplatesOf(pages, page.id).filter((t) => !t.archived);
 
   const newRow = () => {
     const first = rows[0];
-    const id = undoableRows(page.id, doc, () =>
-      createRow(page.id, doc, { beforeId: first?.page.id ?? null, values: filterPrefill(view, state.properties) }),
+    const id = markCreated(
+      undoableRows(page.id, doc, () =>
+        createRow(page.id, doc, { beforeId: first?.page.id ?? null, values: filterPrefill(view, state.properties) }),
+      ),
     );
     setPeekId(id);
   };
@@ -212,10 +218,17 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
       )}
 
       {peekPage && (
-        <RowPeek rowId={peekPage.id} doc={doc} properties={state.properties} values={state.rows.get(peekPage.id)?.values ?? {}} onClose={closePanel} />
+        <RowPeek
+          rowId={peekPage.id}
+          doc={doc}
+          properties={state.properties}
+          values={state.rows.get(peekPage.id)?.values ?? {}}
+          closing={peek.closing}
+          onClose={closePanel}
+        />
       )}
-      {panel?.kind === "settings" && (
-        <ViewSettingsPanel databaseId={page.id} doc={doc} view={view} properties={state.properties} onClose={closePanel} />
+      {settings.value && (
+        <ViewSettingsPanel databaseId={page.id} doc={doc} view={view} properties={state.properties} closing={settings.closing} onClose={closePanel} />
       )}
     </>
   );

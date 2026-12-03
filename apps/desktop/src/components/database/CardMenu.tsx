@@ -5,6 +5,7 @@ import { readValue, setValue, type PropertyDefinition } from "@revia/core";
 import { archiveRow, type Row } from "../../lib/database";
 import { moveToTrash } from "../../lib/trash";
 import { duplicateRow } from "../../lib/templates";
+import { exitThen, markCreated } from "../../lib/motion";
 import { undoableRows } from "../../lib/undo";
 import { MenuItem, MenuSeparator, Popover, Submenu, type PopoverHandle } from "../ui/Popover";
 import { colorHex } from "./meta";
@@ -59,7 +60,7 @@ function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close 
   };
 
   const duplicate = () => {
-    void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).catch((error: unknown) =>
+    void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).then(markCreated, (error: unknown) =>
       console.error("Could not duplicate the row", error),
     );
   };
@@ -98,12 +99,17 @@ function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close 
         <Copy className="size-3.5 text-muted" /> Duplicate
       </MenuItem>
       <MenuSeparator />
-      <MenuItem onClick={run(() => archiveRow(databaseId, doc, rowId))}>
+      <MenuItem onClick={run(() => exitThen(cardElement(rowId), () => archiveRow(databaseId, doc, rowId)))}>
         <Archive className="size-3.5 text-muted" /> Archive
       </MenuItem>
-      <MenuItem danger onClick={run(() => moveToTrash(rowId))}>
+      <MenuItem danger onClick={run(() => exitThen(cardElement(rowId), () => moveToTrash(rowId)))}>
         <Trash2 className="size-3.5" /> Delete
       </MenuItem>
     </div>
   );
+}
+
+/** The board card of a row, which closes before the row is archived or deleted. */
+function cardElement(rowId: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-board-card="${CSS.escape(rowId)}"]`);
 }

@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
 import { X } from "lucide-react";
+import { MOTION, usePresence } from "../../lib/motion";
 
 /**
  * Centered modal frame with a close button and no layout of its own. Escape and a
@@ -23,18 +24,26 @@ export function Modal({
 }) {
   const { refs, context } = useFloating({ open, onOpenChange: (next) => !next && onClose() });
   const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "mousedown" }), useRole(context, { role: "dialog" })]);
-  if (!open) return null;
+  const state = usePresence(open, MOTION.fast);
+  // While closing, the dialog keeps showing what it showed when it was open: callers often
+  // clear the data behind it at the same time.
+  const content = useRef<ReactNode>(null);
+  if (open) content.current = children;
+  if (!state) return null;
 
   return (
     <FloatingPortal>
-      <FloatingOverlay lockScroll className="z-50 grid place-items-center bg-black/45 p-6 backdrop-blur-[2px]">
+      {/* The blur stays fixed; only a tinted layer under the panel fades. */}
+      <FloatingOverlay lockScroll className={`z-50 grid place-items-center p-6 backdrop-blur-[2px] ${state === "closing" ? "pointer-events-none" : ""}`}>
+        <div aria-hidden data-state={state} className="m-backdrop absolute inset-0 bg-black/45" />
         <FloatingFocusManager context={context}>
           <div
             ref={refs.setFloating}
             {...getFloatingProps()}
             aria-label={label}
+            data-state={state}
             style={{ width: `min(${width}px, calc(100vw - 48px))` }}
-            className={`relative overflow-hidden rounded-[18px] border border-line-strong bg-panel text-fg shadow-[0_30px_80px_-30px_rgba(0,0,0,0.7)] ${className}`}
+            className={`m-dialog relative overflow-hidden rounded-[18px] border border-line-strong bg-panel text-fg shadow-[0_30px_80px_-30px_rgba(0,0,0,0.7)] ${className}`}
           >
             <button
               type="button"
@@ -44,7 +53,7 @@ export function Modal({
             >
               <X className="size-4" />
             </button>
-            {children}
+            {content.current}
           </div>
         </FloatingFocusManager>
       </FloatingOverlay>
@@ -80,7 +89,7 @@ export function PrimaryButton({ children, onClick, disabled }: { children: React
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="bg-accent-gradient inline-flex items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-on-accent shadow-[0_8px_20px_-10px_var(--accent)] disabled:opacity-50"
+      className="bg-accent-gradient m-press inline-flex items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-on-accent shadow-[0_8px_20px_-10px_var(--accent)] disabled:opacity-50"
     >
       {children}
     </button>

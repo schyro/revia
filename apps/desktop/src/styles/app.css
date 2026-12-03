@@ -216,6 +216,23 @@
   --page-width: none;
 }
 
+/* ---------- Motion ---------- */
+/* One timing set for the whole app (src/lib/motion.ts mirrors it for JS-driven motion).
+   Entries use --ease-out, exits are shorter and use --ease-in. Under Reduce motion
+   (<html data-motion="reduced">) --m-move is 0: keyframes multiply every distance, scale and
+   tilt by it, so nothing moves while short fades stay. */
+:root {
+  --motion-fast: 100ms;
+  --motion-base: 160ms;
+  --motion-slow: 200ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --m-move: 1;
+}
+[data-motion="reduced"] {
+  --m-move: 0;
+}
+
 @theme inline {
   --font-sans: "Inter Variable", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --color-bg: var(--bg);
@@ -322,11 +339,246 @@ body {
   scrollbar-color: var(--line-strong) transparent;
 }
 
-@keyframes peek-in {
+/* Hover colours ease in briefly; menu rows (data-menu-row) keep an instant hover. */
+@layer base {
+  :where(button, a[href], [role="button"]):not([data-menu-row]) {
+    transition-property: color, background-color, border-color, box-shadow, opacity;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out);
+  }
+}
+
+@keyframes m-fade-in {
   from {
-    transform: translateX(24px);
     opacity: 0;
   }
+}
+
+@keyframes m-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Popovers and submenus: --m-x/--m-y is the offset towards the anchor, --m-scale the start scale. */
+@keyframes m-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--m-x, 0px) * var(--m-move)), calc(var(--m-y, 0px) * var(--m-move)))
+      scale(calc(1 - (1 - var(--m-scale, 1)) * var(--m-move)));
+  }
+}
+
+.m-popover[data-state="open"] {
+  animation: m-pop-in var(--motion-base) var(--ease-out);
+}
+.m-popover[data-state="closing"],
+.m-dialog[data-state="closing"],
+.m-switcher[data-state="closing"],
+.m-backdrop[data-state="closing"] {
+  animation: m-fade-out var(--motion-fast) var(--ease-in) forwards;
+  pointer-events: none;
+}
+/* A submenu closed because another one opened leaves at once. */
+.m-popover[data-state="closing"][data-skip-exit] {
+  display: none;
+}
+
+.m-backdrop[data-state="open"] {
+  animation: m-fade-in var(--motion-base) var(--ease-out);
+}
+.m-dialog[data-state="open"] {
+  --m-y: 8px;
+  --m-scale: 0.97;
+  animation: m-pop-in var(--motion-slow) var(--ease-out);
+}
+.m-switcher[data-state="open"] {
+  --m-y: -6px;
+  animation: m-pop-in var(--motion-base) var(--ease-out);
+}
+
+/* Row peek and view settings: slide in from the right, slide out shorter. */
+@keyframes peek-in {
+  from {
+    transform: translateX(calc(24px * var(--m-move)));
+    opacity: 0;
+  }
+}
+@keyframes peek-out {
+  to {
+    transform: translateX(calc(16px * var(--m-move)));
+    opacity: 0;
+  }
+}
+.m-peek[data-state="open"] {
+  animation: peek-in var(--motion-slow) var(--ease-out);
+}
+.m-peek[data-state="closing"] {
+  animation: peek-out var(--motion-base) var(--ease-in) forwards;
+  pointer-events: none;
+}
+
+/* Tree branches and sidebar sections: rows grow from 0fr to 1fr (height to auto). */
+.m-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--motion-slow) var(--ease-out),
+    opacity var(--motion-slow) var(--ease-out);
+}
+/* Clips the content while the row is shorter than it; the margin keeps drop lines and focus
+   rings at the edges visible. */
+.m-collapse > * {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 2px;
+}
+.m-collapse[data-state="closing"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--ease-in);
+}
+@starting-style {
+  .m-collapse[data-state="open"][data-enter] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+[data-motion="reduced"] .m-collapse {
+  grid-template-rows: 1fr;
+  transition-property: opacity;
+}
+@starting-style {
+  [data-motion="reduced"] .m-collapse[data-state="open"][data-enter] {
+    grid-template-rows: 1fr;
+  }
+}
+
+/* Expand chevrons turn with the same curve and length as the branch. */
+.m-chevron {
+  transition: rotate var(--motion-slow) var(--ease-out);
+}
+.m-chevron:not([data-open]) {
+  transition: rotate var(--motion-base) var(--ease-in);
+}
+[data-motion="reduced"] .m-chevron {
+  transition: none;
+}
+
+/* Page tree drop line and the tint on a row that was just moved. */
+@keyframes m-drop-line {
+  from {
+    opacity: 0;
+    transform: scaleX(calc(1 - 0.6 * var(--m-move)));
+  }
+}
+.m-drop-line {
+  animation: m-drop-line var(--motion-fast) var(--ease-out);
+}
+@keyframes m-flash {
+  from {
+    background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+.m-flash {
+  animation: m-flash 600ms var(--ease-in);
+}
+
+/* A board card being dragged lifts: tilt, 103% and a deeper shadow. */
+.m-lifted {
+  transform: rotate(1.5deg) scale(1.03);
+  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.55);
+  animation: m-lift var(--motion-base) var(--ease-out);
+}
+@keyframes m-lift {
+  from {
+    transform: rotate(calc(1.5deg * (1 - var(--m-move)))) scale(calc(1.03 - 0.03 * var(--m-move)));
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  }
+}
+
+/* Primary buttons and checkboxes press in while held. */
+.m-press {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-out);
+}
+.m-press:active:not(:disabled) {
+  transform: scale(calc(1 - 0.03 * var(--m-move)));
+}
+.m-press-box:active:not(:disabled) {
+  transform: scale(calc(1 - 0.1 * var(--m-move)));
+}
+
+/* Checkbox tick: an SVG stroke drawn over 160ms (pathLength="1"). */
+@keyframes m-tick-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.m-tick {
+  stroke-dasharray: 1;
+  animation: m-tick-draw var(--motion-base) var(--ease-out);
+}
+
+/* Settings Segmented: one pill slides to the selected option. */
+.m-pill {
+  transition:
+    translate var(--motion-slow) var(--ease-out),
+    width var(--motion-slow) var(--ease-out);
+}
+[data-motion="reduced"] .m-pill {
+  transition: none;
+}
+
+/* Sidebar hide and show: the wrapper's width slides, the sidebar keeps its own width. */
+.m-sidebar-slide {
+  overflow: hidden;
+  transition: width var(--motion-slow) var(--ease-out);
+}
+[data-motion="reduced"] .m-sidebar-slide {
+  transition: none;
+}
+
+@keyframes m-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(8px * var(--m-move)));
+  }
+}
+.m-rise-in {
+  animation: m-rise-in var(--motion-slow) var(--ease-out);
+}
+
+/* Page navigation: only the page area takes part; sidebar and title bar stay still. */
+@keyframes m-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(4px * var(--m-move)));
+  }
+}
+html:active-view-transition-type(page) [data-page-area] {
+  view-transition-name: page;
+}
+html:active-view-transition-type(page)::view-transition-old(root),
+html:active-view-transition-type(page)::view-transition-new(root),
+html:active-view-transition-type(page)::view-transition-group(page) {
+  animation: none;
+}
+html:active-view-transition-type(page)::view-transition-old(page) {
+  animation: none;
+  opacity: 0;
+}
+html:active-view-transition-type(page)::view-transition-new(page) {
+  animation: m-page-in var(--motion-base) var(--ease-out);
+}
+
+/* Theme or light/dark change: a 240ms cross-fade of the whole window. */
+html:active-view-transition-type(theme)::view-transition-old(root),
+html:active-view-transition-type(theme)::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-out);
 }
 
 @utility text-gradient {

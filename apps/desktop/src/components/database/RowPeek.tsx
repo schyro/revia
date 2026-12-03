@@ -19,12 +19,15 @@ export function RowPeek({
   doc,
   properties,
   values,
+  closing = false,
   onClose,
 }: {
   rowId: string;
   doc: Y.Doc;
   properties: PropertyDefinition[];
   values: Record<string, unknown>;
+  /** True while the panel slides out after closing. */
+  closing?: boolean;
   onClose: () => void;
 }) {
   const navigate = useNavigate();
@@ -52,7 +55,8 @@ export function RowPeek({
     <aside
       ref={asideRef}
       aria-label="Row details"
-      className="fixed inset-y-0 right-0 z-40 flex w-[min(600px,62vw)] animate-[peek-in_180ms_cubic-bezier(0.2,0,0,1)] flex-col border-l border-line-strong bg-panel shadow-[-24px_0_60px_-30px_rgba(0,0,0,0.6)]"
+      data-state={closing ? "closing" : "open"}
+      className="m-peek fixed inset-y-0 right-0 z-40 flex w-[min(600px,62vw)] flex-col border-l border-line-strong bg-panel shadow-[-24px_0_60px_-30px_rgba(0,0,0,0.6)]"
     >
       {/* The panel reaches the window's top edge, so its bar is a drag region that clears the window controls. */}
       <div data-tauri-drag-region className={`flex h-12 shrink-0 items-center gap-1 border-b border-line px-3 ${windowControlsInset}`}>

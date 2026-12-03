@@ -8,6 +8,7 @@ import { indexScope } from "../lib/search-index";
 import { searchPages, type SearchResult } from "../lib/search";
 import { ancestorsOf, usePages } from "../lib/workspace";
 import { PageIcon } from "./PageIcon";
+import { MOTION, usePresence, type PresenceState } from "../lib/motion";
 
 const OPEN_EVENT = "revia:open-quick-switcher";
 const RECENT_SHOWN = 8;
@@ -57,13 +58,14 @@ export function QuickSwitcher() {
   }, []);
 
   const close = useCallback(() => setOpen(false), []);
-  if (!open) return null;
-  return <Panel pages={pages} focusTick={focusTick} onClose={close} />;
+  const state = usePresence(open, MOTION.fast);
+  if (!state) return null;
+  return <Panel state={state} pages={pages} focusTick={focusTick} onClose={close} />;
 }
 
-function Panel({ pages, focusTick, onClose }: { pages: PageMeta[]; focusTick: number; onClose: () => void }) {
+function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pages: PageMeta[]; focusTick: number; onClose: () => void }) {
   const navigate = useNavigate();
-  const { refs, context } = useFloating({ open: true, onOpenChange: (next) => !next && onClose() });
+  const { refs, context } = useFloating({ open: state === "open", onOpenChange: (next) => !next && onClose() });
   const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "mousedown" }), useRole(context, { role: "dialog" })]);
 
   const [query, setQuery] = useState("");
@@ -142,13 +144,18 @@ function Panel({ pages, focusTick, onClose }: { pages: PageMeta[]; focusTick: nu
 
   return (
     <FloatingPortal>
-      <FloatingOverlay lockScroll className="z-50 flex justify-center bg-black/40 px-6 pt-[12vh] backdrop-blur-[2px]">
+      <FloatingOverlay
+        lockScroll
+        className={`z-50 flex justify-center px-6 pt-[12vh] backdrop-blur-[2px] ${state === "closing" ? "pointer-events-none" : ""}`}
+      >
+        <div aria-hidden data-state={state} className="m-backdrop absolute inset-0 bg-black/40" />
         <FloatingFocusManager context={context} initialFocus={inputRef}>
           <div
             ref={refs.setFloating}
             {...getFloatingProps({ onKeyDown })}
             aria-label="Search pages"
-            className="flex h-fit max-h-[70vh] w-[640px] max-w-full flex-col overflow-hidden rounded-[14px] border border-line-strong bg-panel text-fg shadow-[0_30px_80px_-30px_rgba(0,0,0,0.7)]"
+            data-state={state}
+            className="m-switcher relative flex h-fit max-h-[70vh] w-[640px] max-w-full flex-col overflow-hidden rounded-[14px] border border-line-strong bg-panel text-fg shadow-[0_30px_80px_-30px_rgba(0,0,0,0.7)]"
           >
             <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
               <Search className="size-4 shrink-0 text-faint" />

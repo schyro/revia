@@ -13,6 +13,8 @@ import { IconPicker } from "./IconPicker";
 import { PageIcon } from "./PageIcon";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "./ui/Popover";
+import { Collapse } from "./ui/Collapse";
+import { exitThen, flash, markCreated, useFlashing, useGrowIn } from "../lib/motion";
 
 type DropPosition = "before" | "inside" | "after";
 
@@ -45,6 +47,9 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const [renaming, setRenaming] = useState(false);
   const [askDuplicate, setAskDuplicate] = useState(false);
   const menuHandle = useRef<PopoverHandle>(null);
+  const itemRef = useRef<HTMLLIElement>(null);
+  useGrowIn(page.id, itemRef);
+  const flashing = useFlashing(page.id);
   const [favorite, toggleFavorite] = useFavorite(page.id);
   const isDatabase = page.kind === "database";
   const isFolder = page.folder === true;
@@ -56,14 +61,16 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const open = () => (isFolder ? expand(!expanded) : void navigate({ to: "/p/$pageId", params: { pageId: page.id } }));
 
   const addChild = () => {
-    const id = undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() }));
+    const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() })));
     expand(true);
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
   const addFolder = () => {
-    undoableTree(() =>
-      createPage(workspaceDoc, { title: "New folder", parentId: page.id, kind: "page", folder: true, createdBy: currentUserId() }),
+    markCreated(
+      undoableTree(() =>
+        createPage(workspaceDoc, { title: "New folder", parentId: page.id, kind: "page", folder: true, createdBy: currentUserId() }),
+      ),
     );
     expand(true);
   };
@@ -74,14 +81,15 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
     if (next !== page.title) undoableTree(() => updatePage(workspaceDoc, page.id, { title: next }));
   };
 
+  // The row closes first, then the change is written.
   const archive = () => {
-    undoableTree(() => updatePage(workspaceDoc, page.id, { archived: true }));
     if (active) void navigate({ to: "/" });
+    exitThen(itemRef.current, () => undoableTree(() => updatePage(workspaceDoc, page.id, { archived: true })));
   };
 
   const trash = () => {
-    moveToTrash(page.id);
     if (active) void navigate({ to: "/" });
+    exitThen(itemRef.current, () => moveToTrash(page.id));
   };
 
   const saveTemplate = () => {
@@ -93,7 +101,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const duplicate = (includeSubpages: boolean) => {
     setAskDuplicate(false);
     void duplicatePage(page.id, { includeSubpages })
-      .then((id) => navigate({ to: "/p/$pageId", params: { pageId: id } }))
+      .then((id) => navigate({ to: "/p/$pageId", params: { pageId: markCreated(id) } }))
       .catch((error: unknown) => console.error("Could not duplicate the page", error));
   };
 
@@ -125,10 +133,11 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         }),
       );
     }
+    flash(draggedId);
   };
 
   return (
-    <li>
+    <li ref={itemRef}>
       <div
         role="treeitem"
         aria-expanded={children.length > 0 ? expanded : undefined}
@@ -153,10 +162,10 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         style={{ paddingLeft: 6 + depth * 14 }}
         className={`group relative flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 text-[13.5px] select-none ${
           active ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
-        } ${drop === "inside" ? "ring-1 ring-accent ring-inset" : ""}`}
+        } ${drop === "inside" ? "ring-1 ring-accent ring-inset" : ""} ${flashing ? "m-flash" : ""}`}
       >
-        {drop === "before" && <span className="absolute inset-x-2 -top-px h-0.5 rounded bg-accent" />}
-        {drop === "after" && <span className="absolute inset-x-2 -bottom-px h-0.5 rounded bg-accent" />}
+        {drop === "before" && <span className="m-drop-line absolute inset-x-2 -top-px h-0.5 rounded bg-accent" />}
+        {drop === "after" && <span className="m-drop-line absolute inset-x-2 -bottom-px h-0.5 rounded bg-accent" />}
 
         <button
           type="button"
@@ -168,7 +177,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           }}
           className="grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-hover hover:text-fg disabled:invisible"
         >
-          <ChevronRight className={`size-3.5 transition-transform ${expanded ? "rotate-90" : ""}`} />
+          <ChevronRight data-open={expanded || undefined} className={`m-chevron size-3.5 ${expanded ? "rotate-90" : ""}`} />
         </button>
         <Popover
           placement="bottom-start"
@@ -316,8 +325,8 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         </div>
       </Dialog>
 
-      {expanded &&
-        (children.length > 0 ? (
+      <Collapse open={expanded}>
+        {children.length > 0 ? (
           <ul className="flex flex-col gap-px">
             {children.map((child) => (
               <TreeNode key={child.id} page={child} pages={pages} depth={depth + 1} />
@@ -327,7 +336,8 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           <p className="py-1 text-[12.5px] text-faint" style={{ paddingLeft: 34 + depth * 14 }}>
             {isFolder ? "Empty folder" : "No pages inside"}
           </p>
-        ))}
+        )}
+      </Collapse>
     </li>
   );
 }

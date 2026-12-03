@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import type * as Y from "yjs";
 import {
   closestCenter,
@@ -33,6 +33,7 @@ import {
   type SelectOption,
 } from "@revia/core";
 import { createRow, filterPrefill, queryViewRows, type Row } from "../../lib/database";
+import { MOTION, markCreated, reducedMotion, useGrowIn, useReducedMotion } from "../../lib/motion";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
 import { openContextMenu, Popover, type PopoverHandle } from "../ui/Popover";
@@ -109,6 +110,7 @@ export function BoardView({
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const pointer = useRef({ x: 0, y: 0 });
+  useCardSlides(boardRef, rows.some((r) => r.page.id === activeId) ? activeId : null);
   const groupBy = properties.find((p) => p.id === view.groupBy && isOptionType(p.type) && p.type !== "multiSelect");
 
   if (!groupBy) {
@@ -223,11 +225,13 @@ export function BoardView({
 
   const addCard = (column: Column) => {
     const last = column.rows[column.rows.length - 1];
-    const id = undoableRows(databaseId, doc, () =>
-      createRow(databaseId, doc, {
-        afterId: last?.page.id ?? null,
-        values: { ...filterPrefill(view, properties), ...(column.option ? { [groupBy.id]: column.option.id } : {}) },
-      }),
+    const id = markCreated(
+      undoableRows(databaseId, doc, () =>
+        createRow(databaseId, doc, {
+          afterId: last?.page.id ?? null,
+          values: { ...filterPrefill(view, properties), ...(column.option ? { [groupBy.id]: column.option.id } : {}) },
+        }),
+      ),
     );
     onOpen(id);
   };
@@ -306,6 +310,43 @@ export function BoardView({
 
 const noShift: SortingStrategy = () => null;
 
+/**
+ * While a card is dragged, the other cards jump to their new place in preview order; this
+ * slides them there from where they were (FLIP, 200ms, transform only). Positions are
+ * relative to the board's content, so auto-scrolling during the drag moves nothing, and they
+ * leave out a running slide, which `dropTargetAt` also subtracts.
+ */
+function useCardSlides(boardRef: RefObject<HTMLDivElement | null>, draggedCardId: string | null) {
+  const layout = useRef(new Map<string, { x: number; y: number }>());
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const origin = board.getBoundingClientRect();
+    const next = new Map<string, { x: number; y: number }>();
+    for (const card of board.querySelectorAll<HTMLElement>("[data-board-card]")) {
+      const id = card.dataset.boardCard!;
+      const rect = card.getBoundingClientRect();
+      const slide = new DOMMatrix(getComputedStyle(card).transform);
+      const x = rect.left - origin.left + board.scrollLeft - slide.m41;
+      const y = rect.top - origin.top + board.scrollTop - slide.m42;
+      next.set(id, { x, y });
+      const before = layout.current.get(id);
+      if (!draggedCardId || id === draggedCardId || !before || reducedMotion()) continue;
+      // Where the card is drawn now, relative to its new place.
+      const dx = before.x - x + slide.m41;
+      const dy = before.y - y + slide.m42;
+      if (Math.abs(before.x - x) < 0.5 && Math.abs(before.y - y) < 0.5) continue;
+      for (const running of card.getAnimations()) if (running.id === "card-slide") running.cancel();
+      const animation = card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+        duration: MOTION.slow,
+        easing: MOTION.easeOut,
+      });
+      animation.id = "card-slide";
+    }
+    layout.current = next;
+  });
+}
+
 /** The "No X" column: a drop target for cards, not reorderable. */
 function StaticColumn({
   column,
@@ -345,9 +386,11 @@ function SortableColumn({
   children: ReactNode;
 }) {
   const menuHandle = useRef<PopoverHandle>(null);
+  const reduced = useReducedMotion();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: column.key,
     data: { type: "column" },
+    transition: reduced ? null : { duration: MOTION.slow, easing: MOTION.easeOut },
   });
   return (
     <ColumnShell
@@ -499,6 +542,8 @@ function SortableCard({
 }) {
   const [renaming, setRenaming] = useState(false);
   const menuHandle = useRef<PopoverHandle>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  useGrowIn(row.page.id, cardRef);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.page.id,
     disabled: renaming,
@@ -512,7 +557,10 @@ function SortableCard({
 
   return (
     <div
-      ref={setNodeRef}
+      ref={(node) => {
+        setNodeRef(node);
+        cardRef.current = node;
+      }}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       // While dragged, this is the preview of where the card will land.
       className={`group/card relative ${
@@ -588,7 +636,7 @@ function Card({
       className={`cursor-pointer rounded-[10px] border border-line px-3 py-2.5 transition-colors hover:border-line-strong ${
         tint ? "bg-[color-mix(in_srgb,var(--c)_10%,var(--panel-2))]" : "bg-panel-2"
       } ${
-        lifted ? "rotate-[1.5deg] border-line-strong shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)]" : ""
+        lifted ? "m-lifted border-line-strong" : ""
       }`}
     >
       <div className="flex items-start gap-1.5 pr-6 text-[13.5px] leading-snug font-medium">

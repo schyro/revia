@@ -7,6 +7,7 @@ import { duplicateRow } from "../../lib/templates";
 import { moveToTrash } from "../../lib/trash";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
+import { exitThen, markCreated, useGrowIn } from "../../lib/motion";
 import { PageIcon } from "../PageIcon";
 import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "../ui/Popover";
 import { propertyTypeMeta } from "./meta";
@@ -73,8 +74,10 @@ export function TableView({
         <button
           type="button"
           onClick={() =>
-            undoableRows(databaseId, doc, () =>
-              createRow(databaseId, doc, { afterId: last?.page.id ?? null, values: filterPrefill(view, properties) }),
+            markCreated(
+              undoableRows(databaseId, doc, () =>
+                createRow(databaseId, doc, { afterId: last?.page.id ?? null, values: filterPrefill(view, properties) }),
+              ),
             )
           }
           className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
@@ -103,9 +106,13 @@ function TableRow({
 }) {
   const menuHandle = useRef<PopoverHandle>(null);
   const openMenu = openContextMenu(menuHandle);
+  const rowRef = useRef<HTMLDivElement>(null);
+  useGrowIn(row.page.id, rowRef);
 
   return (
     <div
+      ref={rowRef}
+      data-table-row={row.page.id}
       role="row"
       className="group grid border-b border-line hover:bg-hover/50"
       style={{ gridTemplateColumns: columns }}
@@ -167,7 +174,7 @@ function RowMenu({
   const rowId = row.page.id;
 
   const duplicate = () => {
-    void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).catch((error: unknown) =>
+    void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).then(markCreated, (error: unknown) =>
       console.error("Could not duplicate the row", error),
     );
   };
@@ -206,10 +213,10 @@ function RowMenu({
               <Copy className="size-3.5 text-muted" /> Duplicate
             </MenuItem>
             <MenuSeparator />
-            <MenuItem onClick={run(() => archiveRow(databaseId, doc, rowId))}>
+            <MenuItem onClick={run(() => exitThen(rowElement(rowId), () => archiveRow(databaseId, doc, rowId)))}>
               <Archive className="size-3.5 text-muted" /> Archive
             </MenuItem>
-            <MenuItem danger onClick={run(() => moveToTrash(rowId))}>
+            <MenuItem danger onClick={run(() => exitThen(rowElement(rowId), () => moveToTrash(rowId)))}>
               <Trash2 className="size-3.5" /> Delete
             </MenuItem>
           </div>
@@ -217,4 +224,9 @@ function RowMenu({
       }}
     </Popover>
   );
+}
+
+/** The table row of a row id, which closes before the row is archived or deleted. */
+function rowElement(rowId: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-table-row="${CSS.escape(rowId)}"]`);
 }

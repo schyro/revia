@@ -1,5 +1,14 @@
 import { Check } from "lucide-react";
-import { themes, useAppearance, type PageWidth, type TextSize, type ThemeId, type ThemePreference } from "../../lib/appearance";
+import {
+  changeTheme,
+  themes,
+  useAppearance,
+  type MotionPreference,
+  type PageWidth,
+  type TextSize,
+  type ThemeId,
+  type ThemePreference,
+} from "../../lib/appearance";
 import { Segmented, SettingRow, SettingsHeading } from "./controls";
 
 const textSizes = [
@@ -13,13 +22,20 @@ const pageWidths = [
   { value: "full", label: "Full width" },
 ] as const satisfies readonly { value: PageWidth; label: string }[];
 
+const motions = [
+  { value: "system", label: "System" },
+  { value: "reduced", label: "Reduced" },
+  { value: "full", label: "Full" },
+] as const satisfies readonly { value: MotionPreference; label: string }[];
+
 export function AppearanceSettings() {
   const theme = useAppearance((s) => s.theme);
-  const setTheme = useAppearance((s) => s.setTheme);
   const textSize = useAppearance((s) => s.textSize);
   const setTextSize = useAppearance((s) => s.setTextSize);
   const pageWidth = useAppearance((s) => s.pageWidth);
   const setPageWidth = useAppearance((s) => s.setPageWidth);
+  const motion = useAppearance((s) => s.motion);
+  const setMotion = useAppearance((s) => s.setMotion);
 
   return (
     <div>
@@ -28,9 +44,9 @@ export function AppearanceSettings() {
 
       <div className="mt-5 text-[14.5px] text-fg">Theme</div>
       <div role="radiogroup" aria-label="Theme" className="mt-2 grid grid-cols-3 gap-3">
-        <ThemeTile value="system" label="System" selected={theme === "system"} onSelect={setTheme} />
+        <ThemeTile value="system" label="System" selected={theme === "system"} onSelect={changeTheme} />
         {themes.map((t) => (
-          <ThemeTile key={t.id} value={t.id} label={t.name} selected={theme === t.id} onSelect={setTheme} />
+          <ThemeTile key={t.id} value={t.id} label={t.name} selected={theme === t.id} onSelect={changeTheme} />
         ))}
       </div>
       <p className="mt-2 text-[13px] text-faint">System switches between Daylight and Midnight with your OS setting.</p>
@@ -41,6 +57,9 @@ export function AppearanceSettings() {
         </SettingRow>
         <SettingRow label="Page width" description="Document pages. Boards always use the full width.">
           <Segmented label="Page width" value={pageWidth} options={pageWidths} onChange={setPageWidth} />
+        </SettingRow>
+        <SettingRow label="Motion" description="Reduced keeps short fades and drops movement. System follows Windows' animation setting.">
+          <Segmented label="Motion" value={motion} options={motions} onChange={setMotion} />
         </SettingRow>
       </div>
     </div>

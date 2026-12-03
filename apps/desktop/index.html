@@ -26,6 +26,9 @@
         root.mode = modes[theme];
         root.textSize = state.textSize === "small" || state.textSize === "large" ? state.textSize : "default";
         root.pageWidth = state.pageWidth === "full" ? "full" : "default";
+        var motion = state.motion === "reduced" || state.motion === "full" ? state.motion : "system";
+        if (motion === "system") motion = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "reduced" : "full";
+        root.motion = motion;
       })();
     </script>
   </head>
