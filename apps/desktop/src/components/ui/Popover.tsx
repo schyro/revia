@@ -69,9 +69,10 @@ export function Popover({
     open,
     onOpenChange: (next) => {
       // A click on the trigger anchors the menu to the trigger again.
-      if (next) {
+      // setPositionReference(null) would drop the anchor entirely, so point it back at the trigger.
+      if (next && atPoint) {
         setAtPoint(false);
-        refs.setPositionReference(null);
+        refs.setPositionReference(refs.domReference.current);
       }
       setOpen(next);
     },
