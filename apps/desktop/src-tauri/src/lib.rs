@@ -3,11 +3,22 @@ mod github;
 mod search;
 mod store;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
 use tauri::{AppHandle, Manager};
 use tauri_plugin_window_state::StateFlags;
 
 /// Launch argument the autostart entry passes, so a login start stays in the tray.
 const HIDDEN_ARG: &str = "--hidden";
+
+/// How long startup waits for `app_ready` before showing the window anyway, so a
+/// frontend that fails to load still leaves the user a window to look at.
+const READY_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Set once the window has been shown at startup. Later `app_ready` calls (a dev reload)
+/// must not bring back a window the user has since closed to the tray.
+static STARTUP_SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// Brings the main window back from the tray, the taskbar or behind other windows.
 fn show_main(app: &AppHandle) {
@@ -16,6 +27,25 @@ fn show_main(app: &AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
+}
+
+/// Shows the window for the first time, unless this is a start at login (which stays in
+/// the tray). Runs once per process.
+fn show_at_startup(app: &AppHandle) {
+    if STARTUP_SHOWN.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if !std::env::args().any(|arg| arg == HIDDEN_ARG) {
+        show_main(app);
+    }
+}
+
+/// Called by the frontend once its first frame is painted. The window is created hidden
+/// and shown only now: showing it earlier lets WebView2's default white background
+/// through before the page has drawn the theme.
+#[tauri::command]
+fn app_ready(app: AppHandle) {
+    show_at_startup(&app);
 }
 
 /// The tray icon: a left click opens the window, the menu offers Open and Quit. Closing
@@ -89,13 +119,17 @@ pub fn run() {
                 build_tray(app)?;
             }
             store::init(app)?;
-            // A start at login stays in the tray; any other start shows the window.
-            if !std::env::args().any(|arg| arg == HIDDEN_ARG) {
-                show_main(app.handle());
-            }
+            // The frontend shows the window through `app_ready` after its first paint.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(READY_TIMEOUT);
+                let app = handle.clone();
+                let _ = handle.run_on_main_thread(move || show_at_startup(&app));
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            app_ready,
             store::store_load,
             store::store_append,
             store::store_replace,

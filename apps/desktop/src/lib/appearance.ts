@@ -30,6 +30,9 @@ export type ThemePreference = "system" | ThemeId;
 export type TextSize = "small" | "default" | "large";
 /** Width of document pages. Boards and tables always use the full width. */
 export type PageWidth = "default" | "full";
+/** Zoom of the whole app window, applied through the webview (desktop app only). */
+export const appScales = [0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25] as const;
+export type AppScale = (typeof appScales)[number];
 /** Reduce motion: "system" follows the OS setting (prefers-reduced-motion). */
 export type MotionPreference = "system" | "reduced" | "full";
 
@@ -44,10 +47,12 @@ type AppearanceState = {
   textSize: TextSize;
   pageWidth: PageWidth;
   motion: MotionPreference;
+  scale: AppScale;
   setTheme: (theme: ThemePreference) => void;
   setTextSize: (textSize: TextSize) => void;
   setPageWidth: (pageWidth: PageWidth) => void;
   setMotion: (motion: MotionPreference) => void;
+  setScale: (scale: AppScale) => void;
 };
 
 const textSizes: readonly TextSize[] = ["small", "default", "large"];
@@ -72,15 +77,17 @@ export const useAppearance = create<AppearanceState>()(
       textSize: "default",
       pageWidth: "default",
       motion: "system",
+      scale: 1,
       setTheme: (theme) => set({ theme }),
       setTextSize: (textSize) => set({ textSize }),
       setPageWidth: (pageWidth) => set({ pageWidth }),
       setMotion: (motion) => set({ motion }),
+      setScale: (scale) => set({ scale }),
     }),
     {
       name: STORAGE_KEY,
       version: 1,
-      partialize: ({ theme, textSize, pageWidth, motion }) => ({ theme, textSize, pageWidth, motion }),
+      partialize: ({ theme, textSize, pageWidth, motion, scale }) => ({ theme, textSize, pageWidth, motion, scale }),
       // Values written by a newer or older version must not break the app.
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as Partial<Record<keyof AppearanceState, unknown>>;
@@ -90,6 +97,7 @@ export const useAppearance = create<AppearanceState>()(
           textSize: textSizes.includes(stored.textSize as TextSize) ? (stored.textSize as TextSize) : current.textSize,
           pageWidth: pageWidths.includes(stored.pageWidth as PageWidth) ? (stored.pageWidth as PageWidth) : current.pageWidth,
           motion: motions.includes(stored.motion as MotionPreference) ? (stored.motion as MotionPreference) : current.motion,
+          scale: appScales.includes(stored.scale as AppScale) ? (stored.scale as AppScale) : current.scale,
         };
       },
     },

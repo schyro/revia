@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { SettingsHeading } from "./controls";
 
 const isMac = /mac/i.test(navigator.platform);
@@ -23,6 +24,13 @@ const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
       { action: "Add or remove the open page from Favorites", keys: [[MOD, SHIFT, "F"]] },
       { action: "Undo", keys: [[MOD, "Z"]] },
       { action: "Redo", keys: [[MOD, "Y"], [MOD, SHIFT, "Z"]] },
+      // The app scale is the webview's zoom, which only the desktop app can set.
+      ...(isTauri()
+        ? [
+            { action: "Make the app larger or smaller", keys: [[MOD, "+"], [MOD, "−"]] },
+            { action: "Reset the app scale", keys: [[MOD, "0"]] },
+          ]
+        : []),
     ],
   },
   {

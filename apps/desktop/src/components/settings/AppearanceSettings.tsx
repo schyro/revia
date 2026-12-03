@@ -1,5 +1,8 @@
+import { useEffect, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { Check } from "lucide-react";
 import {
+  appScales,
   changeTheme,
   themes,
   useAppearance,
@@ -52,7 +55,12 @@ export function AppearanceSettings() {
       <p className="mt-2 text-[13px] text-faint">System switches between Daylight and Midnight with your OS setting.</p>
 
       <div className="mt-4 divide-y divide-line border-t border-line">
-        <SettingRow label="Text size" description="Page titles and text in the editor.">
+        {isTauri() && (
+          <SettingRow label="App scale" description="Size of the whole app. Ctrl + and Ctrl − change it too, Ctrl 0 resets it.">
+            <ScaleSlider />
+          </SettingRow>
+        )}
+        <SettingRow label="Text size" description="Page titles and text in the editor, on top of the app scale.">
           <Segmented label="Text size" value={textSize} options={textSizes} onChange={setTextSize} />
         </SettingRow>
         <SettingRow label="Page width" description="Document pages. Boards always use the full width.">
@@ -62,6 +70,41 @@ export function AppearanceSettings() {
           <Segmented label="Motion" value={motion} options={motions} onChange={setMotion} />
         </SettingRow>
       </div>
+    </div>
+  );
+}
+
+const percent = (scale: number) => `${Math.round(scale * 100)}%`;
+
+/**
+ * Picks the app scale. The zoom is applied when the drag or key press ends, not while
+ * dragging: zooming resizes the slider under the pointer, which would make it jump.
+ */
+function ScaleSlider() {
+  const scale = useAppearance((s) => s.scale);
+  const setScale = useAppearance((s) => s.setScale);
+  const [draft, setDraft] = useState<number>(appScales.indexOf(scale));
+  // Follows changes made elsewhere (Ctrl + / Ctrl −).
+  useEffect(() => setDraft(appScales.indexOf(scale)), [scale]);
+  const commit = () => setScale(appScales[draft]);
+
+  return (
+    <div className="flex items-center gap-3">
+      <input
+        type="range"
+        aria-label="App scale"
+        aria-valuetext={percent(appScales[draft])}
+        min={0}
+        max={appScales.length - 1}
+        step={1}
+        value={draft}
+        onChange={(event) => setDraft(Number(event.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        className="w-36 accent-[var(--accent)]"
+      />
+      <span className="w-10 text-right text-[13.5px] text-muted tabular-nums">{percent(appScales[draft])}</span>
     </div>
   );
 }

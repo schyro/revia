@@ -43,7 +43,8 @@ function isBlockedShortcut(event: KeyboardEvent): boolean {
   // downloads (J), history (H).
   if (["r", "p", "u", "s", "f", "g", "j", "h"].includes(key)) return true;
 
-  // Zoom: Ctrl +, -, 0, =.
+  // Browser zoom: Ctrl +, -, 0, =. In the desktop app these keys change the app scale
+  // instead (app-scale.ts).
   return ["+", "-", "=", "0", "_"].includes(event.key);
 }
 
