@@ -11,6 +11,7 @@ import { PresenceAvatars, SyncBadge } from "../components/SyncBadge";
 import { useDoc } from "../lib/docs";
 import { DatabaseContent } from "../components/database/DatabaseContent";
 import { PropertyList } from "../components/database/PropertyList";
+import { Backlinks } from "../components/Backlinks";
 import { Editor, type EditorHandle } from "../components/Editor";
 import { focusEditorOnBlankClick } from "../components/editor/blank-click";
 import { useDatabaseDoc, useDatabaseState } from "../lib/database";
@@ -175,6 +176,7 @@ function DocumentBody({ page, databaseId }: { page: PageMeta; databaseId: string
         <div ref={editorAreaRef} className="mt-4">
           {doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : null}
         </div>
+        <Backlinks pageId={page.id} />
       </div>
     </div>
   );
