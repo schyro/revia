@@ -1,4 +1,5 @@
 import { createReactInlineContentSpec } from "@blocknote/react";
+import { mentionConfig } from "./mention-config";
 import { useNavigate } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
 import { PageIcon } from "../PageIcon";
@@ -44,17 +45,7 @@ function PageMention({ id }: { id: string }) {
 
 /** Inline @mention of a person or a page. The props are read by `extractPageText` in `@revia/core`. */
 export const MentionSpec = createReactInlineContentSpec(
-  {
-    type: "mention",
-    propSchema: {
-      kind: { default: "person", values: ["person", "page"] },
-      id: { default: "" },
-      mentionId: { default: "" },
-      by: { default: "" },
-      at: { default: 0 },
-    },
-    content: "none",
-  } as const,
+  mentionConfig,
   {
     render: ({ inlineContent }) =>
       inlineContent.props.kind === "page" ? (
