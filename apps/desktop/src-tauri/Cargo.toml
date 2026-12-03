@@ -1,6 +1,6 @@
 [package]
 name = "revia"
-version = "0.5.0"
+version = "0.6.0"
 description = "Notion-like local-first notes and boards"
 authors = []
 edition = "2024"
