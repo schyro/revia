@@ -302,6 +302,8 @@ function FavoriteRow({ page }: { page: PageMeta }) {
           active ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
         }`}
       >
+        {/* Same slot as the page tree's expand chevron, so icons line up with Pages. */}
+        <span aria-hidden className="size-5 shrink-0" />
         <span className="grid size-5 shrink-0 place-items-center">
           <PageIcon page={page} />
         </span>
@@ -338,7 +340,7 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
 
   return (
     <div className="mt-4">
-      <div className="flex items-center justify-between pr-1 pl-2">
+      <div className="flex items-center justify-between pr-1 pl-1">
         <button
           type="button"
           aria-expanded={expanded}
