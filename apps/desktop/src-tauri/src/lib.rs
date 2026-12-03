@@ -21,6 +21,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
+        // Restores size, position and maximized state. The window is created hidden
+        // (tauri.conf.json) and the plugin shows it once the state is applied.
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(github::AuthState::new())
         .setup(|app| {
             // Release builds get `plugins.updater` (public key, endpoint) from CI through
