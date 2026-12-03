@@ -3,10 +3,13 @@ import type * as Y from "yjs";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
-  assignedDueRows,
+  assignedOpenRows,
   assignedRows,
   readPages,
   hiddenTreeIds,
+  inactiveTreeIds,
+  templateTreeIds,
+  type AssignedOpenRow,
   type PageMention,
   type PageMeta,
   type RowAssignmentEntry,
@@ -29,7 +32,9 @@ const CLOCK_MS = 60_000;
 const DUE_DEBOUNCE_MS = 1500;
 
 export type MentionEntry = { mentionId: string; pageId: string; by: string; at: number };
-export type DueEntry = { rowId: string; databaseId: string; date: string };
+/** An open row assigned to the user. `date` is null without a due date. */
+export type TaskEntry = { rowId: string; databaseId: string; date: string | null };
+export type DueEntry = TaskEntry & { date: string };
 /** A person value of a row that lists the user, with who last added someone to it. */
 export type AssignEntry = { rowId: string; databaseId: string; propertyId: string; by: string; at: number };
 
@@ -37,7 +42,8 @@ type Box = {
   /** When this inbox was first used; older mentions and due dates do not notify. */
   since: number;
   mentions: Record<string, MentionEntry[]>;
-  due: Record<string, DueEntry[]>;
+  /** Per database id: every open assigned row, also undated ones (for My tasks). */
+  due: Record<string, TaskEntry[]>;
   /** Per database id. Missing in boxes persisted before assignments existed. */
   assigned: Record<string, AssignEntry[]>;
   read: Record<string, true>;
@@ -135,7 +141,7 @@ function recordMentions(pageId: string, mentions: PageMention[]) {
   }
 }
 
-function recordDue(databaseId: string, rows: { rowId: string; date: string }[]) {
+function recordTasks(databaseId: string, rows: AssignedOpenRow[]) {
   const key = boxKey();
   if (!key) return;
   useInboxStore.getState().update(key, (box) => {
@@ -175,7 +181,7 @@ function attachDatabaseTracker(name: string, doc: Y.Doc): (() => void) | void {
   const run = () => {
     timer = undefined;
     recordAssigned(databaseId, assignedRows(doc, String(me.id)));
-    recordDue(databaseId, assignedDueRows(doc, String(me.id)));
+    recordTasks(databaseId, assignedOpenRows(doc, String(me.id)));
   };
   const onUpdate = () => {
     window.clearTimeout(timer);
@@ -205,6 +211,8 @@ function liveRowIds(): Set<string> {
   return new Set(pages.filter((p) => !p.archived && !hidden.has(p.id)).map((p) => p.id));
 }
 
+const isDated = (entry: TaskEntry): entry is DueEntry => entry.date !== null;
+
 /** Sends one OS notification per assigned row on its due day (from 09:00), once. */
 export function checkReminders(now = new Date()) {
   const key = boxKey();
@@ -216,7 +224,7 @@ export function checkReminders(now = new Date()) {
   const sinceDay = localDate(new Date(box.since));
   const live = liveRowIds();
   const due: DueEntry[] = [];
-  for (const entry of Object.values(box.due).flat()) {
+  for (const entry of Object.values(box.due).flat().filter(isDated)) {
     const k = dueKey(entry);
     if (box.notified[k] || box.dismissed[k] || !live.has(entry.rowId)) continue;
     // Do not notify for due dates that passed before the inbox existed.
@@ -340,6 +348,7 @@ export function useInbox(): { items: InboxItem[]; unread: number } {
   );
   const due: InboxItem[] = Object.values(box.due)
     .flat()
+    .filter(isDated)
     .filter((d) => d.date <= today && !box.dismissed[dueKey(d)])
     .flatMap((d) => {
       const page = byId.get(d.rowId);
@@ -358,6 +367,31 @@ function useBoxKey(): string | null {
   const [key, setKey] = useState(boxKey);
   useEffect(() => setKey(boxKey()), []);
   return key;
+}
+
+export type Task = { page: PageMeta; databaseId: string; title: string; date: string | null };
+
+/**
+ * Open rows assigned to the signed-in user across the teamspace's databases, as last seen
+ * in each loaded database doc. Rows that are archived, trashed or templates (themselves or
+ * through a parent) are left out.
+ */
+export function useMyTasks(): { tasks: Task[]; today: string } {
+  const pages = usePages();
+  const key = useBoxKey();
+  const stored = useInboxStore((s) => (key ? s.boxes[key] : undefined));
+  const today = useToday();
+  if (!stored) return { tasks: [], today };
+
+  const hidden = new Set([...inactiveTreeIds(pages), ...templateTreeIds(pages)]);
+  const byId = new Map(pages.map((p) => [p.id, p]));
+  const tasks = Object.values(stored.due)
+    .flat()
+    .flatMap(({ rowId, databaseId, date }) => {
+      const page = byId.get(rowId);
+      return page && !hidden.has(rowId) ? [{ page, databaseId, title: page.title || "Untitled", date }] : [];
+    });
+  return { tasks, today };
 }
 
 function useToday(): string {

@@ -4,12 +4,13 @@ import {
   addOption,
   addProperty,
   initDatabase,
+  moveRow,
   readProperties,
   setDueProperty,
   setValue,
   updateProperty,
 } from "./database";
-import { assignedDueRows, isRowComplete, resolveDueProperty } from "./reminders";
+import { assignedDueRows, assignedOpenRows, dueBucket, groupByDue, isRowComplete, resolveDueProperty } from "./reminders";
 import type { PropertyDefinition } from "./schema";
 
 const def = (id: string, name: string, type: PropertyDefinition["type"], rank: string): PropertyDefinition =>
@@ -143,5 +144,79 @@ describe("assignedDueRows", () => {
     setValue(doc, "r1", due.id, "2026-12-01");
     setValue(doc, "r1", status.id, id);
     expect(assignedDueRows(doc, "42")).toHaveLength(1);
+  });
+});
+
+describe("assignedOpenRows", () => {
+  function setup() {
+    const doc = new Y.Doc();
+    initDatabase(doc, { template: "kanban" });
+    const who = addProperty(doc, { name: "Who", type: "person" });
+    const status = readProperties(doc).find((p) => p.type === "status")!;
+    const due = readProperties(doc).find((p) => p.type === "date")!;
+    return { doc, who, status, due };
+  }
+
+  it("keeps undated rows, sorted after dated ones, and drops complete or foreign rows", () => {
+    const { doc, who, status, due } = setup();
+    const row = (id: string, user: string, date?: string, option?: string) => {
+      moveRow(doc, id, {});
+      setValue(doc, id, who, [user]);
+      if (date) setValue(doc, id, due.id, date);
+      if (option) setValue(doc, id, status.id, option);
+    };
+    row("undated", "1");
+    row("dated", "1", "2026-06-20");
+    row("done", "1", "2026-06-10", status.options!.find((o) => o.complete)!.id);
+    row("other", "2", "2026-06-10");
+
+    expect(assignedOpenRows(doc, "1")).toEqual([
+      { rowId: "dated", date: "2026-06-20" },
+      { rowId: "undated", date: null },
+    ]);
+    expect(assignedDueRows(doc, "1")).toEqual([{ rowId: "dated", date: "2026-06-20" }]);
+  });
+
+  it("lists rows as undated when reminders are off", () => {
+    const { doc, who, due } = setup();
+    moveRow(doc, "a", {});
+    setValue(doc, "a", who, ["1"]);
+    setValue(doc, "a", due.id, "2026-06-20");
+    setDueProperty(doc, null);
+    expect(assignedOpenRows(doc, "1")).toEqual([{ rowId: "a", date: null }]);
+    expect(assignedDueRows(doc, "1")).toEqual([]);
+  });
+});
+
+describe("grouping by due date", () => {
+  // 2026-06-17 is a Wednesday; its week ends on Sunday 2026-06-21.
+  const today = "2026-06-17";
+
+  it("splits at today and the coming Sunday", () => {
+    expect(dueBucket("2026-06-16", today)).toBe("overdue");
+    expect(dueBucket(today, today)).toBe("today");
+    expect(dueBucket("2026-06-18", today)).toBe("thisWeek");
+    expect(dueBucket("2026-06-21", today)).toBe("thisWeek");
+    expect(dueBucket("2026-06-22", today)).toBe("later");
+    expect(dueBucket(null, today)).toBe("noDate");
+  });
+  it("has nothing left in the week on a Sunday", () => {
+    expect(dueBucket("2026-06-22", "2026-06-21")).toBe("later");
+  });
+  it("crosses month and year ends", () => {
+    expect(dueBucket("2027-01-03", "2026-12-30")).toBe("thisWeek");
+    expect(dueBucket("2027-01-04", "2026-12-30")).toBe("later");
+  });
+  it("orders groups and sorts by date, then title", () => {
+    const task = (title: string, date: string | null) => ({ title, date });
+    const groups = groupByDue(
+      [task("n", null), task("b", "2026-06-10"), task("z", "2026-06-01"), task("a", "2026-06-10"), task("t", today)],
+      today,
+    );
+    expect(groups.map((g) => [g.bucket, g.tasks.map((t) => t.title)])).toEqual([
+      ["overdue", ["z", "a", "b"]],
+      ["today", ["t"]],
+      ["noDate", ["n"]],
+    ]);
   });
 });

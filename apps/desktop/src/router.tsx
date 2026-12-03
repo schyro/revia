@@ -3,6 +3,7 @@ import { AppLayout } from "./components/AppLayout";
 import { HomePage } from "./routes/HomePage";
 import { PagePage } from "./routes/PagePage";
 import { ArchivePage, TrashPage } from "./routes/BinPages";
+import { MyTasksPage } from "./routes/MyTasksPage";
 
 const rootRoute = createRootRoute({ component: AppLayout });
 
@@ -10,12 +11,14 @@ const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", comp
 
 const pageRoute = createRoute({ getParentRoute: () => rootRoute, path: "/p/$pageId", component: PagePage });
 
+const tasksRoute = createRoute({ getParentRoute: () => rootRoute, path: "/tasks", component: MyTasksPage });
+
 const archiveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/archive", component: ArchivePage });
 
 const trashRoute = createRoute({ getParentRoute: () => rootRoute, path: "/trash", component: TrashPage });
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([homeRoute, pageRoute, archiveRoute, trashRoute]),
+  routeTree: rootRoute.addChildren([homeRoute, pageRoute, tasksRoute, archiveRoute, trashRoute]),
   // Hash history works the same in the browser and under Tauri's custom protocol.
   history: createHashHistory(),
   // Opening another page fades the page area in (app.css); the first load does not animate.

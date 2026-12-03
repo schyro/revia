@@ -43,28 +43,75 @@ function isValidDate(value: unknown): value is string {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
+/** A row assigned to someone that still needs work. `date` is null without a valid due date. */
+export type AssignedOpenRow = { rowId: string; date: string | null };
+
+const compareIds = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 /**
- * Rows assigned to `userId` (listed in any person property) that have a valid date in the
- * database's due property and are not complete. Sorted by date, then row id.
+ * Rows assigned to `userId` (listed in any person property) that are not complete, with
+ * their date in the database's due property. Sorted by date (undated last), then row id.
  */
-export function assignedDueRows(doc: Y.Doc, userId: string): { rowId: string; date: string }[] {
+export function assignedOpenRows(doc: Y.Doc, userId: string): AssignedOpenRow[] {
   const properties = readProperties(doc);
-  const due = resolveDueProperty(properties, readDatabaseSettings(doc));
-  if (!due) return [];
   const people = properties.filter((p) => p.type === "person");
   if (people.length === 0) return [];
-  const result: { rowId: string; date: string }[] = [];
+  const due = resolveDueProperty(properties, readDatabaseSettings(doc));
+  const result: AssignedOpenRow[] = [];
   for (const [rowId, row] of readRows(doc)) {
     const assigned = people.some((p) => {
       const value = readValue(p, row.values[p.id]);
       return Array.isArray(value) && value.includes(userId);
     });
-    if (!assigned) continue;
-    const date = readValue(due, row.values[due.id]);
-    if (!isValidDate(date) || isRowComplete(properties, row.values)) continue;
-    result.push({ rowId, date });
+    if (!assigned || isRowComplete(properties, row.values)) continue;
+    const date = due ? readValue(due, row.values[due.id]) : undefined;
+    result.push({ rowId, date: isValidDate(date) ? date : null });
   }
-  return result.sort((a, b) =>
-    a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.rowId < b.rowId ? -1 : a.rowId > b.rowId ? 1 : 0,
+  return result.sort((a, b) => {
+    if (a.date === b.date) return compareIds(a.rowId, b.rowId);
+    if (a.date === null) return 1;
+    if (b.date === null) return -1;
+    return compareIds(a.date, b.date);
+  });
+}
+
+/** The open assigned rows that have a due date. Sorted by date, then row id. */
+export function assignedDueRows(doc: Y.Doc, userId: string): { rowId: string; date: string }[] {
+  return assignedOpenRows(doc, userId).filter((row): row is { rowId: string; date: string } => row.date !== null);
+}
+
+export type DueBucket = "overdue" | "today" | "thisWeek" | "later" | "noDate";
+
+const BUCKETS: readonly DueBucket[] = ["overdue", "today", "thisWeek", "later", "noDate"];
+
+/** The Sunday that ends the week (Monday to Sunday) of a "YYYY-MM-DD" date. */
+function endOfWeek(today: string): string {
+  const [y, m, d] = today.split("-").map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  date.setUTCDate(date.getUTCDate() + ((7 - date.getUTCDay()) % 7));
+  return date.toISOString().slice(0, 10);
+}
+
+/** Which group a due date belongs to, seen from `today` (both "YYYY-MM-DD"). */
+export function dueBucket(date: string | null, today: string): DueBucket {
+  if (date === null) return "noDate";
+  if (date < today) return "overdue";
+  if (date === today) return "today";
+  return date <= endOfWeek(today) ? "thisWeek" : "later";
+}
+
+/**
+ * Groups tasks by due date, in display order and without empty groups. Inside a group
+ * tasks are sorted by date, then title.
+ */
+export function groupByDue<T extends { date: string | null; title: string }>(
+  tasks: readonly T[],
+  today: string,
+): { bucket: DueBucket; tasks: T[] }[] {
+  const sorted = [...tasks].sort(
+    (a, b) => compareIds(a.date ?? "", b.date ?? "") || a.title.localeCompare(b.title, undefined, { numeric: true }),
+  );
+  return BUCKETS.map((bucket) => ({ bucket, tasks: sorted.filter((t) => dueBucket(t.date, today) === bucket) })).filter(
+    (group) => group.tasks.length > 0,
   );
 }

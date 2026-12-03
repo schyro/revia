@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { createPage, readPages, trashedTreeIds } from "@revia/core";
-import { currentUserId } from "./session";
+import { currentUserId, useSession } from "./session";
 import { toggleFavoritePage } from "./favorites";
 import { markCreated } from "./motion";
 import { setExpanded } from "./tree-expanded";
@@ -13,7 +13,7 @@ const isMac = /mac/i.test(navigator.platform);
 /**
  * App-wide shortcuts (Ctrl, or Cmd on macOS):
  * Mod+N new page, Mod+Shift+N new subpage of the open page, Mod+Shift+I toggle the Inbox,
- * Mod+Shift+F add or remove the open page to or from Favorites. None of these combinations
+ * Mod+Shift+M open My tasks, Mod+Shift+F add or remove the open page to or from Favorites. None of these combinations
  * means anything inside a text field, so they also work while typing (e.g. in a page title).
  */
 export function useAppShortcuts() {
@@ -59,6 +59,12 @@ export function useAppShortcuts() {
         if (!trigger) return;
         event.preventDefault();
         trigger.click();
+      } else if (key === "m" && event.shiftKey) {
+        // Only in a signed-in teamspace, like the sidebar link.
+        const { activeRepoId, user } = useSession.getState();
+        if (activeRepoId === null || user === null) return;
+        event.preventDefault();
+        void navigate({ to: "/tasks" });
       } else if (key === "f" && event.shiftKey) {
         event.preventDefault();
         const page = open()?.page;
