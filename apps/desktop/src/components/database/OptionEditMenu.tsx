@@ -138,13 +138,11 @@ export function AddOptionField({
   doc,
   property,
   className = "",
-  inputClassName = "",
 }: {
   databaseId: string;
   doc: Y.Doc;
   property: PropertyDefinition;
   className?: string;
-  inputClassName?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
@@ -192,7 +190,7 @@ export function AddOptionField({
         aria-label={`New ${noun} name`}
         className={`w-full rounded-[8px] border bg-panel px-2.5 py-1.5 text-[13px] outline-none placeholder:text-faint ${
           duplicate && trimmed ? "border-danger" : "border-line focus:border-accent"
-        } ${inputClassName}`}
+        }`}
       />
       {duplicate && trimmed && <p className="px-1 pt-1 text-[11.5px] text-danger">That {noun} already exists.</p>}
     </div>

@@ -41,7 +41,7 @@ import { PageIcon } from "../PageIcon";
 import { RenameInput } from "../PageTree";
 import { CardMenu } from "./CardMenu";
 import { colorHex, formatDate, isOptionType } from "./meta";
-import { AddOptionField, OptionEditMenu } from "./OptionEditMenu";
+import { OptionEditMenu } from "./OptionEditMenu";
 import { ValueView } from "./PropertyValue";
 
 const NONE = "__none";
@@ -291,15 +291,6 @@ export function BoardView({
               );
             })}
           </SortableContext>
-          <div className="w-72 shrink-0">
-            <AddOptionField
-              databaseId={databaseId}
-              doc={doc}
-              property={groupBy}
-              className="flex w-full items-center gap-1.5 rounded-card border border-dashed border-line-strong px-3 py-2.5 text-[13px] text-faint hover:bg-hover hover:text-fg"
-              inputClassName="py-2.5"
-            />
-          </div>
         </div>
         <DragOverlay dropAnimation={reduced ? null : { duration: 180, easing: MOTION.easeOut }}>
           {activeRow ? <Card row={activeRow} properties={cardProperties} tint={columnOfRow(activeRow.page.id)?.option?.color} lifted /> : null}
