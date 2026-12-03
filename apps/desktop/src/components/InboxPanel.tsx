@@ -8,6 +8,7 @@ import { usePages } from "../lib/workspace";
 import { formatDate } from "./database/meta";
 import { PageIcon } from "./PageIcon";
 import { Avatar } from "./SyncBadge";
+import { windowControlsInset } from "./WindowControls";
 
 type MentionItem = Extract<InboxItem, { type: "mention" }>;
 type DueItem = Extract<InboxItem, { type: "due" }>;
@@ -39,9 +40,9 @@ export function InboxPanel() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-8 text-[13px]">
+      <header data-tauri-drag-region className={`flex h-12 shrink-0 items-center gap-2 border-b border-line px-8 text-[13px] ${windowControlsInset}`}>
         <span className="font-medium">Inbox</span>
-        <span className="flex-1" />
+        <span data-tauri-drag-region className="flex-1" />
         {signedIn && (
           <button
             type="button"
