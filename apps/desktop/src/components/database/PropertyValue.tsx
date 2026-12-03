@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type * as Y from "yjs";
 import { readValue, setValue, type PropertyDefinition } from "@revia/core";
+import { valueWriter } from "../../lib/database";
 import { DatePicker } from "../ui/DatePicker";
 import { Popover } from "../ui/Popover";
 import { formatDate } from "./meta";
@@ -94,7 +95,7 @@ export function ValueEditor({
   rowId: string;
   raw: unknown;
 }) {
-  const set = (value: unknown) => setValue(doc, rowId, property.id, value);
+  const set = (value: unknown) => setValue(doc, rowId, property.id, value, valueWriter());
   const value = readValue(property, raw);
 
   switch (property.type) {

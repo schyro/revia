@@ -99,6 +99,17 @@ export const DatabaseSettings = z.looseObject({
 });
 export type DatabaseSettings = z.infer<typeof DatabaseSettings>;
 
+/**
+ * Who last added someone to a person value of a row, in the row's `assignedBy` map keyed by
+ * property id. `by` is the writer's user id, `at` a ms timestamp. Written in the same
+ * transaction as the person value; see `setValue` and ADR 0010.
+ */
+export const RowAssignment = z.looseObject({
+  by: z.string(),
+  at: z.number(),
+});
+export type RowAssignment = z.infer<typeof RowAssignment>;
+
 export const PageMeta = z.looseObject({
   id: z.string(),
   title: z.string(),

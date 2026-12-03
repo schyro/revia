@@ -16,8 +16,9 @@ import {
   type PageMeta,
   type PropertyDefinition,
   type RowData,
+  type ValueWriter,
 } from "@revia/core";
-import { acquireDoc, useDoc } from "./docs";
+import { acquireDoc, syncTarget, useDoc } from "./docs";
 import { usePages, workspaceDoc } from "./workspace";
 import { currentUserId } from "./session";
 import { undoableRows } from "./undo";
@@ -131,6 +132,15 @@ export function createDatabase(): string {
   return id;
 }
 
+/**
+ * The signed-in teamspace user as the writer of a value change, so person values record
+ * who assigned (ADR 0010). Undefined outside a signed-in teamspace.
+ */
+export function valueWriter(): ValueWriter | undefined {
+  const user = syncTarget()?.user;
+  return user ? { by: String(user.id), at: Date.now() } : undefined;
+}
+
 /** Creates a row page placed between the given rows, with initial values. Returns its id. */
 export function createRow(
   databaseId: string,
@@ -138,7 +148,7 @@ export function createRow(
   target: { afterId?: string | null; beforeId?: string | null; values?: Record<string, unknown> } = {},
 ): string {
   const id = createPage(workspaceDoc, { parentId: databaseId, kind: "page", createdBy: currentUserId() });
-  moveRow(doc, id, target);
+  moveRow(doc, id, target, valueWriter());
   return id;
 }
 

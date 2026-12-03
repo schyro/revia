@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, X } from "lucide-react";
 import type { PageMeta } from "@revia/core";
-import { dismissDue, markAllMentionsRead, markMentionRead, useInbox, type InboxItem } from "../lib/inbox";
+import { dismissDue, markAllRead, markAssignmentRead, markMentionRead, useInbox, type InboxItem } from "../lib/inbox";
 import { memberAvatar, useMembers } from "../lib/members";
 import { useSession } from "../lib/session";
 import { usePages } from "../lib/workspace";
@@ -11,6 +11,7 @@ import { Avatar } from "./SyncBadge";
 
 type MentionItem = Extract<InboxItem, { type: "mention" }>;
 type DueItem = Extract<InboxItem, { type: "due" }>;
+type AssignedItem = Extract<InboxItem, { type: "assigned" }>;
 
 /** "5 min ago", "Yesterday", or a date for anything older. */
 export function relativeTime(at: number, now = Date.now()): string {
@@ -36,7 +37,8 @@ export function InboxPanel({ onNavigate }: { onNavigate: () => void }) {
   const { items, unread } = useInbox();
   const due = items.filter((i): i is DueItem => i.type === "due");
   const mentions = items.filter((i): i is MentionItem => i.type === "mention");
-  const hasUnreadMentions = mentions.some((m) => !m.read);
+  const assigned = items.filter((i): i is AssignedItem => i.type === "assigned");
+  const hasUnread = mentions.some((m) => !m.read) || assigned.some((a) => !a.read);
 
   return (
     <div className="flex max-h-[min(560px,70vh)] w-96 flex-col">
@@ -46,8 +48,8 @@ export function InboxPanel({ onNavigate }: { onNavigate: () => void }) {
         {signedIn && (
           <button
             type="button"
-            onClick={markAllMentionsRead}
-            disabled={!hasUnreadMentions}
+            onClick={markAllRead}
+            disabled={!hasUnread}
             className="rounded-control px-2 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg disabled:pointer-events-none disabled:opacity-40"
           >
             Mark all as read
@@ -57,11 +59,11 @@ export function InboxPanel({ onNavigate }: { onNavigate: () => void }) {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {!signedIn ? (
-          <p className="px-3 py-8 text-center text-sm text-muted">The inbox needs a teamspace and a GitHub sign-in. Open a teamspace while signed in to see mentions and due dates.</p>
+          <p className="px-3 py-8 text-center text-sm text-muted">The inbox needs a teamspace and a GitHub sign-in. Open a teamspace while signed in to see mentions, assignments and due dates.</p>
         ) : items.length === 0 && unread === 0 ? (
           <div className="px-3 py-8 text-center">
             <p className="text-sm font-medium">You're all caught up.</p>
-            <p className="mt-1 text-[12.5px] text-faint">Mentions of you and rows due for you appear here.</p>
+            <p className="mt-1 text-[12.5px] text-faint">Mentions of you, cards assigned to you and rows due for you appear here.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
@@ -69,6 +71,13 @@ export function InboxPanel({ onNavigate }: { onNavigate: () => void }) {
               <Section title="Due">
                 {due.map((item) => (
                   <DueRow key={item.key} item={item} onNavigate={onNavigate} />
+                ))}
+              </Section>
+            )}
+            {assigned.length > 0 && (
+              <Section title="Assigned to you">
+                {assigned.map((item) => (
+                  <AssignedRow key={item.key} item={item} onNavigate={onNavigate} />
                 ))}
               </Section>
             )}
@@ -132,6 +141,47 @@ function MentionRow({ item, onNavigate }: { item: MentionItem; onNavigate: () =>
   );
 }
 
+function AssignedRow({ item, onNavigate }: { item: AssignedItem; onNavigate: () => void }) {
+  const navigate = useNavigate();
+  const members = useMembers();
+  const person = memberAvatar(members, item.by);
+
+  const open = () => {
+    markAssignmentRead(item.key);
+    void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } });
+    onNavigate();
+  };
+
+  return (
+    <div className="group flex items-center">
+      <button type="button" onClick={open} className={rowClass}>
+        <span className={`size-1.5 shrink-0 rounded-full ${item.read ? "bg-transparent" : "bg-accent"}`} />
+        <Avatar user={person} size={22} />
+        <span className={`flex min-w-0 flex-1 items-center gap-1.5 ${item.read ? "text-muted" : "font-medium"}`}>
+          <span className="shrink-0">{person.login} assigned you to</span>
+          <PageLabel page={item.page} />
+        </span>
+        <span className="shrink-0 text-[12px] text-faint">{relativeTime(item.at)}</span>
+      </button>
+      <DismissButton onClick={() => dismissDue(item.key)} />
+    </div>
+  );
+}
+
+function DismissButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      title="Dismiss"
+      aria-label="Dismiss"
+      onClick={onClick}
+      className="ml-1 grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+    >
+      <X className="size-4" />
+    </button>
+  );
+}
+
 function DueRow({ item, onNavigate }: { item: DueItem; onNavigate: () => void }) {
   const navigate = useNavigate();
   const database = usePages().find((p) => p.id === item.databaseId);
@@ -153,15 +203,7 @@ function DueRow({ item, onNavigate }: { item: DueItem; onNavigate: () => void })
           {item.overdue ? "Overdue" : "Due today"} · {formatDate(item.date)}
         </span>
       </button>
-      <button
-        type="button"
-        title="Dismiss"
-        aria-label="Dismiss"
-        onClick={() => dismissDue(item.key)}
-        className="ml-1 grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
-      >
-        <X className="size-4" />
-      </button>
+      <DismissButton onClick={() => dismissDue(item.key)} />
     </div>
   );
 }

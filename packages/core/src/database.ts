@@ -3,6 +3,7 @@ import {
   DatabaseSettings,
   DatabaseView,
   PropertyDefinition,
+  RowAssignment,
   optionColors,
   type PropertyType,
   type SelectOption,
@@ -20,6 +21,12 @@ declare const crypto: { randomUUID(): string };
 type EntryMap = Y.Map<unknown>;
 
 export type RowData = { rank: string; values: Record<string, unknown> };
+
+/**
+ * The signed-in user writing a value, for person properties: when a person value gains
+ * someone, `assignedBy[propertyId]` records `{ by, at }` in the same transaction.
+ */
+export type ValueWriter = { by: string; at: number };
 
 const selectLike: readonly PropertyType[] = ["select", "multiSelect", "status"];
 
@@ -477,22 +484,75 @@ export function ensureRow(doc: Y.Doc, rowId: string): void {
   });
 }
 
-function applyValue(values: Y.Map<unknown>, propertyId: string, value: unknown): void {
+function personIds(raw: unknown): Set<string> {
+  return new Set(Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : []);
+}
+
+/**
+ * Keeps the row's `assignedBy` entry of a person property in step with a value change:
+ * clearing the value removes the entry; gaining someone records the writer (when known).
+ * Removals alone leave it as is. Call before the value itself is written.
+ */
+function trackAssignment(
+  doc: Y.Doc,
+  row: EntryMap,
+  propertyId: string,
+  value: unknown,
+  writer: ValueWriter | undefined,
+): void {
+  if (propertiesMap(doc).get(propertyId)?.get("type") !== "person") return;
+  const next = personIds(value);
+  const existing = row.get("assignedBy");
+  if (next.size === 0) {
+    if (existing instanceof Y.Map) existing.delete(propertyId);
+    return;
+  }
+  if (!writer) return;
+  const previous = personIds(rowValues(row).get(propertyId));
+  if (![...next].some((id) => !previous.has(id))) return;
+  let assignedBy: Y.Map<unknown>;
+  if (existing instanceof Y.Map) {
+    assignedBy = existing as Y.Map<unknown>;
+  } else {
+    assignedBy = new Y.Map<unknown>();
+    row.set("assignedBy", assignedBy);
+  }
+  assignedBy.set(propertyId, { by: writer.by, at: writer.at });
+}
+
+function applyValue(
+  doc: Y.Doc,
+  row: EntryMap,
+  propertyId: string,
+  value: unknown,
+  writer: ValueWriter | undefined,
+): void {
+  trackAssignment(doc, row, propertyId, value, writer);
+  const values = rowValues(row);
   if (value === undefined) values.delete(propertyId);
   else values.set(propertyId, value);
 }
 
-/** Sets one cell value. `undefined` deletes it. Creates the row entry when missing. */
-export function setValue(doc: Y.Doc, rowId: string, propertyId: string, value: unknown): void {
+/**
+ * Sets one cell value. `undefined` deletes it. Creates the row entry when missing. For a
+ * person property, `writer` records who assigned when the value gains someone.
+ */
+export function setValue(
+  doc: Y.Doc,
+  rowId: string,
+  propertyId: string,
+  value: unknown,
+  writer?: ValueWriter,
+): void {
   doc.transact(() => {
-    applyValue(rowValues(ensureRowIn(doc, rowId)), propertyId, value);
+    applyValue(doc, ensureRowIn(doc, rowId), propertyId, value, writer);
   });
 }
 
 /**
  * Places a row between two neighbours (for example the cards above and below in a board
  * column) and applies `values` in the same transaction. With no neighbours the row goes
- * after the last row overall.
+ * after the last row overall. `writer` is passed on as in `setValue`.
  */
 export function moveRow(
   doc: Y.Doc,
@@ -502,6 +562,7 @@ export function moveRow(
     beforeId?: string | null;
     values?: Record<string, unknown>;
   },
+  writer?: ValueWriter,
 ): void {
   doc.transact(() => {
     const row = ensureRowIn(doc, rowId);
@@ -518,12 +579,40 @@ export function moveRow(
         : rankBetween(after, before);
     row.set("rank", rank);
     if (target.values) {
-      const values = rowValues(row);
       for (const [propertyId, value] of Object.entries(target.values)) {
-        applyValue(values, propertyId, value);
+        applyValue(doc, row, propertyId, value, writer);
       }
     }
   });
+}
+
+export type RowAssignmentEntry = { rowId: string; propertyId: string; by: string; at: number };
+
+/**
+ * Person values that list `userId` and have an `assignedBy` entry, one per row and person
+ * property, including ones the user wrote themselves. Values written without an entry
+ * (older clients, signed-out edits) are left out. Sorted by time, then row and property id.
+ */
+export function assignedRows(doc: Y.Doc, userId: string): RowAssignmentEntry[] {
+  const people = readProperties(doc).filter((p) => p.type === "person");
+  if (people.length === 0) return [];
+  const result: RowAssignmentEntry[] = [];
+  rowsMap(doc).forEach((row, rowId) => {
+    if (typeof row.get("rank") !== "string") return;
+    const assignedBy = row.get("assignedBy");
+    if (!(assignedBy instanceof Y.Map)) return;
+    const values = row.get("values");
+    if (!(values instanceof Y.Map)) return;
+    for (const property of people) {
+      const ids = readValue(property, values.get(property.id));
+      if (!Array.isArray(ids) || !ids.includes(userId)) continue;
+      const parsed = RowAssignment.safeParse(assignedBy.get(property.id));
+      if (!parsed.success) continue;
+      result.push({ rowId, propertyId: property.id, by: parsed.data.by, at: parsed.data.at });
+    }
+  });
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return result.sort((a, b) => a.at - b.at || cmp(a.rowId, b.rowId) || cmp(a.propertyId, b.propertyId));
 }
 
 export function removeRow(doc: Y.Doc, rowId: string): void {

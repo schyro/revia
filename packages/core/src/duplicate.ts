@@ -118,7 +118,7 @@ export function duplicatePageEntries(
 }
 
 /**
- * Copies the row entries (rank and values) of database doc `from` into `to` for every row in
+ * Copies the row entries (rank and values, not `assignedBy`) of database doc `from` into `to` for every row in
  * `idMap`, under the row's new id. Rows not in `idMap` (for example archived ones) are left
  * out. Property ids are kept by `copyDatabaseSchema`, so values stay valid as they are.
  */
@@ -131,6 +131,8 @@ export function copyDatabaseRows(from: Y.Doc, to: Y.Doc, idMap: ReadonlyMap<stri
       if (!newId || target.has(newId)) return;
       const copy = row.clone();
       if (copy.has("id")) copy.set("id", newId);
+      // The copies are new rows nobody assigned; keep them out of "assigned to you" (ADR 0010).
+      copy.delete("assignedBy");
       target.set(newId, copy);
     });
   });

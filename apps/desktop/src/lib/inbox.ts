@@ -2,15 +2,23 @@ import { useEffect, useState } from "react";
 import type * as Y from "yjs";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { assignedDueRows, readPages, hiddenTreeIds, type PageMention, type PageMeta } from "@revia/core";
+import {
+  assignedDueRows,
+  assignedRows,
+  readPages,
+  hiddenTreeIds,
+  type PageMention,
+  type PageMeta,
+  type RowAssignmentEntry,
+} from "@revia/core";
 import { observeLoadedDocs, syncTarget } from "./docs";
 import { notify } from "./notify";
 import { indexScope, onPageMentions } from "./search-index";
 import { usePages, workspaceDoc } from "./workspace";
 
 /**
- * Personal inbox: @mentions of the signed-in user and due-date reminders for rows
- * assigned to them. Everything here is derived on this device from docs it loads
+ * Personal inbox: @mentions of the signed-in user, rows someone assigned to them (person
+ * properties, ADR 0010) and due-date reminders for rows assigned to them. Everything here is derived on this device from docs it loads
  * (background sync plus the change signal in change-signal.ts); only read, dismissed and
  * notified marks are personal state, kept locally per teamspace and user.
  */
@@ -22,12 +30,16 @@ const DUE_DEBOUNCE_MS = 1500;
 
 export type MentionEntry = { mentionId: string; pageId: string; by: string; at: number };
 export type DueEntry = { rowId: string; databaseId: string; date: string };
+/** A person value of a row that lists the user, with who last added someone to it. */
+export type AssignEntry = { rowId: string; databaseId: string; propertyId: string; by: string; at: number };
 
 type Box = {
   /** When this inbox was first used; older mentions and due dates do not notify. */
   since: number;
   mentions: Record<string, MentionEntry[]>;
   due: Record<string, DueEntry[]>;
+  /** Per database id. Missing in boxes persisted before assignments existed. */
+  assigned: Record<string, AssignEntry[]>;
   read: Record<string, true>;
   dismissed: Record<string, true>;
   notified: Record<string, true>;
@@ -38,13 +50,28 @@ type InboxState = {
   update: (key: string, fn: (box: Box) => Box) => void;
 };
 
-const emptyBox = (): Box => ({ since: Date.now(), mentions: {}, due: {}, read: {}, dismissed: {}, notified: {} });
+const emptyBox = (): Box => ({
+  since: Date.now(),
+  mentions: {},
+  due: {},
+  assigned: {},
+  read: {},
+  dismissed: {},
+  notified: {},
+});
+
+/** Fills fields that boxes persisted by older versions lack. */
+const normalizeBox = (box: Box): Box => (box.assigned ? box : { ...box, assigned: {} });
 
 export const useInboxStore = create<InboxState>()(
   persist(
     (set) => ({
       boxes: {},
-      update: (key, fn) => set((s) => ({ boxes: { ...s.boxes, [key]: fn(s.boxes[key] ?? emptyBox()) } })),
+      update: (key, fn) =>
+        set((s) => {
+          const box = s.boxes[key];
+          return { boxes: { ...s.boxes, [key]: fn(box ? normalizeBox(box) : emptyBox()) } };
+        }),
     }),
     { name: "revia-inbox" },
   ),
@@ -57,6 +84,8 @@ function boxKey(): string | null {
 }
 
 const dueKey = (entry: { rowId: string; date: string }) => `${entry.rowId}|${entry.date}`;
+const assignKey = (entry: { rowId: string; propertyId: string; at: number }) =>
+  `assign|${entry.rowId}|${entry.propertyId}|${entry.at}`;
 
 export function localDate(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -117,8 +146,27 @@ function recordDue(databaseId: string, rows: { rowId: string; date: string }[]) 
   checkReminders();
 }
 
+/**
+ * Records the person values that list the user. While the user stays in a value, the entry
+ * first seen is kept: someone else joining the same value rewrites its `assignedBy` (new
+ * writer and time), which must not read as a new assignment of this user. Entries the user
+ * wrote themselves are kept too (for that continuity) but never shown or notified.
+ */
+function recordAssigned(databaseId: string, current: RowAssignmentEntry[]) {
+  const key = boxKey();
+  if (!key) return;
+  useInboxStore.getState().update(key, (box) => {
+    const previous = box.assigned[databaseId] ?? [];
+    if (current.length === 0 && previous.length === 0) return box;
+    const known = new Map(previous.map((e) => [`${e.rowId}|${e.propertyId}`, e]));
+    const next = current.map((e) => known.get(`${e.rowId}|${e.propertyId}`) ?? { ...e, databaseId });
+    return { ...box, assigned: { ...box.assigned, [databaseId]: next } };
+  });
+  checkAssignments();
+}
+
 /** Tracks rows assigned to the signed-in user in every loaded database doc. */
-function attachDueTracker(name: string, doc: Y.Doc): (() => void) | void {
+function attachDatabaseTracker(name: string, doc: Y.Doc): (() => void) | void {
   const match = /^database:(.+)$/.exec(name);
   const me = syncTarget()?.user;
   if (!match?.[1] || !me) return;
@@ -126,6 +174,7 @@ function attachDueTracker(name: string, doc: Y.Doc): (() => void) | void {
   let timer: number | undefined;
   const run = () => {
     timer = undefined;
+    recordAssigned(databaseId, assignedRows(doc, String(me.id)));
     recordDue(databaseId, assignedDueRows(doc, String(me.id)));
   };
   const onUpdate = () => {
@@ -144,7 +193,7 @@ function attachDueTracker(name: string, doc: Y.Doc): (() => void) | void {
 }
 
 onPageMentions(recordMentions);
-observeLoadedDocs(attachDueTracker);
+observeLoadedDocs(attachDatabaseTracker);
 
 // ---------------------------------------------------------------------------
 // Reminders
@@ -185,10 +234,47 @@ export function checkReminders(now = new Date()) {
   }
 }
 
+/**
+ * Sends one OS notification per new assignment by someone else, once. Assignments from
+ * before this inbox existed start out read. Rows that are not live yet (or not known yet,
+ * while the workspace loads) stay eligible for a later check.
+ */
+export function checkAssignments() {
+  const key = boxKey();
+  const me = syncTarget()?.user;
+  if (!key || !me) return;
+  const stored = useInboxStore.getState().boxes[key];
+  if (!stored) return;
+  const box = normalizeBox(stored);
+  const live = liveRowIds();
+  const baseline: string[] = [];
+  const fresh: AssignEntry[] = [];
+  for (const entry of Object.values(box.assigned).flat()) {
+    const k = assignKey(entry);
+    if (entry.by === String(me.id) || box.read[k] || box.notified[k] || box.dismissed[k]) continue;
+    if (entry.at < box.since) baseline.push(k);
+    else if (live.has(entry.rowId)) fresh.push(entry);
+  }
+  if (baseline.length === 0 && fresh.length === 0) return;
+  useInboxStore.getState().update(key, (b) => {
+    const read = { ...b.read };
+    const notified = { ...b.notified };
+    for (const k of baseline) read[k] = true;
+    for (const entry of fresh) notified[assignKey(entry)] = true;
+    return { ...b, read, notified };
+  });
+  for (const entry of fresh) {
+    void notify(`${personName(entry.by)} assigned you`, pageTitle(entry.rowId));
+  }
+}
+
 /** Runs the reminder check every minute and when the window comes back (timers stall in sleep). */
 export function useReminderClock() {
   useEffect(() => {
-    const check = () => checkReminders();
+    const check = () => {
+      checkReminders();
+      checkAssignments();
+    };
     check();
     const timer = window.setInterval(check, CLOCK_MS);
     window.addEventListener("focus", check);
@@ -206,15 +292,30 @@ export function useReminderClock() {
 
 export type InboxItem =
   | { type: "mention"; key: string; page: PageMeta; by: string; at: number; read: boolean }
+  | {
+      type: "assigned";
+      key: string;
+      page: PageMeta;
+      databaseId: string;
+      propertyId: string;
+      by: string;
+      at: number;
+      read: boolean;
+    }
   | { type: "due"; key: string; page: PageMeta; databaseId: string; date: string; overdue: boolean };
 
-/** Inbox items of the active teamspace: unread mentions first, then due and overdue rows by date. */
+/**
+ * Inbox items of the active teamspace: unread mentions and assignments first (newest
+ * first), then due and overdue rows by date, then read mentions and assignments.
+ */
 export function useInbox(): { items: InboxItem[]; unread: number } {
   const pages = usePages();
   const key = useBoxKey();
-  const box = useInboxStore((s) => (key ? s.boxes[key] : undefined));
+  const stored = useInboxStore((s) => (key ? s.boxes[key] : undefined));
   const today = useToday();
-  if (!box) return { items: [], unread: 0 };
+  if (!stored) return { items: [], unread: 0 };
+  const box = normalizeBox(stored);
+  const me = syncTarget()?.user;
 
   const hidden = hiddenTreeIds(pages);
   const byId = new Map(pages.filter((p) => !p.archived && !hidden.has(p.id)).map((p) => [p.id, p]));
@@ -223,8 +324,20 @@ export function useInbox(): { items: InboxItem[]; unread: number } {
     .flatMap((m) => {
       const page = byId.get(m.pageId);
       return page ? [{ type: "mention" as const, key: m.mentionId, page, by: m.by, at: m.at, read: !!box.read[m.mentionId] }] : [];
-    })
-    .sort((a, b) => Number(a.read) - Number(b.read) || b.at - a.at);
+    });
+  const assigned: InboxItem[] = Object.values(box.assigned)
+    .flat()
+    .filter((a) => a.by !== String(me?.id) && !box.dismissed[assignKey(a)])
+    .flatMap((a) => {
+      const page = byId.get(a.rowId);
+      const k = assignKey(a);
+      return page
+        ? [{ type: "assigned" as const, key: k, page, databaseId: a.databaseId, propertyId: a.propertyId, by: a.by, at: a.at, read: !!box.read[k] }]
+        : [];
+    });
+  const news = [...mentions, ...assigned].sort(
+    (a, b) => Number(isRead(a)) - Number(isRead(b)) || timeOf(b) - timeOf(a),
+  );
   const due: InboxItem[] = Object.values(box.due)
     .flat()
     .filter((d) => d.date <= today && !box.dismissed[dueKey(d)])
@@ -234,9 +347,12 @@ export function useInbox(): { items: InboxItem[]; unread: number } {
     })
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
-  const unread = mentions.filter((m) => m.type === "mention" && !m.read).length + due.length;
-  return { items: [...mentions.filter((m) => m.type === "mention" && !m.read), ...due, ...mentions.filter((m) => m.type === "mention" && m.read)], unread };
+  const unreadNews = news.filter((n) => !isRead(n));
+  return { items: [...unreadNews, ...due, ...news.filter(isRead)], unread: unreadNews.length + due.length };
 }
+
+const isRead = (item: InboxItem): boolean => (item.type === "due" ? false : item.read);
+const timeOf = (item: InboxItem): number => (item.type === "due" ? 0 : item.at);
 
 function useBoxKey(): string | null {
   const [key, setKey] = useState(boxKey);
@@ -258,16 +374,24 @@ export function markMentionRead(mentionId: string) {
   if (key) useInboxStore.getState().update(key, (box) => ({ ...box, read: { ...box.read, [mentionId]: true } }));
 }
 
-export function markAllMentionsRead() {
+/** Marks an assignment read (the key of its inbox item). */
+export function markAssignmentRead(itemKey: string) {
+  markMentionRead(itemKey);
+}
+
+/** Marks every mention and assignment read. */
+export function markAllRead() {
   const key = boxKey();
   if (!key) return;
   useInboxStore.getState().update(key, (box) => {
     const read = { ...box.read };
     for (const m of Object.values(box.mentions).flat()) read[m.mentionId] = true;
+    for (const a of Object.values(box.assigned).flat()) read[assignKey(a)] = true;
     return { ...box, read };
   });
 }
 
+/** Hides a due or assignment item (its inbox item key). */
 export function dismissDue(itemKey: string) {
   const key = boxKey();
   if (key) useInboxStore.getState().update(key, (box) => ({ ...box, dismissed: { ...box.dismissed, [itemKey]: true } }));
