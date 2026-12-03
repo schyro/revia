@@ -188,6 +188,15 @@ export function exitItem(id: string, commit: () => void): void {
   exitThen(document.querySelector<HTMLElement>(`[data-motion-item="${CSS.escape(id)}"]`), commit);
 }
 
+/** `exitItem` for several items that go in one commit, so it stays one undo step. */
+export function exitItems(ids: string[], commit: () => void): void {
+  const [first, ...others] = ids.flatMap(
+    (id) => document.querySelector<HTMLElement>(`[data-motion-item="${CSS.escape(id)}"]`) ?? [],
+  );
+  for (const element of others) shrinkOut(element);
+  exitThen(first ?? null, commit);
+}
+
 /* ---------- Short-lived highlight after a move ---------- */
 
 let flashId: string | null = null;

@@ -11,6 +11,8 @@ import {
   queryRows,
   readValue,
   readViews,
+  setValue,
+  trashPage,
   updatePage,
   type DatabaseView,
   type PageMeta,
@@ -155,4 +157,41 @@ export function createRow(
 /** Hides a row from its database's views (undoable). */
 export function archiveRow(databaseId: string, doc: Y.Doc, rowId: string): void {
   undoableRows(databaseId, doc, () => updatePage(workspaceDoc, rowId, { archived: true }));
+}
+
+/*
+ * Bulk actions on several rows. Each is one entry in the database's undo history, so it
+ * must not call helpers that record their own entry (`archiveRow`, `moveToTrash`).
+ */
+
+/** Sets one property on each row to what `next` returns for it; `undefined` clears. */
+export function setRowsValue(
+  databaseId: string,
+  doc: Y.Doc,
+  rows: Row[],
+  propertyId: string,
+  next: (current: unknown) => unknown,
+): void {
+  const writer = valueWriter();
+  undoableRows(databaseId, doc, () => {
+    for (const row of rows) {
+      const current = row.values[propertyId];
+      const value = next(current);
+      // Rows that already hold the value are left alone.
+      if (JSON.stringify(value) !== JSON.stringify(current)) setValue(doc, row.page.id, propertyId, value, writer);
+    }
+  });
+}
+
+export function archiveRows(databaseId: string, doc: Y.Doc, rowIds: string[]): void {
+  undoableRows(databaseId, doc, () => {
+    for (const id of rowIds) updatePage(workspaceDoc, id, { archived: true });
+  });
+}
+
+export function trashRows(databaseId: string, doc: Y.Doc, rowIds: string[]): void {
+  const opts = { by: currentUserId(), at: Date.now() };
+  undoableRows(databaseId, doc, () => {
+    for (const id of rowIds) trashPage(workspaceDoc, id, opts);
+  });
 }

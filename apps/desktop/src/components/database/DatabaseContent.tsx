@@ -214,7 +214,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
       {view.type === "board" ? (
         <BoardView databaseId={page.id} doc={doc} view={view} properties={state.properties} rows={rows} onOpen={setPeekId} />
       ) : (
-        <TableView databaseId={page.id} doc={doc} view={view} properties={state.properties} rows={rows} onOpen={setPeekId} />
+        <TableView key={`${page.id}:${view.id}`} databaseId={page.id} doc={doc} view={view} properties={state.properties} rows={rows} onOpen={setPeekId} />
       )}
 
       {peekPage && (
