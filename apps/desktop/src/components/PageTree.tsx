@@ -220,7 +220,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         {renaming ? (
           <RenameInput initial={page.title} onDone={rename} onCancel={() => setRenaming(false)} />
         ) : (
-          <span className="min-w-0 flex-1 truncate" onDoubleClick={isFolder ? () => setRenaming(true) : undefined}>
+          <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>
             {page.title || (isFolder ? "Untitled folder" : "Untitled")}
           </span>
         )}

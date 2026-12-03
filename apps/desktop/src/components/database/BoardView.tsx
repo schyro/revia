@@ -26,6 +26,7 @@ import {
   moveOption,
   moveRow,
   readValue,
+  updateOption,
   updatePage,
   updateView,
   type DatabaseView,
@@ -281,6 +282,10 @@ export function BoardView({
                   highlight={dropTarget?.columnKey === column.key}
                   onAdd={() => addCard(column)}
                   menu={(handleRef) => <ColumnMenu handleRef={handleRef} databaseId={databaseId} doc={doc} property={groupBy} option={option} />}
+                  onRename={(name) => {
+                    const next = name.trim();
+                    if (next !== option.name) undoableRows(databaseId, doc, () => updateOption(doc, groupBy.id, option.id, { name: next }));
+                  }}
                 >
                   {cards}
                 </SortableColumn>
@@ -368,6 +373,7 @@ function SortableColumn({
   highlight,
   menu,
   onAdd,
+  onRename,
   children,
 }: {
   column: Column;
@@ -375,13 +381,16 @@ function SortableColumn({
   highlight: boolean;
   menu: (handleRef: RefObject<PopoverHandle | null>) => ReactNode;
   onAdd: () => void;
+  onRename: (name: string) => void;
   children: ReactNode;
 }) {
   const menuHandle = useRef<PopoverHandle>(null);
   const reduced = useReducedMotion();
+  const [renaming, setRenaming] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: column.key,
     data: { type: "column" },
+    disabled: renaming,
     transition: reduced ? null : { duration: MOTION.slow, easing: MOTION.easeOut },
   });
   return (
@@ -391,11 +400,24 @@ function SortableColumn({
       nodeRef={setNodeRef}
       highlight={highlight}
       onAdd={onAdd}
-      menu={menu(menuHandle)}
-      menuHandle={menuHandle}
+      menu={renaming ? undefined : menu(menuHandle)}
+      menuHandle={renaming ? undefined : menuHandle}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={isDragging ? "relative z-10 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)]" : ""}
-      handle={{ ref: setActivatorNodeRef, props: { ...attributes, ...listeners } }}
+      handle={{ ref: setActivatorNodeRef, props: renaming ? {} : { ...attributes, ...listeners } }}
+      titleEditor={
+        renaming ? (
+          <RenameInput
+            initial={column.name}
+            onDone={(name) => {
+              setRenaming(false);
+              onRename(name);
+            }}
+            onCancel={() => setRenaming(false)}
+          />
+        ) : undefined
+      }
+      onTitleDoubleClick={() => setRenaming(true)}
     >
       {children}
     </ColumnShell>
@@ -413,6 +435,8 @@ function ColumnShell({
   style,
   className = "",
   handle,
+  titleEditor,
+  onTitleDoubleClick,
   children,
 }: {
   column: Column;
@@ -426,6 +450,10 @@ function ColumnShell({
   style?: CSSProperties;
   className?: string;
   handle?: { ref: (node: HTMLElement | null) => void; props: Record<string, unknown> };
+  /** Replaces the column name while it is renamed in place. */
+  titleEditor?: ReactNode;
+  /** A double-click on the name starts renaming the column. */
+  onTitleDoubleClick?: () => void;
   children: ReactNode;
 }) {
   return (
@@ -451,7 +479,11 @@ function ColumnShell({
           className={`flex min-w-0 flex-1 items-center gap-2 self-stretch ${handle ? "cursor-grab active:cursor-grabbing" : ""}`}
         >
           <span className="size-2 shrink-0 rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" />
-          <span className="truncate">{column.name || "Untitled"}</span>
+          {titleEditor ?? (
+            <span className="truncate" onDoubleClick={onTitleDoubleClick}>
+              {column.name || "Untitled"}
+            </span>
+          )}
           <span className="text-xs font-medium text-faint">{count}</span>
         </span>
         <span className="flex shrink-0 items-center">
@@ -579,6 +611,7 @@ function SortableCard({
           titleEditor={
             renaming ? <RenameInput initial={row.page.title} onDone={rename} onCancel={() => setRenaming(false)} /> : undefined
           }
+          onTitleDoubleClick={() => setRenaming(true)}
         />
       </div>
       {!renaming && (
@@ -609,6 +642,7 @@ function Card({
   tint,
   lifted,
   titleEditor,
+  onTitleDoubleClick,
 }: {
   row: Row;
   properties: PropertyDefinition[];
@@ -616,6 +650,8 @@ function Card({
   lifted?: boolean;
   /** Replaces the title while the card is renamed in place. */
   titleEditor?: ReactNode;
+  /** A double-click on the title starts renaming the card. */
+  onTitleDoubleClick?: () => void;
 }) {
   const shown = properties.filter((p) => readValue(p, row.values[p.id]) !== undefined);
   const chips = shown.filter((p) => !FOOTER_TYPES.has(p.type));
@@ -634,7 +670,11 @@ function Card({
     >
       <div className="flex items-start gap-1.5 pr-6 text-[13.5px] leading-snug font-medium">
         <PageIcon page={row.page} size={16} fallback={false} className="mt-px" />
-        {titleEditor ?? <span className={row.page.title ? "" : "text-faint"}>{row.page.title || "Untitled"}</span>}
+        {titleEditor ?? (
+          <span className={row.page.title ? "" : "text-faint"} onDoubleClick={onTitleDoubleClick}>
+            {row.page.title || "Untitled"}
+          </span>
+        )}
       </div>
       {chips.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">

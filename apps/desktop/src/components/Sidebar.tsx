@@ -7,11 +7,12 @@ import { Archive, CalendarDays, ChevronRight, FileText, Folder, House, Inbox as 
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
-import type { PageMeta } from "@revia/core";
-import { usePages } from "../lib/workspace";
+import { updatePage, type PageMeta } from "@revia/core";
+import { usePages, workspaceDoc } from "../lib/workspace";
+import { undoableTree } from "../lib/undo";
 import { createPageTemplate, pageTemplatesOf } from "../lib/templates";
 import { signOut, userColor, useSession } from "../lib/session";
-import { PageTree, TreeNode } from "./PageTree";
+import { PageTree, RenameInput, TreeNode } from "./PageTree";
 import { hasOwnIcon, PageIcon } from "./PageIcon";
 import { appSettingsHint, openAppSettings } from "./settings/AppSettings";
 import { SignInDialog } from "./SignInDialog";
@@ -277,7 +278,14 @@ function FavoriteRow({ page }: { page: PageMeta }) {
   const navigate = useNavigate();
   const params = useParams({ strict: false });
   const [, toggleFavorite] = useFavorite(page.id);
+  const [renaming, setRenaming] = useState(false);
   const active = params.pageId === page.id;
+
+  const rename = (title: string) => {
+    setRenaming(false);
+    const next = title.trim();
+    if (next !== page.title) undoableTree(() => updatePage(workspaceDoc, page.id, { title: next }));
+  };
 
   return (
     <li role="none">
@@ -286,7 +294,9 @@ function FavoriteRow({ page }: { page: PageMeta }) {
         aria-label={page.title || "Untitled"}
         aria-level={1}
         aria-selected={active}
-        onClick={() => void navigate({ to: "/p/$pageId", params: { pageId: page.id } })}
+        onClick={() => {
+          if (!renaming) void navigate({ to: "/p/$pageId", params: { pageId: page.id } });
+        }}
         className={`group flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 pl-[6px] text-[13.5px] select-none -outline-offset-2 ${
           active ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
         }`}
@@ -296,19 +306,27 @@ function FavoriteRow({ page }: { page: PageMeta }) {
         <span className="grid size-5 shrink-0 place-items-center">
           <PageIcon page={page} />
         </span>
-        <span className="min-w-0 flex-1 truncate">{page.title || "Untitled"}</span>
-        <button
-          type="button"
-          title="Remove from Favorites"
-          aria-label="Remove from Favorites"
-          onClick={(event) => {
-            event.stopPropagation();
-            toggleFavorite();
-          }}
-          className="hidden size-6 shrink-0 place-items-center rounded-md text-faint group-hover:grid hover:bg-hover hover:text-fg"
-        >
-          <Star className="size-3.5 fill-current" />
-        </button>
+        {renaming ? (
+          <RenameInput initial={page.title} onDone={rename} onCancel={() => setRenaming(false)} />
+        ) : (
+          <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>
+            {page.title || "Untitled"}
+          </span>
+        )}
+        {!renaming && (
+          <button
+            type="button"
+            title="Remove from Favorites"
+            aria-label="Remove from Favorites"
+            onClick={(event) => {
+              event.stopPropagation();
+              toggleFavorite();
+            }}
+            className="hidden size-6 shrink-0 place-items-center rounded-md text-faint group-hover:grid hover:bg-hover hover:text-fg"
+          >
+            <Star className="size-3.5 fill-current" />
+          </button>
+        )}
       </div>
     </li>
   );
