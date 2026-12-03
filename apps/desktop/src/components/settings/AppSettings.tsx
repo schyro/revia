@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Cloud, Info, Keyboard, Palette, Users, type LucideIcon } from "lucide-react";
+import { isTauri } from "@tauri-apps/api/core";
+import { Cloud, Info, Keyboard, Monitor, Palette, Users, type LucideIcon } from "lucide-react";
 import { Modal } from "../ui/Dialog";
 import { SignInDialog } from "../SignInDialog";
 import { RestoreBackupDialog } from "../RestoreBackupDialog";
@@ -7,10 +8,11 @@ import type { Teamspace } from "../../lib/session";
 import { AboutSettings } from "./AboutSettings";
 import { AccountSettings } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
+import { DesktopSettings } from "./DesktopSettings";
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { TeamspaceSettings } from "./TeamspaceSettings";
 
-export type AppSettingsTab = "appearance" | "account" | "teamspace" | "shortcuts" | "about";
+export type AppSettingsTab = "appearance" | "desktop" | "account" | "teamspace" | "shortcuts" | "about";
 
 const OPEN_EVENT = "revia:open-app-settings";
 
@@ -22,13 +24,17 @@ export function openAppSettings(tab: AppSettingsTab = "appearance"): void {
   window.dispatchEvent(new CustomEvent<AppSettingsTab>(OPEN_EVENT, { detail: tab }));
 }
 
-const tabs: { id: AppSettingsTab; label: string; Icon: LucideIcon }[] = [
+const allTabs: { id: AppSettingsTab; label: string; Icon: LucideIcon }[] = [
   { id: "appearance", label: "Appearance", Icon: Palette },
+  { id: "desktop", label: "Desktop", Icon: Monitor },
   { id: "account", label: "Account and sync", Icon: Cloud },
   { id: "teamspace", label: "Teamspace", Icon: Users },
   { id: "shortcuts", label: "Shortcuts", Icon: Keyboard },
   { id: "about", label: "About", Icon: Info },
 ];
+
+// Window and startup settings mean nothing in a plain browser.
+const tabs = isTauri() ? allTabs : allTabs.filter((t) => t.id !== "desktop");
 
 /**
  * App-level settings (per device), opened from the sidebar gear or Ctrl+, (Cmd+, on
@@ -96,6 +102,7 @@ export function AppSettings() {
           </nav>
           <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-8 pb-8 sm:px-10">
             {tab === "appearance" && <AppearanceSettings />}
+            {tab === "desktop" && <DesktopSettings />}
             {tab === "account" && <AccountSettings onSignIn={signIn} />}
             {tab === "teamspace" && <TeamspaceSettings onRestore={restore} />}
             {tab === "shortcuts" && <ShortcutsSettings />}

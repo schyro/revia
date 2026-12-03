@@ -3,27 +3,75 @@ mod github;
 mod search;
 mod store;
 
-use tauri::Manager;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_window_state::StateFlags;
+
+/// Launch argument the autostart entry passes, so a login start stays in the tray.
+const HIDDEN_ARG: &str = "--hidden";
+
+/// Brings the main window back from the tray, the taskbar or behind other windows.
+fn show_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// The tray icon: a left click opens the window, the menu offers Open and Quit. Closing
+/// the window can hide it here (a per-device setting), so Quit is the way out.
+#[cfg(desktop)]
+fn build_tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+
+    let open = MenuItem::with_id(app, "open", "Open Revia", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let mut tray = TrayIconBuilder::with_id("main")
+        .tooltip("Revia")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "open" => show_main(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         // Must be registered first. Two processes sharing revia.db could lose data
         // when one compacts, so a second launch focuses the running window instead.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
         // Restores size, position and maximized state. The window is created hidden
-        // (tauri.conf.json) and the plugin shows it once the state is applied.
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // (tauri.conf.json) and `setup` shows it once the state is applied. Visibility
+        // is not restored: quitting from the tray would save it as hidden for good.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .build(),
+        )
         .manage(github::AuthState::new())
         .setup(|app| {
             // Release builds get `plugins.updater` (public key, endpoint) from CI through
@@ -32,7 +80,20 @@ pub fn run() {
             if app.config().plugins.0.contains_key("updater") {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }
-            store::init(app)
+            #[cfg(desktop)]
+            {
+                app.handle().plugin(tauri_plugin_autostart::init(
+                    tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+                    Some(vec![HIDDEN_ARG]),
+                ))?;
+                build_tray(app)?;
+            }
+            store::init(app)?;
+            // A start at login stays in the tray; any other start shows the window.
+            if !std::env::args().any(|arg| arg == HIDDEN_ARG) {
+                show_main(app.handle());
+            }
+            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             store::store_load,
