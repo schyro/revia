@@ -111,27 +111,45 @@ async function load(
   if (page.kind === "database") {
     const { doc, release } = await source.openDoc(docName.database(page.id));
     let node: Node;
+    let rows: PageMeta[];
     try {
       const properties = readProperties(doc);
       const rowData = readRows(doc);
       const schema = readDatabaseSchemaJson(doc);
-      const rows = rowsOf(source.pages, page.id, rowData);
+      rows = rowsOf(source.pages, page.id, rowData);
       const values = new Map(rows.map((row) => [row.id, rowData.get(row.id)?.values ?? {}]));
       node = { page, file, folder, blocks: [], children: [], database: { properties, schema, values, csv: `${prefix}${stem}.csv` } };
-      for (const row of rows) node.children.push(await load(source, row, folder, childTaken, ext, includeSubpages));
     } finally {
+      // Released before the rows load, so a capped `openDoc` cannot wait on itself.
       release();
     }
+    // Names are reserved synchronously at the start of each `load`, so they follow rank order.
+    node.children = await Promise.all(rows.map((row) => load(source, row, folder, childTaken, ext, includeSubpages)));
     return node;
   }
 
-  const node: Node = { page, file, folder, blocks: isFolder ? [] : await readBlocks(source, page.id), children: [], database: null };
-  if (includeSubpages) {
-    for (const child of childrenOf([...source.pages], page.id)) {
-      node.children.push(await load(source, child, folder, childTaken, ext, includeSubpages));
+  const children = includeSubpages ? childrenOf([...source.pages], page.id) : [];
+  const [blocks, loaded] = await Promise.all([
+    isFolder ? Promise.resolve([]) : readBlocks(source, page.id),
+    Promise.all(children.map((child) => load(source, child, folder, childTaken, ext, includeSubpages))),
+  ]);
+  return { page, file, folder, blocks, children: loaded, database: null };
+}
+
+/** Runs at most `limit` calls of `open` at a time; waiting for sync can take seconds per doc. */
+function capped(open: ExportSource["openDoc"], limit: number): ExportSource["openDoc"] {
+  let active = 0;
+  const queue: (() => void)[] = [];
+  return async (name) => {
+    if (active >= limit) await new Promise<void>((resolve) => queue.push(resolve));
+    active += 1;
+    try {
+      return await open(name);
+    } finally {
+      active -= 1;
+      queue.shift()?.();
     }
-  }
-  return node;
+  };
 }
 
 function flatten(nodes: Node[], out: Node[] = []): Node[] {
@@ -282,6 +300,7 @@ export async function buildExport(
   const page = source.pages.find((p) => p.id === pageId);
   if (!page) throw new Error(`Page not found: ${pageId}`);
   const ext = opts.format === "markdown" ? ".md" : ".html";
+  source = { ...source, openDoc: capped(source.openDoc, 8) };
   const root = await load(source, page, "", new Set(), ext, opts.includeSubpages);
   const name = safeFileName(page.title);
 

@@ -22,7 +22,7 @@ import {
 import { blockNotePageFixture } from "../../../../../packages/core/src/fixtures/blocknote-page";
 import { headlessEditor, type HeadlessBlock } from "./headless";
 import { buildExport, type ExportSource } from "./export";
-import { ImportError, planImport, runImport } from "./import";
+import { ImportError, planImport, prepareBlocks, runImport } from "./import";
 
 /** In-memory docs by name, standing in for the app's persisted docs. */
 function docStore() {
@@ -123,11 +123,12 @@ function childrenOf(pages: PageMeta[], parentId: string | null): PageMeta[] {
   return pages.filter((p) => p.parentId === parentId).sort((a, b) => (a.rank < b.rank ? -1 : 1));
 }
 
-async function importInto(data: Uint8Array, name: string) {
+async function importInto(data: Uint8Array, name: string, times = 1) {
   const store = docStore();
   const workspace = store.get("workspace");
   createPage(workspace, { title: "Existing", parentId: null, kind: "page", createdBy: "me" });
-  const roots = await runImport(planImport([{ name, data }]), { workspace, parentId: null, createdBy: "me", openDoc: store.openDoc });
+  const files = Array.from({ length: times }, () => ({ name, data }));
+  const roots = await runImport(planImport(files), { workspace, parentId: null, createdBy: "me", openDoc: store.openDoc });
   return { store, workspace, roots, pages: readPages(workspace) };
 }
 
@@ -273,6 +274,45 @@ describe("export → import round trip", () => {
     expect(() => planImport([{ name: "photo.png", data: new Uint8Array(1) }])).toThrow(ImportError);
     expect(() => planImport([{ name: "broken.zip", data: strToU8("not a zip") }])).toThrow(ImportError);
     expect(() => planImport([{ name: "empty.zip", data: zipSync({ "a.txt": strToU8("x") }) }])).toThrow(ImportError);
+  });
+
+  test("the same zip picked twice makes two independent copies", async () => {
+    const { source, ids } = buildSource();
+    const file = await buildExport(source, ids.root, { format: "markdown", includeSubpages: true });
+    const { store, roots, pages } = await importInto(file.data, file.fileName, 2);
+    expect(roots).toHaveLength(2);
+    expect(new Set(roots).size).toBe(2);
+    for (const root of roots) {
+      const database = childrenOf(pages, root).find((p) => p.kind === "database")!;
+      const rowPages = childrenOf(pages, database.id).map((p) => p.id).sort();
+      const entries = [...readRows(store.get(docName.database(database.id))).keys()].sort();
+      expect(entries).toEqual(rowPages);
+      expect(entries).toHaveLength(2);
+    }
+  });
+
+  test("imported blocks keep only safe link and media URLs", () => {
+    const blocks = prepareBlocks(
+      [
+        {
+          type: "paragraph",
+          content: [
+            { type: "link", href: "javascript:alert(1)", content: [{ type: "text", text: "bad", styles: {} }] },
+            { type: "link", href: "https://example.com", content: [{ type: "text", text: "good", styles: {} }] },
+          ],
+          children: [],
+        },
+        { type: "image", props: { url: "java\nscript:alert(1)", name: "x" }, children: [] },
+        { type: "image", props: { url: "https://example.com/a.png" }, children: [] },
+      ],
+      new Map(),
+    ) as unknown as { content?: unknown[]; props?: { url: string } }[];
+    expect(blocks[0]!.content).toEqual([
+      { type: "text", text: "bad", styles: {} },
+      { type: "link", href: "https://example.com", content: [{ type: "text", text: "good", styles: {} }] },
+    ]);
+    expect(blocks[1]!.props!.url).toBe("");
+    expect(blocks[2]!.props!.url).toBe("https://example.com/a.png");
   });
 
   test("zip paths that escape the root are ignored", async () => {

@@ -12,6 +12,7 @@ import {
   type ManifestPage,
 } from "@revia/core";
 import { headlessEditor, type HeadlessBlock } from "./headless";
+import { safeUrl } from "./serialize";
 
 /** A file the user picked. */
 export type ImportFile = { name: string; data: Uint8Array };
@@ -176,13 +177,10 @@ function unzip(data: Uint8Array): Map<string, Uint8Array> {
  * Reads the picked files: a Revia export zip (lossless through its manifest), a zip of
  * Markdown files, or Markdown files. Throws `ImportError` when nothing can be imported.
  */
-export function planImport(picked: readonly ImportFile[]): ImportPlan {
-  const plan: ImportPlan = { roots: [], blocks: new Map(), databases: new Map() };
-  const merge = (next: ImportPlan) => {
-    plan.roots.push(...next.roots);
-    for (const [key, value] of next.blocks) plan.blocks.set(key, value);
-    for (const [key, value] of next.databases) plan.databases.set(key, value);
-  };
+export function planImport(picked: readonly ImportFile[]): ImportPlan[] {
+  // Each zip is planned on its own: two zips may share page ids or file paths (the same
+  // export picked twice), and their keys must not mix.
+  const plans: ImportPlan[] = [];
   const loose = new Map<string, Uint8Array>();
   for (const file of picked) {
     if (file.data.byteLength > MAX_IMPORT_BYTES) throw new ImportError(`${file.name} is too large to import.`);
@@ -204,7 +202,7 @@ export function planImport(picked: readonly ImportFile[]): ImportPlan {
           // Not JSON: fall back to the Markdown files.
         }
       }
-      merge(manifest ? planFromManifest(manifest) : planFromMarkdown(files));
+      plans.push(manifest ? planFromManifest(manifest) : planFromMarkdown(files));
     } else if (/\.(md|markdown)$/i.test(file.name)) {
       // Loose files of one pick share a namespace, so they can link to each other.
       loose.set(uniqueKey(loose, file.name), file.data);
@@ -212,11 +210,10 @@ export function planImport(picked: readonly ImportFile[]): ImportPlan {
       throw new ImportError(`${file.name} is not a Markdown or zip file.`);
     }
   }
-  if (loose.size > 0) merge(planFromMarkdown(loose));
-  if (plan.roots.length === 0) throw new ImportError("There is nothing to import in the chosen files.");
-  // Keys must be unique across zips; prefix later duplicates' keys is not needed, as each
-  // export uses page ids and loose files use unique names, but two picks of one zip collide.
-  return plan;
+  if (loose.size > 0) plans.push(planFromMarkdown(loose));
+  const nonEmpty = plans.filter((plan) => plan.roots.length > 0);
+  if (nonEmpty.length === 0) throw new ImportError("There is nothing to import in the chosen files.");
+  return nonEmpty;
 }
 
 function uniqueKey(map: Map<string, unknown>, name: string): string {
@@ -233,9 +230,20 @@ function uniqueKey(map: Map<string, unknown>, name: string): string {
  * and person mentions lose their inbox identity (`mentionId`, `by`, `at`), so the import
  * notifies nobody.
  */
+function isUnsafeLink(value: unknown): value is { content: unknown } {
+  if (!value || typeof value !== "object") return false;
+  const node = value as Record<string, unknown>;
+  if (node.type !== "link") return false;
+  const safe = typeof node.href === "string" && safeUrl(node.href) !== null;
+  if (safe) return false;
+  if (!Array.isArray(node.content)) node.content = [];
+  return true;
+}
+
 export function prepareBlocks(blocks: unknown[], ids: ReadonlyMap<string, string>): HeadlessBlock[] {
   const visit = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(visit);
+    // A link to an unsafe URL (for example `javascript:`) keeps only its text.
+    if (Array.isArray(value)) return value.flatMap((item) => (isUnsafeLink(item) ? (item.content as unknown[]) : [item])).map(visit);
     if (!value || typeof value !== "object") return value;
     const node = value as Record<string, unknown>;
     if (node.type === "mention") {
@@ -246,6 +254,13 @@ export function prepareBlocks(blocks: unknown[], ids: ReadonlyMap<string, string
     }
     const copy: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(node)) {
+      // Media blocks keep only safe URLs.
+      if (key === "props" && child && typeof child === "object" && typeof (child as Record<string, unknown>).url === "string") {
+        const props = { ...(child as Record<string, unknown>) };
+        props.url = safeUrl(props.url as string) ?? "";
+        copy[key] = props;
+        continue;
+      }
       // Block ids are regenerated so a second import of the same file gets its own.
       if (key === "id" && typeof child === "string" && "children" in node) continue;
       copy[key] = visit(child);
@@ -281,12 +296,19 @@ export type ImportTarget = {
   record?: <T>(write: () => T) => T;
 };
 
-/** Creates the planned pages under `target.parentId` and fills their docs. Returns the new root ids. */
-export async function runImport(plan: ImportPlan, target: ImportTarget): Promise<string[]> {
-  const create = () => createImportedPages(target.workspace, plan.roots, { parentId: target.parentId, createdBy: target.createdBy });
-  const { entries, ids } = target.record ? target.record(create) : create();
+/**
+ * Creates the planned pages under `target.parentId` (in one `record` call, so one undo
+ * step) and fills their docs. Returns the new root ids in plan order.
+ */
+export async function runImport(plans: readonly ImportPlan[], target: ImportTarget): Promise<string[]> {
+  const create = () =>
+    plans.map((plan) => ({
+      plan,
+      ...createImportedPages(target.workspace, plan.roots, { parentId: target.parentId, createdBy: target.createdBy }),
+    }));
+  const created = target.record ? target.record(create) : create();
   let failed = 0;
-  await Promise.all(
+  const fills = created.flatMap(({ plan, entries, ids }) =>
     entries
       .filter((entry) => !entry.folder)
       .map(async (entry) => {
@@ -303,7 +325,8 @@ export async function runImport(plan: ImportPlan, target: ImportTarget): Promise
         }
       }),
   );
+  await Promise.all(fills);
   if (failed > 0) console.warn(`${failed} imported page(s) could not be filled`);
-  const rootKeys = new Set(plan.roots.map((root) => root.key));
-  return entries.filter((entry, index) => rootKeys.has(entry.key) && entries.findIndex((e) => e.key === entry.key) === index).map((e) => e.id);
+  // Roots are the entries created directly under the target, in creation order.
+  return created.flatMap(({ plan, ids }) => plan.roots.map((root) => ids.get(root.key)!));
 }

@@ -55,8 +55,8 @@ export async function readPickedFiles(list: FileList | readonly File[]): Promise
  * Returns the ids of the new top pages. Throws `ImportError` for unusable files.
  */
 export async function importFiles(files: ImportFile[], parentId: string | null): Promise<string[]> {
-  const plan = planImport(files);
-  return runImport(plan, {
+  const plans = planImport(files);
+  return runImport(plans, {
     workspace: workspaceDoc,
     parentId,
     createdBy: currentUserId(),

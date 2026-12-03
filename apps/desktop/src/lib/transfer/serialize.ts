@@ -52,7 +52,7 @@ function tableRows(content: unknown): Cell[][] {
 const SAFE_SCHEMES = new Set(["http", "https", "mailto"]);
 
 /** Returns the URL when it is schemeless (relative) or uses http, https or mailto; otherwise null. */
-function safeUrl(url: string): string | null {
+export function safeUrl(url: string): string | null {
   const trimmed = url.trim();
   if (!trimmed) return null;
   // Browsers ignore control characters and whitespace inside a scheme ("java\nscript:").
