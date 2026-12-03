@@ -1,9 +1,10 @@
 import type * as Y from "yjs";
 import { touchPage } from "@revia/core";
+import { currentUserId } from "./session";
 
 /**
  * Change signal: when the user edits a page doc or a database doc, the
- * page's `updatedAt` in the always-synced workspace doc is bumped, at most once per
+ * page's `updatedAt` (and `updatedBy`) in the always-synced workspace doc is bumped, at most once per
  * THROTTLE_MS and once more after the last edit. Other clients' background sync
  * re-syncs only pages whose `updatedAt` moved, so mentions, assignments and due
  * dates on pages they do not have open arrive within seconds.
@@ -49,7 +50,7 @@ export function attachChangeSignal(name: string, doc: Y.Doc, isLocal: (origin: u
     timer = undefined;
     if (!workspace) return;
     last = Date.now();
-    if (touchPage(workspace, pageId, last)) ownTouches.set(pageId, last);
+    if (touchPage(workspace, pageId, last, currentUserId())) ownTouches.set(pageId, last);
   };
   const onUpdate = (_update: Uint8Array, origin: unknown) => {
     if (!isLocal(origin) || timer !== undefined) return;

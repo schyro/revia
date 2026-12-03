@@ -144,6 +144,17 @@ describe("touchPage", () => {
     expect(readPages(doc)[0]?.updatedAt).toBe(100);
     expect(touchPage(doc, "missing", 200)).toBe(false);
   });
+
+  it("records who made the change and clears it when unknown", () => {
+    const doc = new Y.Doc();
+    const id = createPage(doc, { parentId: null, kind: "page", createdBy: "u" });
+    touchPage(doc, id, 100, "42");
+    expect(readPages(doc)[0]).toMatchObject({ updatedAt: 100, updatedBy: "42" });
+    expect(touchPage(doc, id, 90, "7")).toBe(false);
+    expect(readPages(doc)[0]?.updatedBy).toBe("42");
+    touchPage(doc, id, 200);
+    expect(readPages(doc)[0]?.updatedBy).toBeUndefined();
+  });
 });
 
 describe("folders", () => {

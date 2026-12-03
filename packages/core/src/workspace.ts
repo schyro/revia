@@ -157,12 +157,17 @@ export function updatePage(
  * moves the value backwards, which keeps concurrent writers from flapping. Returns
  * false when the page is missing or already newer.
  */
-export function touchPage(doc: Y.Doc, id: string, at: number): boolean {
+export function touchPage(doc: Y.Doc, id: string, at: number, by?: string): boolean {
   const page = pagesMap(doc).get(id);
   if (!page) return false;
   const current = page.get("updatedAt");
   if (typeof current === "number" && current >= at) return false;
-  page.set("updatedAt", at);
+  doc.transact(() => {
+    page.set("updatedAt", at);
+    if (by !== undefined) page.set("updatedBy", by);
+    // Without an editor, a previous editor would be credited for this change.
+    else page.delete("updatedBy");
+  });
   return true;
 }
 

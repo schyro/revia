@@ -6,16 +6,13 @@ import { InboxPanel } from "./InboxPanel";
 import { Archive, CalendarDays, ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
-import { createDatabase } from "../lib/database";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
-import { createPage, type PageMeta } from "@revia/core";
-import { usePages, workspaceDoc } from "../lib/workspace";
-import { createPageTemplate, instantiate, pageTemplatesOf } from "../lib/templates";
-import { undoableTree } from "../lib/undo";
-import { currentUserId, signOut, userColor, useSession } from "../lib/session";
+import type { PageMeta } from "@revia/core";
+import { usePages } from "../lib/workspace";
+import { createPageTemplate, pageTemplatesOf } from "../lib/templates";
+import { signOut, userColor, useSession } from "../lib/session";
 import { PageTree, TreeNode } from "./PageTree";
 import { hasOwnIcon, PageIcon } from "./PageIcon";
-import { setExpanded } from "../lib/tree-expanded";
 import { appSettingsHint, openAppSettings } from "./settings/AppSettings";
 import { SignInDialog } from "./SignInDialog";
 import { Avatar } from "./SyncBadge";
@@ -24,42 +21,16 @@ import { UpdateBanner } from "./UpdateBanner";
 import { Collapse } from "./ui/Collapse";
 import { Tree } from "./ui/Tree";
 import { markCreated } from "../lib/motion";
+import { useCreateActions } from "../lib/create-actions";
 
 export function Sidebar() {
-  const navigate = useNavigate();
   const width = useSidebarPrefs((s) => s.width);
   const pagesCollapsed = useSidebarPrefs((s) => s.collapsed.pages);
   const toggleCollapsed = useSidebarPrefs((s) => s.toggleCollapsed);
   const toggleHidden = useSidebarPrefs((s) => s.toggleHidden);
 
-  const addPage = () => {
-    const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() })));
-    void navigate({ to: "/p/$pageId", params: { pageId: id } });
-  };
-
   const templates = pageTemplatesOf(usePages());
-
-  const addFromTemplate = (templateId: string) => {
-    // The pages are created before `instantiate` first awaits, so they are recorded.
-    void undoableTree(() => instantiate(templateId, { kind: "page" }))
-      .then((id) => navigate({ to: "/p/$pageId", params: { pageId: markCreated(id) } }))
-      .catch((error: unknown) => console.error("Could not create a page from the template", error));
-  };
-
-  const addBoard = () => {
-    const id = markCreated(undoableTree(createDatabase));
-    void navigate({ to: "/p/$pageId", params: { pageId: id } });
-  };
-
-  const addFolder = () => {
-    const id = markCreated(
-      undoableTree(() =>
-        createPage(workspaceDoc, { title: "New folder", parentId: null, kind: "page", folder: true, createdBy: currentUserId() }),
-      ),
-    );
-    setExpanded(id, true);
-    if (pagesCollapsed) toggleCollapsed("pages");
-  };
+  const { newPage: addPage, newBoard: addBoard, newFolder: addFolder, newFromTemplate: addFromTemplate } = useCreateActions();
 
   return (
     <aside

@@ -159,6 +159,8 @@ export const PageMeta = z.looseObject({
   folder: z.boolean().optional(),
   /** Last content change (ms, throttled). Lets clients re-sync only pages that changed. */
   updatedAt: z.number().optional(),
+  /** User id of whoever made the change recorded in `updatedAt`. Older clients do not set it. */
+  updatedBy: z.string().optional(),
   /**
    * Set when the page was moved to the Trash (ms). Only the trashed page carries it; its
    * descendants go with it. A trashed page is also `archived`, so clients that do not know

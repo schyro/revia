@@ -31,7 +31,7 @@ export type DuplicateResult = {
 };
 
 /** Page fields that describe the source's own history or state, not what is being copied. */
-const RESET_FIELDS = ["updatedAt", "deletedAt", "deletedBy", "archivedBeforeTrash"] as const;
+const RESET_FIELDS = ["updatedAt", "updatedBy", "deletedAt", "deletedBy", "archivedBeforeTrash"] as const;
 
 /** Title of a duplicate. */
 export function copyTitle(title: string): string {
