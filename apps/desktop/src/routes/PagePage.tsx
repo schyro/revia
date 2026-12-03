@@ -108,18 +108,7 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
   const picker = (close: () => void) => <IconPicker page={page} onChange={setIcon} onClose={close} />;
   return (
     <div className="group/title">
-      {hasOwnIcon(page) ? (
-        <Popover
-          className="p-0"
-          trigger={(props) => (
-            <button type="button" {...props} aria-label="Change icon" className="mb-3 block rounded-control p-1 -ml-1 hover:bg-hover">
-              <PageIcon page={page} size={48} />
-            </button>
-          )}
-        >
-          {picker}
-        </Popover>
-      ) : (
+      {!hasOwnIcon(page) && (
         <div className="mb-1 h-7">
           <Popover
             className="p-0"
@@ -137,22 +126,36 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
           </Popover>
         </div>
       )}
-      <input
-        key={page.id}
-        data-app-undo
-        autoFocus={page.title === ""}
-        value={page.title}
-        onChange={(event) => rename(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            onEnter?.();
-          }
-        }}
-        placeholder="Untitled"
-        aria-label="Page title"
-        className="w-full bg-transparent text-(length:--page-title) leading-tight font-bold tracking-tight outline-none placeholder:text-faint"
-      />
+      <div className="flex items-center gap-2">
+        {hasOwnIcon(page) && (
+          <Popover
+            className="p-0"
+            trigger={(props) => (
+              <button type="button" {...props} aria-label="Change icon" className="-ml-1 shrink-0 rounded-control p-1 hover:bg-hover">
+                <PageIcon page={page} size={36} />
+              </button>
+            )}
+          >
+            {picker}
+          </Popover>
+        )}
+        <input
+          key={page.id}
+          data-app-undo
+          autoFocus={page.title === ""}
+          value={page.title}
+          onChange={(event) => rename(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              onEnter?.();
+            }
+          }}
+          placeholder="Untitled"
+          aria-label="Page title"
+          className="min-w-0 flex-1 bg-transparent text-(length:--page-title) leading-tight font-bold tracking-tight outline-none placeholder:text-faint"
+        />
+      </div>
     </div>
   );
 }
