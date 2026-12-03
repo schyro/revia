@@ -19,6 +19,7 @@ const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
       { action: "New page", keys: [[MOD, "N"]] },
       { action: "New subpage in the open page", keys: [[MOD, SHIFT, "N"]] },
       { action: "Open or close the Inbox", keys: [[MOD, SHIFT, "I"]] },
+      { action: "Open My tasks", keys: [[MOD, SHIFT, "M"]] },
       { action: "Add or remove the open page from Favorites", keys: [[MOD, SHIFT, "F"]] },
       { action: "Undo", keys: [[MOD, "Z"]] },
       { action: "Redo", keys: [[MOD, "Y"], [MOD, SHIFT, "Z"]] },

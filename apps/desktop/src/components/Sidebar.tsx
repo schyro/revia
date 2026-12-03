@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useFavoritePages, useFavorite } from "../lib/favorites";
 import { useInbox } from "../lib/inbox";
 import { InboxPanel } from "./InboxPanel";
-import { Archive, ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Trash2 } from "lucide-react";
+import { Archive, ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { createDatabase } from "../lib/database";
@@ -101,6 +101,7 @@ export function Sidebar() {
           <span className="text-[11px] text-faint">{quickSwitcherHint}</span>
         </button>
         <InboxLink />
+        <MyTasksLink />
       </nav>
 
       <FavoritesSection />
@@ -426,6 +427,22 @@ function InboxLink() {
     >
       {(close) => <InboxPanel onNavigate={close} />}
     </Popover>
+  );
+}
+
+/** Link to the assigned open cards; like the Inbox, only in a teamspace while signed in. */
+function MyTasksLink() {
+  const visible = useSession((s) => s.activeRepoId !== null && s.user !== null);
+  if (!visible) return null;
+  return (
+    <Link
+      to="/tasks"
+      className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
+      activeProps={{ className: "bg-panel-2 !text-fg" }}
+    >
+      <ListTodo className="size-4" />
+      My tasks
+    </Link>
   );
 }
 
