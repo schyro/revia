@@ -46,7 +46,7 @@ export function InboxPanel({ onNavigate }: { onNavigate: () => void }) {
   const hasUnread = mentions.some((m) => !m.read) || assigned.some((a) => !a.read) || invited.some((i) => !i.read);
 
   return (
-    <div className="flex max-h-[min(560px,70vh)] w-96 flex-col">
+    <div className="flex max-h-[min(560px,70vh)] w-[min(30rem,calc(100vw-1rem))] flex-col">
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3 text-[13px]">
         <span className="font-medium">Inbox</span>
         <span className="flex-1" />
