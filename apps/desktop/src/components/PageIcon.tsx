@@ -33,8 +33,14 @@ export function PageIcon({
     return <Named aria-hidden style={{ ...box, ...tint }} className={`shrink-0 ${className}`} />;
   }
   if (page.icon) {
+    // Emoji fonts advance wider than the box (Segoe UI Emoji: ~1.37em). A grid
+    // track would overflow to the right only; flex centering overflows evenly.
     return (
-      <span aria-hidden style={{ ...box, fontSize: size * 0.9 }} className={`grid shrink-0 place-items-center leading-none ${className}`}>
+      <span
+        aria-hidden
+        style={{ ...box, fontSize: size * 0.9 }}
+        className={`flex shrink-0 items-center justify-center leading-none ${className}`}
+      >
         {page.icon}
       </span>
     );
