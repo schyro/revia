@@ -249,6 +249,8 @@
   --color-accent-2: var(--accent-2);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
+  --default-transition-duration: var(--motion-fast);
+  --default-transition-timing-function: var(--ease-out);
   --radius-card: 14px;
   --radius-control: 10px;
   --shadow-card: var(--shadow);
@@ -339,9 +341,10 @@ body {
   scrollbar-color: var(--line-strong) transparent;
 }
 
-/* Hover colours ease in briefly; menu rows (data-menu-row) keep an instant hover. */
+/* Hover colours ease in briefly; rows in menus and popovers (data-menu, data-menu-row) keep
+   an instant hover and keyboard highlight. */
 @layer base {
-  :where(button, a[href], [role="button"]):not([data-menu-row]) {
+  :where(button, a[href], [role="button"]):not([data-menu-row], [data-menu] *) {
     transition-property: color, background-color, border-color, box-shadow, opacity;
     transition-duration: var(--motion-fast);
     transition-timing-function: var(--ease-out);
@@ -529,15 +532,6 @@ body {
     width var(--motion-slow) var(--ease-out);
 }
 [data-motion="reduced"] .m-pill {
-  transition: none;
-}
-
-/* Sidebar hide and show: the wrapper's width slides, the sidebar keeps its own width. */
-.m-sidebar-slide {
-  overflow: hidden;
-  transition: width var(--motion-slow) var(--ease-out);
-}
-[data-motion="reduced"] .m-sidebar-slide {
   transition: none;
 }
 

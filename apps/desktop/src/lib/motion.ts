@@ -91,9 +91,15 @@ const fresh = new Set<string>();
 
 /**
  * Marks a page, row or card the local user just created, so it grows in when it first
- * renders. Items arriving through sync are never marked and appear without motion.
+ * renders (or at once, if it already rendered). Items arriving through sync are never marked and appear without motion.
  */
 export function markCreated(id: string): string {
+  // Async creations (duplicates, templates) resolve after the item rendered: grow it now.
+  const rendered = document.querySelector<HTMLElement>(`[data-motion-item="${CSS.escape(id)}"]`);
+  if (rendered) {
+    growIn(rendered);
+    return id;
+  }
   fresh.add(id);
   // An item that never renders (in a collapsed branch, another view) must not animate later.
   window.setTimeout(() => fresh.delete(id), 2000);
@@ -172,6 +178,14 @@ export function exitThen(element: HTMLElement | null, commit: () => void): void 
   animation.finished.then(run, run);
   // Safety net: a hidden window can pause animations.
   window.setTimeout(run, MOTION.base + 150);
+}
+
+/**
+ * `exitThen` for the page, row or card `id` on screen (the element marked
+ * `data-motion-item`), wherever the delete was started from.
+ */
+export function exitItem(id: string, commit: () => void): void {
+  exitThen(document.querySelector<HTMLElement>(`[data-motion-item="${CSS.escape(id)}"]`), commit);
 }
 
 /* ---------- Short-lived highlight after a move ---------- */

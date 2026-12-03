@@ -7,7 +7,7 @@ import { duplicateRow } from "../../lib/templates";
 import { moveToTrash } from "../../lib/trash";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
-import { exitThen, markCreated, useGrowIn } from "../../lib/motion";
+import { exitItem, markCreated, useGrowIn } from "../../lib/motion";
 import { PageIcon } from "../PageIcon";
 import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "../ui/Popover";
 import { propertyTypeMeta } from "./meta";
@@ -112,7 +112,7 @@ function TableRow({
   return (
     <div
       ref={rowRef}
-      data-table-row={row.page.id}
+      data-motion-item={row.page.id}
       role="row"
       className="group grid border-b border-line hover:bg-hover/50"
       style={{ gridTemplateColumns: columns }}
@@ -213,10 +213,10 @@ function RowMenu({
               <Copy className="size-3.5 text-muted" /> Duplicate
             </MenuItem>
             <MenuSeparator />
-            <MenuItem onClick={run(() => exitThen(rowElement(rowId), () => archiveRow(databaseId, doc, rowId)))}>
+            <MenuItem onClick={run(() => exitItem(rowId, () => archiveRow(databaseId, doc, rowId)))}>
               <Archive className="size-3.5 text-muted" /> Archive
             </MenuItem>
-            <MenuItem danger onClick={run(() => exitThen(rowElement(rowId), () => moveToTrash(rowId)))}>
+            <MenuItem danger onClick={run(() => exitItem(rowId, () => moveToTrash(rowId)))}>
               <Trash2 className="size-3.5" /> Delete
             </MenuItem>
           </div>
@@ -224,9 +224,4 @@ function RowMenu({
       }}
     </Popover>
   );
-}
-
-/** The table row of a row id, which closes before the row is archived or deleted. */
-function rowElement(rowId: string): HTMLElement | null {
-  return document.querySelector<HTMLElement>(`[data-table-row="${CSS.escape(rowId)}"]`);
 }

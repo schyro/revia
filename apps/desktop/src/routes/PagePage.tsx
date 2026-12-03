@@ -6,6 +6,7 @@ import { hasOwnIcon, PageIcon } from "../components/PageIcon";
 import { IconPicker, type IconPatch } from "../components/IconPicker";
 import { Popover } from "../components/ui/Popover";
 import { currentUserId } from "../lib/session";
+import { markCreated } from "../lib/motion";
 import { PresenceAvatars, SyncBadge } from "../components/SyncBadge";
 import { useDoc } from "../lib/docs";
 import { DatabaseContent } from "../components/database/DatabaseContent";
@@ -197,7 +198,7 @@ function FolderBody({ page, pages }: { page: PageMeta; pages: PageMeta[] }) {
   const children = childrenOf(pages, page.id);
 
   const addPage = () => {
-    const id = undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() }));
+    const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() })));
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 

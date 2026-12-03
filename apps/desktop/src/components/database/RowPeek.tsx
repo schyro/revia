@@ -6,6 +6,7 @@ import { updatePage, type PropertyDefinition } from "@revia/core";
 import { usePageDoc } from "../../lib/page-doc";
 import { moveToTrash } from "../../lib/trash";
 import { undoableRows } from "../../lib/undo";
+import { exitItem } from "../../lib/motion";
 import { usePage, workspaceDoc } from "../../lib/workspace";
 import { Editor, type EditorHandle } from "../Editor";
 import { focusEditorOnBlankClick } from "../editor/blank-click";
@@ -80,12 +81,12 @@ export function RowPeek({
           type="button"
           title="Archive"
           aria-label="Archive"
-          onClick={() => recordRow(() => updatePage(workspaceDoc, rowId, { archived: true }))}
+          onClick={() => exitItem(rowId, () => recordRow(() => updatePage(workspaceDoc, rowId, { archived: true })))}
           className={button}
         >
           <Archive className="size-3.5" />
         </button>
-        <button type="button" title="Move to Trash" aria-label="Move to Trash" onClick={() => moveToTrash(rowId)} className={button}>
+        <button type="button" title="Move to Trash" aria-label="Move to Trash" onClick={() => exitItem(rowId, () => moveToTrash(rowId))} className={button}>
           <Trash2 className="size-3.5" />
         </button>
       </div>

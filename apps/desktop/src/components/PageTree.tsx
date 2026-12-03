@@ -137,7 +137,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   };
 
   return (
-    <li ref={itemRef}>
+    <li ref={itemRef} data-motion-item={page.id}>
       <div
         role="treeitem"
         aria-expanded={children.length > 0 ? expanded : undefined}
@@ -152,7 +152,11 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           event.preventDefault();
           setDrop(positionFor(event));
         }}
-        onDragLeave={() => setDrop(null)}
+        onDragLeave={(event) => {
+          // Moving onto a child of the row is not leaving it; the drop line keeps its place.
+          if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+          setDrop(null);
+        }}
         onDrop={onDrop}
         onContextMenu={openContextMenu(menuHandle)}
         onClick={(event) => {

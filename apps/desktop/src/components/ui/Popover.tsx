@@ -147,6 +147,7 @@ export function Popover({
             {/* floating-ui positions the outer element with a transform; the inner one animates. */}
             <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-50">
               <div
+                data-menu
                 data-state={state}
                 style={enterFrom(resolved, 0.96)}
                 className={`m-popover min-w-48 rounded-[12px] border border-line-strong bg-panel-2 text-fg shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)] ${className}`}
@@ -230,6 +231,7 @@ export function Submenu({ label, children }: { label: ReactNode; children: React
       {state && (
         <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-50">
           <div
+            data-menu
             data-state={state}
             data-skip-exit={skipExit || undefined}
             style={enterFrom(placement, 1)}

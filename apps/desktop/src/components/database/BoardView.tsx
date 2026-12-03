@@ -110,6 +110,7 @@ export function BoardView({
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const pointer = useRef({ x: 0, y: 0 });
+  const reduced = useReducedMotion();
   useCardSlides(boardRef, rows.some((r) => r.page.id === activeId) ? activeId : null);
   const groupBy = properties.find((p) => p.id === view.groupBy && isOptionType(p.type) && p.type !== "multiSelect");
 
@@ -300,7 +301,7 @@ export function BoardView({
             />
           </div>
         </div>
-        <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
+        <DragOverlay dropAnimation={reduced ? null : { duration: 180, easing: MOTION.easeOut }}>
           {activeRow ? <Card row={activeRow} properties={cardProperties} tint={columnOfRow(activeRow.page.id)?.option?.color} lifted /> : null}
         </DragOverlay>
       </DndContext>
@@ -567,6 +568,7 @@ function SortableCard({
         isDragging ? "rounded-[10px] outline-1 outline-dashed outline-[color-mix(in_srgb,var(--c)_70%,transparent)] *:opacity-40" : ""
       }`}
       data-board-card={row.page.id}
+      data-motion-item={row.page.id}
       onContextMenu={openContextMenu(menuHandle)}
     >
       {/* The menu stays outside this element: it renders in a portal, and React bubbles its

@@ -2,6 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, FileText, HardDrive, SquareKanban } from "lucide-react";
 import { createPage, hiddenTreeIds } from "@revia/core";
 import { createDatabase } from "../lib/database";
+import { markCreated } from "../lib/motion";
 import { undoableTree } from "../lib/undo";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId, useSession } from "../lib/session";
@@ -31,12 +32,12 @@ export function HomePage() {
   const teamspace = useSession((s) => s.teamspaces.find((t) => t.repoId === s.activeRepoId) ?? null);
 
   const newPage = () => {
-    const id = undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() }));
+    const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() })));
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
   const newBoard = () => {
-    const id = undoableTree(createDatabase);
+    const id = markCreated(undoableTree(createDatabase));
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
 
