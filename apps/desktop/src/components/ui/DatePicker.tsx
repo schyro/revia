@@ -67,7 +67,7 @@ export function DatePicker({
   );
 }
 
-function Calendar({ value, onPick }: { value: string | undefined; onPick: (value: string | undefined) => void }) {
+export function Calendar({ value, onPick }: { value: string | undefined; onPick: (value: string | undefined) => void }) {
   const [view, setView] = useState(() => {
     const p = parseKey(value) ?? todayParts();
     return { year: p.year, month: p.month };

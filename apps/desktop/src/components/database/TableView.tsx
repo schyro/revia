@@ -1,15 +1,24 @@
-import { useRef, type MouseEvent, type Ref } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type Ref } from "react";
 import type * as Y from "yjs";
 import { Archive, ArrowUpRight, Copy, Ellipsis, PanelRight, Plus, Trash2, Type } from "lucide-react";
-import { updatePage, type DatabaseView, type PropertyDefinition } from "@revia/core";
-import { archiveRow, createRow, filterPrefill, type Row } from "../../lib/database";
+import {
+  emptySelection,
+  pruneSelection,
+  selectAllRows,
+  toggleRowSelection,
+  updatePage,
+  type DatabaseView,
+  type PropertyDefinition,
+} from "@revia/core";
+import { archiveRow, archiveRows, createRow, filterPrefill, trashRows, type Row } from "../../lib/database";
 import { duplicateRow } from "../../lib/templates";
 import { moveToTrash } from "../../lib/trash";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
-import { exitItem, markCreated, useGrowIn } from "../../lib/motion";
+import { exitItem, exitItems, markCreated, useGrowIn } from "../../lib/motion";
 import { PageIcon } from "../PageIcon";
 import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "../ui/Popover";
+import { BulkActionBar, SelectBox } from "./BulkActionBar";
 import { propertyTypeMeta } from "./meta";
 import { AddPropertyButton, PropertyMenu } from "./PropertyMenu";
 import { ValueEditor } from "./PropertyValue";
@@ -30,63 +39,146 @@ export function TableView({
   onOpen: (rowId: string) => void;
 }) {
   const shown = properties.filter((p) => !view.hiddenProperties.includes(p.id));
-  const columns = `minmax(260px, 2fr) repeat(${shown.length}, minmax(160px, 1fr)) 44px`;
+  const columns = `36px minmax(260px, 2fr) repeat(${shown.length}, minmax(160px, 1fr)) 44px`;
   const last = rows[rows.length - 1];
 
+  const order = rows.map((row) => row.page.id);
+  const [stored, setSelection] = useState(emptySelection);
+  // Rows that left the view (filtered out, deleted) leave the selection with it.
+  const selection = pruneSelection(stored, order);
+  if (selection !== stored) setSelection(selection);
+  const selectedRows = rows.filter((row) => selection.ids.has(row.page.id));
+  const selectedIds = selectedRows.map((row) => row.page.id);
+  const allSelected = rows.length > 0 && selectedRows.length === rows.length;
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const clear = () => setSelection(emptySelection);
+  const archiveSelected = () => exitItems(selectedIds, () => archiveRows(databaseId, doc, selectedIds));
+  const trashSelected = () => exitItems(selectedIds, () => trashRows(databaseId, doc, selectedIds));
+
+  useSelectionShortcuts(containerRef, selectedIds.length > 0, {
+    clear,
+    selectAll: () => setSelection(selectAllRows(order)),
+    trash: trashSelected,
+  });
+
   return (
-    <div className="overflow-x-auto rounded-card border border-line bg-panel/60">
-      <div className="min-w-max" role="table">
-        <div role="row" className="grid border-b border-line text-[12.5px] text-muted" style={{ gridTemplateColumns: columns }}>
-          <div role="columnheader" className="flex items-center gap-2 px-3 py-2">
-            <Type className="size-3.5" /> Name
-          </div>
-          {shown.map((property) => {
-            const { Icon } = propertyTypeMeta[property.type];
-            return (
-              <PropertyMenu
-                key={property.id}
-                doc={doc}
-                property={property}
-                view={view}
-                trigger={(props) => (
-                  <button
-                    type="button"
-                    role="columnheader"
-                    {...props}
-                    className="flex min-w-0 items-center gap-2 border-l border-line px-3 py-2 text-left hover:bg-hover"
-                  >
-                    <Icon className="size-3.5 shrink-0" />
-                    <span className="truncate">{property.name || "Untitled"}</span>
-                  </button>
-                )}
+    <div ref={containerRef}>
+      <div className="overflow-x-auto rounded-card border border-line bg-panel/60">
+        <div className="min-w-max" role="table">
+          <div role="row" className="grid border-b border-line text-[12.5px] text-muted" style={{ gridTemplateColumns: columns }}>
+            <div role="columnheader" className="grid place-items-center">
+              <SelectBox
+                label="Select all rows"
+                checked={allSelected ? true : selectedRows.length > 0 ? "mixed" : false}
+                onClick={() => setSelection(allSelected ? emptySelection : selectAllRows(order))}
               />
-            );
-          })}
-          <div className="grid place-items-center border-l border-line">
-            <AddPropertyButton doc={doc} className="grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg" />
+            </div>
+            <div role="columnheader" className="flex items-center gap-2 px-3 py-2">
+              <Type className="size-3.5" /> Name
+            </div>
+            {shown.map((property) => {
+              const { Icon } = propertyTypeMeta[property.type];
+              return (
+                <PropertyMenu
+                  key={property.id}
+                  doc={doc}
+                  property={property}
+                  view={view}
+                  trigger={(props) => (
+                    <button
+                      type="button"
+                      role="columnheader"
+                      {...props}
+                      className="flex min-w-0 items-center gap-2 border-l border-line px-3 py-2 text-left hover:bg-hover"
+                    >
+                      <Icon className="size-3.5 shrink-0" />
+                      <span className="truncate">{property.name || "Untitled"}</span>
+                    </button>
+                  )}
+                />
+              );
+            })}
+            <div className="grid place-items-center border-l border-line">
+              <AddPropertyButton doc={doc} className="grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg" />
+            </div>
           </div>
+
+          {rows.map((row) => (
+            <TableRow
+              key={row.page.id}
+              databaseId={databaseId}
+              doc={doc}
+              row={row}
+              shown={shown}
+              columns={columns}
+              onOpen={onOpen}
+              selected={selection.ids.has(row.page.id)}
+              onSelect={(range) => setSelection(toggleRowSelection(selection, order, row.page.id, range))}
+            />
+          ))}
+
+          <button
+            type="button"
+            onClick={() =>
+              markCreated(
+                undoableRows(databaseId, doc, () =>
+                  createRow(databaseId, doc, { afterId: last?.page.id ?? null, values: filterPrefill(view, properties) }),
+                ),
+              )
+            }
+            className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
+          >
+            <Plus className="size-3.5" /> New
+          </button>
         </div>
-
-        {rows.map((row) => (
-          <TableRow key={row.page.id} databaseId={databaseId} doc={doc} row={row} shown={shown} columns={columns} onOpen={onOpen} />
-        ))}
-
-        <button
-          type="button"
-          onClick={() =>
-            markCreated(
-              undoableRows(databaseId, doc, () =>
-                createRow(databaseId, doc, { afterId: last?.page.id ?? null, values: filterPrefill(view, properties) }),
-              ),
-            )
-          }
-          className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
-        >
-          <Plus className="size-3.5" /> New
-        </button>
       </div>
+      {selectedRows.length > 0 && (
+        <BulkActionBar
+          databaseId={databaseId}
+          doc={doc}
+          properties={properties}
+          rows={selectedRows}
+          onArchive={archiveSelected}
+          onTrash={trashSelected}
+          onClear={clear}
+        />
+      )}
     </div>
   );
+}
+
+/**
+ * Keys that work while rows are selected: Escape clears, Ctrl+A (Cmd on macOS) selects
+ * every row on screen, Delete moves the selection to the Trash. Only for key presses on
+ * the table itself or with nothing focused, never in text fields.
+ */
+function useSelectionShortcuts(
+  containerRef: { current: HTMLElement | null },
+  active: boolean,
+  actions: { clear: () => void; selectAll: () => void; trash: () => void },
+) {
+  const latest = useRef(actions);
+  latest.current = actions;
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target !== document.body && !containerRef.current?.contains(target)) return;
+      if (target.isContentEditable || target.closest("input, textarea, select")) return;
+      // Open menus and dialogs, and the side panels (Escape closes them), come first.
+      if (document.querySelector("[data-floating-ui-portal] > *, [role='dialog'], aside[data-state]")) return;
+      const mod = event.ctrlKey || event.metaKey;
+      if (event.key === "Escape") latest.current.clear();
+      else if (event.key === "Delete" && !mod && !event.repeat) latest.current.trash();
+      else if (event.key.toLowerCase() === "a" && mod && !event.altKey) latest.current.selectAll();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, containerRef]);
 }
 
 function TableRow({
@@ -96,6 +188,8 @@ function TableRow({
   shown,
   columns,
   onOpen,
+  selected,
+  onSelect,
 }: {
   databaseId: string;
   doc: Y.Doc;
@@ -103,6 +197,9 @@ function TableRow({
   shown: PropertyDefinition[];
   columns: string;
   onOpen: (rowId: string) => void;
+  selected: boolean;
+  /** `range` is true for a Shift+click. */
+  onSelect: (range: boolean) => void;
 }) {
   const menuHandle = useRef<PopoverHandle>(null);
   const openMenu = openContextMenu(menuHandle);
@@ -114,7 +211,8 @@ function TableRow({
       ref={rowRef}
       data-motion-item={row.page.id}
       role="row"
-      className="group grid border-b border-line hover:bg-hover/50"
+      aria-selected={selected}
+      className={`group grid border-b border-line ${selected ? "bg-accent/10" : "hover:bg-hover/50"}`}
       style={{ gridTemplateColumns: columns }}
       onContextMenu={(event: MouseEvent) => {
         // Text fields keep their own context menu (cut, copy, paste).
@@ -122,6 +220,9 @@ function TableRow({
         openMenu(event);
       }}
     >
+      <div role="cell" className="grid place-items-center">
+        <SelectBox label={`Select ${row.page.title || "Untitled"}`} checked={selected} onClick={onSelect} />
+      </div>
       <div role="cell" className="flex items-center gap-1 px-1.5 py-1">
         <PageIcon page={row.page} size={16} fallback={false} className="ml-1" />
         <input
