@@ -135,7 +135,11 @@ function SetValue({
     close();
   };
 
-  const listOf = (raw: unknown) => (readValue(property, raw) as string[] | undefined) ?? [];
+  // Single-value properties read as a scalar, so only arrays count as lists.
+  const listOf = (raw: unknown): string[] => {
+    const value = readValue(property, raw);
+    return Array.isArray(value) ? value : [];
+  };
   // Multi-value properties show what every selected row has.
   const common = listOf(rows[0]?.values[property.id]).filter((id) =>
     rows.every((row) => listOf(row.values[property.id]).includes(id)),
