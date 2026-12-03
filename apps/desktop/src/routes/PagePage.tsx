@@ -68,7 +68,7 @@ export function PagePage() {
         )}
         <span data-tauri-drag-region className="flex-1 self-stretch" />
         {!page.folder && <DocPresence name={isDatabase ? docName.database(page.id) : docName.page(page.id)} />}
-        <span className="ml-3">
+        <span className="ml-3 flex items-center">
           <SyncBadge />
         </span>
       </header>
