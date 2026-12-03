@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, HardDrive, Plus, Settings, Upload, Users } from "lucide-react";
+import { ChevronsUpDown, FileUp, HardDrive, Plus, Settings, Upload, Users } from "lucide-react";
 import { activeTeamspace, useSession } from "../lib/session";
 import logo from "../assets/logo.svg";
 import { AddTeamspaceDialog } from "./AddTeamspaceDialog";
 import { MoveLocalNotesDialog } from "./MoveLocalNotesDialog";
 import { openAppSettings } from "./settings/AppSettings";
 import { SignInDialog } from "./SignInDialog";
+import { useImportPicker } from "./TransferDialogs";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
 
 /** Sidebar header: shows the active teamspace and switches between them. */
@@ -19,6 +20,7 @@ export function TeamspaceSwitcher() {
   const addTeamspace = useSession((s) => s.addTeamspace);
   const [dialog, setDialog] = useState<"signin" | "add" | "move" | null>(null);
   const current = activeTeamspace();
+  const importPicker = useImportPicker();
 
   const switchTo = (repoId: number | null) => {
     if (repoId === activeRepoId) return;
@@ -94,6 +96,14 @@ export function TeamspaceSwitcher() {
             >
               <Settings className="size-3.5 text-muted" /> Teamspace settings…
             </MenuItem>
+            <MenuItem
+              onClick={() => {
+                close();
+                importPicker.pick(null);
+              }}
+            >
+              <FileUp className="size-3.5 text-muted" /> Import pages…
+            </MenuItem>
           </>
         )}
       </Popover>
@@ -109,6 +119,7 @@ export function TeamspaceSwitcher() {
         }}
       />
       <MoveLocalNotesDialog open={dialog === "move"} onClose={() => setDialog(null)} />
+      {importPicker.element}
     </>
   );
 }

@@ -11,3 +11,4 @@ export * from "./duplicate";
 export * from "./trash";
 export * from "./favorites";
 export * from "./row-selection";
+export * from "./transfer";
