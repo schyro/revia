@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Archive, ChevronRight, Copy, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Archive, ChevronRight, Copy, FileDown, FileUp, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { childrenOf, createPage, descendantIds, hasSubpages, movePage, updatePage, type PageMeta } from "@revia/core";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
@@ -15,6 +15,7 @@ import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "./ui/Popover";
 import { Collapse } from "./ui/Collapse";
 import { Tree } from "./ui/Tree";
+import { ExportDialog, useImportPicker } from "./TransferDialogs";
 import { exitThen, flash, markCreated, useFlashing, useGrowIn } from "../lib/motion";
 
 type DropPosition = "before" | "inside" | "after";
@@ -47,6 +48,8 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const [drop, setDrop] = useState<DropPosition | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [askDuplicate, setAskDuplicate] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const importPicker = useImportPicker();
   const menuHandle = useRef<PopoverHandle>(null);
   const itemRef = useRef<HTMLLIElement>(null);
   useGrowIn(page.id, itemRef);
@@ -296,6 +299,25 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                   <MenuItem
                     onClick={() => {
                       close();
+                      setExporting(true);
+                    }}
+                  >
+                    <FileDown className="size-3.5 text-muted" /> Export…
+                  </MenuItem>
+                  {!isDatabase && (
+                    <MenuItem
+                      onClick={() => {
+                        close();
+                        importPicker.pick(page.id);
+                      }}
+                    >
+                      <FileUp className="size-3.5 text-muted" /> Import into…
+                    </MenuItem>
+                  )}
+                  <MenuSeparator />
+                  <MenuItem
+                    onClick={() => {
+                      close();
                       archive();
                     }}
                   >
@@ -332,6 +354,9 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           <PrimaryButton onClick={() => duplicate(true)}>Duplicate with subpages</PrimaryButton>
         </div>
       </Dialog>
+
+      <ExportDialog page={page} open={exporting} onClose={() => setExporting(false)} />
+      {importPicker.element}
 
       <Collapse open={expanded}>
         {children.length > 0 ? (
