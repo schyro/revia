@@ -1,13 +1,14 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { useFavoritePages, useFavorite } from "../lib/favorites";
 import { useInbox } from "../lib/inbox";
 import { InboxPanel } from "./InboxPanel";
-import { Archive, ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Trash2 } from "lucide-react";
+import { Archive, ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { createDatabase } from "../lib/database";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
-import { createPage } from "@revia/core";
+import { createPage, type PageMeta } from "@revia/core";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { createPageTemplate, instantiate, pageTemplatesOf } from "../lib/templates";
 import { undoableTree } from "../lib/undo";
@@ -96,6 +97,8 @@ export function Sidebar() {
         </button>
         <InboxLink />
       </nav>
+
+      <FavoritesSection />
 
       <div className="mt-4 flex items-center justify-between pr-3 pb-1 pl-3">
         <button
@@ -249,6 +252,74 @@ function ResizeHandle() {
         dragging ? "after:bg-accent" : ""
       }`}
     />
+  );
+}
+
+/** Collapsible list of the user's favorite pages; not rendered while there are none. */
+function FavoritesSection() {
+  const favorites = useFavoritePages();
+  const expanded = useSidebarPrefs((s) => !s.collapsed.favorites);
+  const setCollapsed = useSidebarPrefs((s) => s.setCollapsed);
+  if (favorites.length === 0) return null;
+
+  return (
+    <div className="mt-4 px-2">
+      <div className="pl-1">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setCollapsed("favorites", expanded)}
+          className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
+        >
+          <ChevronRight className={`size-3 transition-transform ${expanded ? "rotate-90" : ""}`} />
+          Favorites
+        </button>
+      </div>
+      {expanded && (
+        <ul className="mt-1 flex max-h-[30vh] flex-col gap-px overflow-y-auto">
+          {favorites.map((page) => (
+            <FavoriteRow key={page.id} page={page} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function FavoriteRow({ page }: { page: PageMeta }) {
+  const navigate = useNavigate();
+  const params = useParams({ strict: false });
+  const [, toggleFavorite] = useFavorite(page.id);
+  const active = params.pageId === page.id;
+
+  return (
+    <li>
+      <div
+        role="treeitem"
+        aria-selected={active}
+        onClick={() => void navigate({ to: "/p/$pageId", params: { pageId: page.id } })}
+        className={`group flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 pl-[6px] text-[13.5px] select-none ${
+          active ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
+        }`}
+      >
+        <span className="grid size-5 shrink-0 place-items-center">
+          <PageIcon page={page} />
+        </span>
+        <span className="min-w-0 flex-1 truncate">{page.title || "Untitled"}</span>
+        <button
+          type="button"
+          title="Remove from Favorites"
+          aria-label="Remove from Favorites"
+          onClick={(event) => {
+            event.stopPropagation();
+            toggleFavorite();
+          }}
+          className="hidden size-6 shrink-0 place-items-center rounded-md text-faint group-hover:grid hover:bg-hover hover:text-fg"
+        >
+          <Star className="size-3.5 fill-current" />
+        </button>
+      </div>
+    </li>
   );
 }
 

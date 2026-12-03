@@ -10,7 +10,7 @@ export const SIDEBAR_DEFAULT_WIDTH = 256;
 export const SIDEBAR_MIN_WIDTH = 200;
 export const SIDEBAR_MAX_WIDTH = 420;
 
-export type SidebarSection = "pages" | "templates";
+export type SidebarSection = "favorites" | "pages" | "templates";
 
 const STORAGE_KEY = "revia-sidebar";
 
@@ -70,7 +70,7 @@ export const useSidebarPrefs = create<SidebarPrefsState>()(
     (set) => ({
       width: SIDEBAR_DEFAULT_WIDTH,
       hidden: false,
-      collapsed: { pages: false, templates: false },
+      collapsed: { favorites: false, pages: false, templates: false },
       setWidth: (width) => set({ width: clampSidebarWidth(width) }),
       resetWidth: () => set({ width: SIDEBAR_DEFAULT_WIDTH }),
       setHidden: (hidden) => set({ hidden }),
@@ -91,6 +91,7 @@ export const useSidebarPrefs = create<SidebarPrefsState>()(
           width: typeof stored.width === "number" ? clampSidebarWidth(stored.width) : current.width,
           hidden: typeof stored.hidden === "boolean" ? stored.hidden : current.hidden,
           collapsed: {
+            favorites: typeof stored.collapsed?.favorites === "boolean" ? stored.collapsed.favorites : current.collapsed.favorites,
             pages: typeof stored.collapsed?.pages === "boolean" ? stored.collapsed.pages : current.collapsed.pages,
             templates: typeof stored.collapsed?.templates === "boolean" ? stored.collapsed.templates : current.collapsed.templates,
           },

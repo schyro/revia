@@ -1,9 +1,10 @@
 import { useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Archive, ChevronRight, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { Archive, ChevronRight, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { childrenOf, createPage, descendantIds, movePage, updatePage, type PageMeta } from "@revia/core";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
+import { useFavorite } from "../lib/favorites";
 import { saveAsTemplate } from "../lib/templates";
 import { setExpanded, useExpanded } from "../lib/tree-expanded";
 import { undoableTree } from "../lib/undo";
@@ -42,6 +43,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const [drop, setDrop] = useState<DropPosition | null>(null);
   const [renaming, setRenaming] = useState(false);
   const menuHandle = useRef<PopoverHandle>(null);
+  const [favorite, toggleFavorite] = useFavorite(page.id);
   const isDatabase = page.kind === "database";
   const isFolder = page.folder === true;
   // Database rows live inside the board/table, not in the sidebar.
@@ -230,6 +232,17 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                       }}
                     >
                       <FolderPlus className="size-3.5 text-muted" /> New folder inside
+                    </MenuItem>
+                  )}
+                  {!page.isTemplate && !isFolder && (
+                    <MenuItem
+                      onClick={() => {
+                        close();
+                        toggleFavorite();
+                      }}
+                    >
+                      <Star className={`size-3.5 ${favorite ? "fill-current" : ""} text-muted`} />{" "}
+                      {favorite ? "Remove from Favorites" : "Add to Favorites"}
                     </MenuItem>
                   )}
                   {!page.isTemplate && !isFolder && (
