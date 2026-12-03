@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useInbox } from "../lib/inbox";
+import { InboxPanel } from "./InboxPanel";
 import { Archive, ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
@@ -320,17 +321,27 @@ function InboxLink() {
   const { unread } = useInbox();
   if (!visible) return null;
   return (
-    <Link
-      to="/inbox"
-      className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
-      activeProps={{ className: "bg-panel-2 !text-fg" }}
-    >
-      <InboxIcon className="size-4" />
-      <span className="flex-1">Inbox</span>
-      {unread > 0 && (
-        <span className="rounded-full bg-accent px-1.5 text-[11px] leading-4.5 font-medium text-on-accent">{unread > 99 ? "99+" : unread}</span>
+    <Popover
+      placement="right-start"
+      className="p-0"
+      trigger={(props, open) => (
+        <button
+          type="button"
+          {...props}
+          className={`flex w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13.5px] hover:bg-hover hover:text-fg ${
+            open ? "bg-panel-2 text-fg" : "text-muted"
+          }`}
+        >
+          <InboxIcon className="size-4" />
+          <span className="flex-1">Inbox</span>
+          {unread > 0 && (
+            <span className="rounded-full bg-accent px-1.5 text-[11px] leading-4.5 font-medium text-on-accent">{unread > 99 ? "99+" : unread}</span>
+          )}
+        </button>
       )}
-    </Link>
+    >
+      {(close) => <InboxPanel onNavigate={close} />}
+    </Popover>
   );
 }
 
