@@ -1,0 +1,7 @@
+# Shown on the "New issue" page. Security reports go through private reporting,
+# never public issues (see SECURITY.md).
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/schyro/revia/security/advisories/new
+    about: Please report security problems privately, not as a public issue.
