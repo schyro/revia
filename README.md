@@ -13,7 +13,7 @@ A Notion-like desktop app: nested pages, a block editor, kanban boards and table
 ![Windows](https://img.shields.io/badge/platform-Windows-0078d4)
 ![License MIT](https://img.shields.io/badge/license-MIT-4c9a2a)
 
-[Features](#-features) · [Screenshots](#-screenshots) · [Quick start](#-quick-start) · [Self-hosting](#-self-hosting) · [Releasing](#-releasing)
+[Features](#-features) · [Screenshots](#-screenshots) · [Install](#-install) · [Sync with a team](#-sync-with-a-team) · [Development](#-development)
 
 </div>
 
@@ -58,7 +58,47 @@ Desktop app (Tauri + React)  ──WebSocket──▶  Relay (Cloudflare Worker 
 - The relay keeps the merged copy of each document. Rooms hibernate when idle, so a small team stays within the free plan.
 - GitHub is only a backup. Nothing reads from it during normal use.
 
-## 🚀 Quick start
+## ⬇️ Install
+
+Download the Windows installer (`.exe`) from the [latest release](https://github.com/schyro/revia/releases/latest) and run it. Nothing else is needed: without a teamspace, your notes stay on your machine.
+
+Revia updates itself: installed apps check for new releases and offer a restart. If Windows SmartScreen warns about an unrecognized app on first install, choose **More info → Run anyway**.
+
+## 👥 Sync with a team
+
+To share pages with others, one person sets up a relay once. Everyone else only installs Revia, chooses **Sign in with GitHub** and enters the relay's address.
+
+**1. Deploy the relay.** Click the button and follow Cloudflare's steps. It copies `apps/relay` into a new repository in your account and deploys it as a Worker on the free plan. It asks for one secret, `SETUP_PASSWORD`: choose a long random string.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/schyro/revia/tree/main/apps/relay)
+
+**2. Create the relay's GitHub App.** Open `https://<your relay>/setup`, enter the setup password, and choose your account or an organization. GitHub creates the app and hands its credentials to the relay. Then follow the steps the page shows:
+
+- In the app's settings on GitHub, select **Enable Device Flow** and keep **Expire user authorization tokens** selected.
+- Create a private repository for each teamspace and install the app on it (**Only select repositories**). Add your teammates as collaborators.
+
+**3. Sign in.** In Revia, choose **Sign in with GitHub**, enter the relay's address, then add a teamspace and pick its repository. Share the relay's address with your teammates.
+
+<details>
+<summary>Deploy with Wrangler instead, or replace the app</summary>
+
+The relay is self-contained, so a clone of `apps/relay` is enough:
+
+```sh
+cd apps/relay
+npm install
+npx wrangler login
+npx wrangler deploy
+npx wrangler secret put SETUP_PASSWORD
+```
+
+Secrets set with `wrangler secret put` (`GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY`, `TICKET_SECRET`) override what the setup page stored. That is also the way to replace the app later.
+
+</details>
+
+## 🛠️ Development
+
+Only needed to work on Revia itself.
 
 **Prerequisites (Windows):** Node.js 24, Rust (`winget install --id Rustlang.Rustup`), Visual Studio Build Tools with *Desktop development with C++*, and WebView2 (preinstalled on Windows 11). For other platforms see the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
@@ -71,49 +111,7 @@ corepack pnpm -r typecheck
 corepack pnpm -r test
 ```
 
-Without a teamspace, notes stay on your machine and nothing else is needed. To sign in and sync, the app asks for a relay address when you choose **Sign in with GitHub**. Dev builds suggest the local relay (`http://localhost:8787`).
-
-## 🏠 Self-hosting
-
-Each team runs its own relay, GitHub App and data repositories. Everyone else only installs Revia and enters the relay's address.
-
-**1. Deploy the relay.** Click the button and follow Cloudflare's steps. It copies `apps/relay` into a new repository in your account and deploys it as a Worker. It asks for one secret, `SETUP_PASSWORD`: choose a long random string.
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/schyro/revia/tree/main/apps/relay)
-
-<details>
-<summary>Or deploy from a clone with Wrangler</summary>
-
-```sh
-corepack pnpm install
-corepack pnpm --filter @revia/relay exec wrangler login
-corepack pnpm --filter @revia/relay run deploy
-corepack pnpm --filter @revia/relay exec wrangler secret put SETUP_PASSWORD
-```
-
-</details>
-
-**2. Create the relay's GitHub App.** Open `https://<your relay>/setup`, enter the setup password, and choose your account or an organization. GitHub creates the app (Contents read & write, no webhook) and hands its credentials back to the relay. Then follow the steps the page shows:
-
-- In the app's settings on GitHub, select **Enable Device Flow** and keep **Expire user authorization tokens** selected.
-- Create a private repository for each teamspace and install the app on it (**Only select repositories**). Add your teammates as collaborators.
-
-**3. Sign in.** Download Revia from the [Releases page](https://github.com/schyro/revia/releases), choose **Sign in with GitHub**, and enter the relay's address. Then add a teamspace and pick the repository.
-
-Secrets set with `wrangler secret put` (`GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY`, `TICKET_SECRET`) override what the setup page stored, which is also the way to replace the app later.
-
-## 📦 Releasing
-
-Releases are built by GitHub Actions (`.github/workflows/release.yml`) when a `v<version>` tag is pushed. The workflow attaches the Windows installer and the updater files to a draft release. Installed apps update themselves once you publish it. Installers carry no deployment values: every user enters their team's relay.
-
-One-time setup:
-
-1. Generate the updater key: `corepack pnpm --filter @revia/desktop tauri signer generate -w <path outside the repo>`. Keep the key and its password safe. Without them, installed apps can't be updated.
-2. In **Settings → Secrets and variables → Actions**, add these:
-   - Variable: `UPDATER_PUBKEY` (the `.pub` file's contents).
-   - Secrets: `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-
-For each release, bump the version in `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/src-tauri/Cargo.toml` and `apps/desktop/package.json`. Push a matching tag (`v0.2.0`), then publish the draft release.
+Dev builds suggest the local relay (`http://localhost:8787`) at sign-in.
 
 ## 🗂️ Repository layout
 
