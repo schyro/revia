@@ -38,10 +38,10 @@ A Notion-like desktop app: nested pages, a block editor, kanban boards and table
 
 | | |
 | --- | --- |
-| ![A page with headings, a bullet list, a table and a checklist.](.github/assets/page.png) | ![The quick switcher searching for "launch".](.github/assets/switcher.png) |
+| ![A page with headings, a bullet list, a table and a checklist.](.github/assets/page.png) | ![The quick switcher searching for "launch" and finding the Product launch page.](.github/assets/switcher.png) |
 | **Pages** with a block editor | **Quick switcher** over titles and content |
-| ![A table view with a Priority filter open.](.github/assets/filter.png) | ![The table view in the light theme.](.github/assets/table-light.png) |
-| **Filters and sorts** per view | **Light and dark** themes |
+| ![A table view with a Priority filter set to High and Medium.](.github/assets/filter.png) | ![The table view split into diagonal strips, one for each of the eight themes.](.github/assets/themes.png) |
+| **Filters and sorts** per view | **Eight themes**, light and dark |
 
 ## 🧭 How it works
 
