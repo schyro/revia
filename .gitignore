@@ -13,3 +13,6 @@ target/
 /docs/
 CLAUDE.md
 .claude/
+
+# Website screenshots are copied from .github/assets at build time
+/site/assets/*.png
