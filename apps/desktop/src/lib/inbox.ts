@@ -374,10 +374,10 @@ export type InboxItem =
       at: number;
       read: boolean;
     }
-  | { type: "due"; key: string; page: PageMeta; databaseId: string; date: string; overdue: boolean }
+  | { type: "due"; key: string; page: PageMeta; databaseId: string; date: string; overdue: boolean; read: boolean }
   | { type: "invited"; key: string; page: PageMeta; by: string; at: number; read: boolean }
   /** A meeting of the user today that is not over yet. */
-  | { type: "meeting"; key: string; page: PageMeta; meeting: MeetingInfo };
+  | { type: "meeting"; key: string; page: PageMeta; meeting: MeetingInfo; read: boolean };
 
 /**
  * Inbox items of the active teamspace: unread mentions, assignments and invitations first
@@ -421,9 +421,12 @@ export function useInbox(): { items: InboxItem[]; unread: number } {
   const now = Date.now();
   const meetings: InboxItem[] = meetingsOf(pages, userId)
     .filter(({ page, meeting }) => meeting.date === today && meetingEndsAt(meeting).getTime() > now && !box.dismissed[meetingReminderKey(page.id, meeting)])
-    .map(({ page, meeting }) => ({ type: "meeting" as const, key: meetingReminderKey(page.id, meeting), page, meeting }));
+    .map(({ page, meeting }) => {
+      const k = meetingReminderKey(page.id, meeting);
+      return { type: "meeting" as const, key: k, page, meeting, read: !!box.read[k] };
+    });
   const news = [...mentions, ...assigned, ...invited].sort(
-    (a, b) => Number(isRead(a)) - Number(isRead(b)) || timeOf(b) - timeOf(a),
+    (a, b) => Number(a.read) - Number(b.read) || timeOf(b) - timeOf(a),
   );
   const due: InboxItem[] = Object.values(box.due)
     .flat()
@@ -431,18 +434,15 @@ export function useInbox(): { items: InboxItem[]; unread: number } {
     .filter((d) => d.date <= today && !box.dismissed[dueKey(d)])
     .flatMap((d) => {
       const page = byId.get(d.rowId);
-      return page ? [{ type: "due" as const, key: dueKey(d), page, databaseId: d.databaseId, date: d.date, overdue: d.date < today }] : [];
+      const k = dueKey(d);
+      return page ? [{ type: "due" as const, key: k, page, databaseId: d.databaseId, date: d.date, overdue: d.date < today, read: !!box.read[k] }] : [];
     })
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
-  const unreadNews = news.filter((n) => !isRead(n));
-  return {
-    items: [...unreadNews, ...meetings, ...due, ...news.filter(isRead)],
-    unread: unreadNews.length + meetings.length + due.length,
-  };
+  const items = [...news.filter((item) => !item.read), ...meetings, ...due, ...news.filter((item) => item.read)];
+  return { items, unread: items.filter((item) => !item.read).length };
 }
 
-const isRead = (item: InboxItem): boolean => (item.type === "due" || item.type === "meeting" ? false : item.read);
 const timeOf = (item: InboxItem): number => (item.type === "due" || item.type === "meeting" ? 0 : item.at);
 
 function useBoxKey(): string | null {
@@ -485,27 +485,21 @@ function useToday(): string {
   return today;
 }
 
-export function markMentionRead(mentionId: string) {
-  const key = boxKey();
-  if (key) useInboxStore.getState().update(key, (box) => ({ ...box, read: { ...box.read, [mentionId]: true } }));
+export function markInboxItemRead(itemKey: string) {
+  markInboxItemsRead([itemKey]);
 }
 
-/** Marks an assignment read (the key of its inbox item). */
-export function markAssignmentRead(itemKey: string) {
-  markMentionRead(itemKey);
+/** Marks the items shown at the time of the click read, including due dates and meetings. */
+export function markAllRead(items: readonly InboxItem[]) {
+  markInboxItemsRead(items.filter((item) => !item.read).map((item) => item.key));
 }
 
-/** Marks every mention, assignment and meeting invitation read. */
-export function markAllRead() {
+function markInboxItemsRead(itemKeys: readonly string[]) {
   const key = boxKey();
-  const me = syncTarget()?.user;
-  if (!key) return;
-  const invitations = me ? meetingInvitations(readPages(workspaceDoc), String(me.id)) : [];
+  if (!key || itemKeys.length === 0) return;
   useInboxStore.getState().update(key, (box) => {
     const read = { ...box.read };
-    for (const m of Object.values(box.mentions).flat()) read[m.mentionId] = true;
-    for (const a of Object.values(box.assigned).flat()) read[assignKey(a)] = true;
-    for (const i of invitations) read[inviteKey(i)] = true;
+    for (const itemKey of itemKeys) read[itemKey] = true;
     return { ...box, read };
   });
 }

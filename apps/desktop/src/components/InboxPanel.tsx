@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, CalendarDays, X } from "lucide-react";
 import type { PageMeta } from "@revia/core";
-import { dismissDue, markAllRead, markAssignmentRead, markMentionRead, useInbox, type InboxItem } from "../lib/inbox";
+import { dismissDue, markAllRead, markInboxItemRead, useInbox, type InboxItem } from "../lib/inbox";
 import { memberAvatar, useMembers } from "../lib/members";
 import { useSession } from "../lib/session";
 import { usePages } from "../lib/workspace";
@@ -43,7 +43,6 @@ export function InboxPanel({ onNavigate }: { onNavigate: () => void }) {
   const assigned = items.filter((i): i is AssignedItem => i.type === "assigned");
   const invited = items.filter((i): i is InvitedItem => i.type === "invited");
   const meetings = items.filter((i): i is MeetingItem => i.type === "meeting");
-  const hasUnread = mentions.some((m) => !m.read) || assigned.some((a) => !a.read) || invited.some((i) => !i.read);
 
   return (
     <div className="flex max-h-[min(560px,70vh)] w-[min(30rem,calc(100vw-1rem))] flex-col">
@@ -53,8 +52,8 @@ export function InboxPanel({ onNavigate }: { onNavigate: () => void }) {
         {signedIn && (
           <button
             type="button"
-            onClick={markAllRead}
-            disabled={!hasUnread}
+            onClick={() => markAllRead(items)}
+            disabled={unread === 0}
             className="rounded-control px-2 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg disabled:pointer-events-none disabled:opacity-40"
           >
             Mark all as read
@@ -140,7 +139,7 @@ function MentionRow({ item, onNavigate }: { item: MentionItem; onNavigate: () =>
   const person = memberAvatar(members, item.by);
 
   const open = () => {
-    markMentionRead(item.key);
+    markInboxItemRead(item.key);
     void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } });
     onNavigate();
   };
@@ -166,7 +165,7 @@ function AssignedRow({ item, onNavigate }: { item: AssignedItem; onNavigate: () 
   const person = memberAvatar(members, item.by);
 
   const open = () => {
-    markAssignmentRead(item.key);
+    markInboxItemRead(item.key);
     void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } });
     onNavigate();
   };
@@ -194,7 +193,7 @@ function InvitedRow({ item, onNavigate }: { item: InvitedItem; onNavigate: () =>
   const meeting = item.page.meeting;
 
   const open = () => {
-    markAssignmentRead(item.key);
+    markInboxItemRead(item.key);
     void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } });
     onNavigate();
   };
@@ -219,6 +218,7 @@ function MeetingRow({ item, onNavigate }: { item: MeetingItem; onNavigate: () =>
   const navigate = useNavigate();
 
   const open = () => {
+    markInboxItemRead(item.key);
     void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } });
     onNavigate();
   };
@@ -226,7 +226,7 @@ function MeetingRow({ item, onNavigate }: { item: MeetingItem; onNavigate: () =>
   return (
     <div className="group flex items-center">
       <button type="button" onClick={open} className={rowClass}>
-        <CalendarDays className="size-4 shrink-0 text-accent" />
+        <CalendarDays className={`size-4 shrink-0 ${item.read ? "text-muted" : "text-accent"}`} />
         <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <PageLabel page={item.page} />
         </span>
@@ -256,6 +256,7 @@ function DueRow({ item, onNavigate }: { item: DueItem; onNavigate: () => void })
   const database = usePages().find((p) => p.id === item.databaseId);
 
   const open = () => {
+    markInboxItemRead(item.key);
     void navigate({ to: "/p/$pageId", params: { pageId: item.page.id } });
     onNavigate();
   };
@@ -263,7 +264,7 @@ function DueRow({ item, onNavigate }: { item: DueItem; onNavigate: () => void })
   return (
     <div className="group flex items-center">
       <button type="button" onClick={open} className={rowClass}>
-        <CalendarClock className={`size-4 shrink-0 ${item.overdue ? "text-red-500" : "text-muted"}`} />
+        <CalendarClock className={`size-4 shrink-0 ${item.read ? "text-muted" : item.overdue ? "text-red-500" : "text-accent"}`} />
         <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <PageLabel page={item.page} />
           {database && <span className="truncate text-muted">in {database.title || "Untitled"}</span>}
