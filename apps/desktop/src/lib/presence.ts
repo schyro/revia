@@ -1,13 +1,14 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { SyncTarget } from "./docs";
 import { syncTarget } from "./docs";
 import { useMembersStore } from "./members";
 import { devMode, userColor } from "./session";
 import { workspaceProvider } from "./workspace";
 
-type OnlineMember = { id: number; login: string };
-export type PresenceUser = OnlineMember & { avatar: string; color: string };
+type OnlineMember = { id: number; login: string; cardIds?: string[] };
+export type PresenceUser = OnlineMember & { avatar: string; color: string; cardIds: string[] };
 export const PresenceContext = createContext<PresenceUser[] | null>(null);
+export const PeekedCardContext = createContext<Dispatch<SetStateAction<string | null>> | null>(null);
 const HEARTBEAT_MS = 30_000;
 const RESPONSE_TIMEOUT_MS = 15_000;
 
@@ -20,6 +21,7 @@ function openPresence(target: SyncTarget, publish: (users: PresenceUser[] | null
   }
 
   let socket: WebSocket | null = null;
+  let cardId: string | null = null;
   let lastSnapshot: string | undefined;
   let retryDelay = 1000;
   let waitingForTicket = false;
@@ -55,6 +57,10 @@ function openPresence(target: SyncTarget, publish: (users: PresenceUser[] | null
     responseTimer ??= window.setTimeout(retry, RESPONSE_TIMEOUT_MS);
   }
 
+  function sendViewedCard() {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ cardId }));
+  }
+
   async function connect() {
     if (socket || waitingForTicket || stopped || !navigator.onLine) return;
     waitingForTicket = true;
@@ -66,7 +72,9 @@ function openPresence(target: SyncTarget, publish: (users: PresenceUser[] | null
       socket = connection;
       responseTimer = window.setTimeout(retry, RESPONSE_TIMEOUT_MS);
       connection.onopen = () => {
-        if (socket === connection) sendPresence();
+        if (socket !== connection) return;
+        sendPresence();
+        if (cardId !== null) sendViewedCard();
       };
       connection.onclose = () => {
         if (socket === connection) retry();
@@ -91,6 +99,7 @@ function openPresence(target: SyncTarget, publish: (users: PresenceUser[] | null
           .filter((member) => member.id !== target.user.id)
           .map((member) => ({
             ...member,
+            cardIds: member.cardIds ?? [],
             avatar: devMode ? "" : `https://avatars.githubusercontent.com/u/${member.id}`,
             color: userColor(member.id),
           }));
@@ -121,25 +130,40 @@ function openPresence(target: SyncTarget, publish: (users: PresenceUser[] | null
   document.addEventListener("visibilitychange", onVisibilityChange);
   wake();
 
-  return () => {
-    stopped = true;
-    window.clearTimeout(retryTimer);
-    window.clearInterval(heartbeat);
-    window.removeEventListener("online", wake);
-    window.removeEventListener("offline", disconnect);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
-    disconnect();
+  return {
+    setCard(nextCardId: string | null) {
+      if (nextCardId === cardId) return;
+      cardId = nextCardId;
+      sendViewedCard();
+    },
+    close() {
+      stopped = true;
+      window.clearTimeout(retryTimer);
+      window.clearInterval(heartbeat);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("offline", disconnect);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      disconnect();
+    },
   };
 }
 
 /** One live presence connection for the active teamspace. */
-export function useTeamPresence(): PresenceUser[] | null {
+export function useTeamPresence(cardId: string | null): PresenceUser[] | null {
   const target = syncTarget();
+  const current = useRef<ReturnType<typeof openPresence> | null>(null);
   const [users, setUsers] = useState<PresenceUser[] | null>(null);
   useEffect(() => {
     setUsers(null);
-    if (target) return openPresence(target, setUsers);
+    if (!target) return;
+    const connection = openPresence(target, setUsers);
+    current.current = connection;
+    return () => {
+      current.current = null;
+      connection.close();
+    };
   }, [target]);
+  useEffect(() => current.current?.setCard(cardId), [cardId, target]);
   return users;
 }
 

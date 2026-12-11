@@ -55,6 +55,7 @@ function openPresence(repo, id) {
   return {
     socket,
     count: (memberId) => roster.filter((member) => member.id === memberId).length,
+    cardsOf: (memberId) => roster.find((member) => member.id === memberId)?.cardIds,
     snapshots: () => snapshots,
   };
 }
@@ -71,17 +72,25 @@ async function checkPresence() {
   await waitFor(() => a.count(11) === 1, "A receives the initial roster");
   a.socket.send("ping");
   await waitFor(() => a.snapshots() >= 2, "A receives a roster in response to a heartbeat");
+  a.socket.send(JSON.stringify({ cardId: "card-a" }));
+  await waitFor(() => a.cardsOf(11)?.includes("card-a"), "A's open card is reported");
 
   // Allow the Durable Object to hibernate with A still connected.
   await delay(13_000);
   const b = openPresence(repo, 12);
   await waitFor(() => b.count(11) === 1, "late joiner sees A's presence after hibernation");
+  assert.deepEqual(b.cardsOf(11), ["card-a"], "the open card also survives hibernation");
   await waitFor(() => a.count(12) === 1, "A sees B join the teamspace");
 
   let before = b.snapshots();
   const otherWindow = openPresence(repo, 11);
   await waitFor(() => otherWindow.count(12) === 1 && b.snapshots() > before, "second window receives roster");
   assert.equal(b.count(11), 1, "both windows represent one member");
+  otherWindow.socket.send(JSON.stringify({ cardId: "card-b" }));
+  await waitFor(() => b.cardsOf(11)?.includes("card-b"), "the roster includes the second window's card");
+  assert.deepEqual([...b.cardsOf(11)].sort(), ["card-a", "card-b"]);
+  a.socket.send(JSON.stringify({ cardId: null }));
+  await waitFor(() => b.cardsOf(11)?.join() === "card-b", "closing a card clears only that window's card");
   before = b.snapshots();
   a.socket.close();
   await waitFor(() => b.snapshots() > before, "closing one window updates the roster");
@@ -93,7 +102,7 @@ async function checkPresence() {
   await waitFor(() => isolated.count(13) === 1, "other teamspace receives its own roster");
   assert.equal(isolated.count(12), 0);
   assert.equal(b.count(13), 0);
-  console.log("ok: presence survives hibernation, deduplicates members, and is isolated per teamspace");
+  console.log("ok: presence survives hibernation, tracks open cards across windows, and is isolated per teamspace");
 }
 
 async function main() {

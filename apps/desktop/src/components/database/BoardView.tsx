@@ -35,11 +35,14 @@ import {
 } from "@revia/core";
 import { useAppearance, type BoardCardStyle } from "../../lib/appearance";
 import { createRow, filterPrefill, queryViewRows, type Row } from "../../lib/database";
+import { syncTarget } from "../../lib/docs";
 import { MOTION, markCreated, reducedMotion, useGrowIn, useReducedMotion } from "../../lib/motion";
+import { usePresenceUsers } from "../../lib/presence";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
 import { openContextMenu, Popover, type PopoverHandle } from "../ui/Popover";
 import { RenameInput } from "../PageTree";
+import { Avatar } from "../SyncBadge";
 import { BoardCard } from "./BoardCard";
 import { CardMenu } from "./CardMenu";
 import { colorHex, isOptionType } from "./meta";
@@ -113,6 +116,8 @@ export function BoardView({
   const pointer = useRef({ x: 0, y: 0 });
   const reduced = useReducedMotion();
   const cardStyle = useAppearance((s) => s.boardCardStyle);
+  // Use the page padding for first-column avatars without widening the gaps.
+  const leftEdgePadding = syncTarget() ? "-ml-8 pl-8" : "";
   useCardSlides(boardRef, rows.some((r) => r.page.id === activeId) ? activeId : null);
   const groupBy = properties.find((p) => p.id === view.groupBy && isOptionType(p.type) && p.type !== "multiSelect");
 
@@ -253,7 +258,7 @@ export function BoardView({
         onDragCancel={endDrag}
         onDragEnd={onDragEnd}
       >
-        <div ref={boardRef} className="flex items-start gap-3.5 overflow-x-auto pb-4">
+        <div ref={boardRef} className={`flex items-start gap-3.5 overflow-x-auto pb-4 ${leftEdgePadding}`}>
           <SortableContext items={optionKeys} strategy={horizontalListSortingStrategy}>
             {columns.map((column) => {
               const shown = shownRows(column);
@@ -600,6 +605,7 @@ function SortableCard({
       data-motion-item={row.page.id}
       onContextMenu={openContextMenu(menuHandle)}
     >
+      <CardViewers cardId={row.page.id} />
       {/* The menu stays outside this element: it renders in a portal, and React bubbles its
           events through the component tree, which would start a drag or open the peek. */}
       <div
@@ -633,5 +639,30 @@ function SortableCard({
         />
       )}
     </div>
+  );
+}
+
+function CardViewers({ cardId }: { cardId: string }) {
+  const viewers = usePresenceUsers()?.filter((user) => user.cardIds.includes(cardId)) ?? [];
+  const viewer = viewers[0];
+  if (!viewer) return null;
+  const label = `Viewing this card: ${viewers.map((user) => user.login).join(", ")}`;
+  const otherViewers = viewers.length - 1;
+  return (
+    <span
+      role="group"
+      aria-label={label}
+      title={label}
+      className="absolute top-1/2 right-full z-10 isolate inline-flex translate-x-1 -translate-y-1/2 items-center"
+    >
+      {otherViewers > 0 && (
+        <span aria-hidden="true" className="-mr-1.5 grid aspect-square w-max min-w-5 shrink-0 place-items-center rounded-full bg-panel pr-2 pl-px text-[9px] leading-3 font-medium text-muted tabular-nums ring-1 ring-line-strong">
+          +{otherViewers}
+        </span>
+      )}
+      <span aria-hidden="true" className="pointer-events-none relative z-10 rounded-full bg-panel p-px shadow-sm shadow-black/15 ring-1 ring-line-strong">
+        <Avatar user={viewer} size={16} ring={false} />
+      </span>
+    </span>
   );
 }

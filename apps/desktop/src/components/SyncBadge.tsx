@@ -36,20 +36,20 @@ export function OnlineAvatars() {
   );
 }
 
-export function Avatar({ user, size = 24 }: { user: Pick<PresenceUser, "login" | "avatar" | "color">; size?: number }) {
+export function Avatar({ user, size = 24, ring = true }: { user: Pick<PresenceUser, "login" | "avatar" | "color">; size?: number; ring?: boolean }) {
   return user.avatar ? (
     <img
       src={user.avatar}
       alt={user.login}
       title={user.login}
-      style={{ width: size, height: size, boxShadow: `0 0 0 2px var(--bg), 0 0 0 3.5px ${user.color}` }}
-      className="rounded-full"
+      style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px var(--bg), 0 0 0 3.5px ${user.color}` : undefined }}
+      className="block shrink-0 rounded-full object-cover object-center"
     />
   ) : (
     <span
       title={user.login}
-      style={{ width: size, height: size, background: user.color, boxShadow: "0 0 0 2px var(--bg)" }}
-      className="grid place-items-center rounded-full text-[10px] font-bold text-white uppercase"
+      style={{ width: size, height: size, background: user.color, boxShadow: ring ? "0 0 0 2px var(--bg)" : undefined }}
+      className="grid shrink-0 place-items-center rounded-full text-[10px] leading-none font-bold text-white uppercase"
     >
       {user.login.slice(0, 2)}
     </span>

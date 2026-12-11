@@ -7,7 +7,7 @@ import { createBackgroundSync } from "../lib/background-sync";
 import { publishMember } from "../lib/members";
 import { acquireDoc, syncTarget, type SyncTarget } from "../lib/docs";
 import { useReminderClock } from "../lib/inbox";
-import { PresenceContext, useTeamPresence } from "../lib/presence";
+import { PeekedCardContext, PresenceContext, useTeamPresence } from "../lib/presence";
 import { backfillIndex } from "../lib/search-index";
 import { startAutoPurge } from "../lib/trash";
 import { QuickSwitcher } from "./QuickSwitcher";
@@ -81,10 +81,17 @@ function Workspace() {
   // Purge Trash items past the retention period, now and hourly.
   useEffect(() => (ready ? startAutoPurge() : undefined), [ready]);
 
-  const presence = useTeamPresence();
+  const pages = usePages();
+  const [peekedCardId, setPeekedCardId] = useState<string | null>(null);
+  const pageId = useRouterState({ select: (state) => state.matches.find((match) => match.routeId === "/p/$pageId")?.params.pageId });
+  const viewedPage = pages.find((page) => page.id === pageId);
+  const fullCardId = viewedPage && !viewedPage.archived && !viewedPage.isTemplate &&
+    pages.some((page) => page.id === viewedPage.parentId && page.kind === "database") && !trashedTreeIds(pages).has(viewedPage.id)
+    ? viewedPage.id
+    : null;
+  const presence = useTeamPresence(peekedCardId ?? fullCardId);
 
   // Without a sync target nothing loads every doc in the background, so index them here.
-  const pages = usePages();
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
   useEffect(() => {
@@ -140,7 +147,7 @@ function Workspace() {
           )}
           {/* Page navigation animates this area only (view-transition-name in app.css). */}
           <div data-page-area className="flex min-h-0 flex-1 flex-col">
-            {ready ? <Outlet /> : null}
+            {ready && <PeekedCardContext value={setPeekedCardId}><Outlet /></PeekedCardContext>}
           </div>
           <WindowControls />
         </main>

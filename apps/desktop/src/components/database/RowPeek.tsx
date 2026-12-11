@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import type * as Y from "yjs";
 import { useNavigate } from "@tanstack/react-router";
 import { Archive, Maximize2, Trash2, X } from "lucide-react";
 import { updatePage, type PropertyDefinition } from "@revia/core";
 import { usePageDoc } from "../../lib/page-doc";
+import { PeekedCardContext } from "../../lib/presence";
 import { moveToTrash } from "../../lib/trash";
 import { undoableRows } from "../../lib/undo";
 import { exitItem } from "../../lib/motion";
@@ -37,8 +38,16 @@ export function RowPeek({
   const editorRef = useRef<EditorHandle>(null);
   const asideRef = useRef<HTMLElement>(null);
   const editorAreaRef = useRef<HTMLDivElement>(null);
+  const setPeekedCard = useContext(PeekedCardContext);
+  const visibleCardId = !closing && page && !page.archived && !page.isTemplate ? rowId : null;
 
   useSidePanelDismiss(asideRef, onClose, "[data-peek-opener]");
+
+  useEffect(() => {
+    if (!visibleCardId || !setPeekedCard) return;
+    setPeekedCard(visibleCardId);
+    return () => setPeekedCard((id) => id === visibleCardId ? null : id);
+  }, [setPeekedCard, visibleCardId]);
 
   useEffect(() => {
     if (page?.archived) onClose();
