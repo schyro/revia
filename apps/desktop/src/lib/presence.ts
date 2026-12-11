@@ -1,55 +1,150 @@
-import { useEffect, useState } from "react";
-import type YProvider from "y-partyserver/provider";
+import { createContext, useContext, useEffect, useState } from "react";
 import type { SyncTarget } from "./docs";
 import { syncTarget } from "./docs";
 import { useMembersStore } from "./members";
+import { devMode, userColor } from "./session";
 import { workspaceProvider } from "./workspace";
 
-export type PresenceUser = SyncTarget["user"];
+type OnlineMember = { id: number; login: string };
+export type PresenceUser = OnlineMember & { avatar: string; color: string };
+export const PresenceContext = createContext<PresenceUser[] | null>(null);
+const HEARTBEAT_MS = 30_000;
+const RESPONSE_TIMEOUT_MS = 15_000;
 
-/** Other people with this doc open, one entry per user. */
-export function usePresence(provider: YProvider | null): PresenceUser[] {
-  const [users, setUsers] = useState<PresenceUser[]>([]);
+function openPresence(target: SyncTarget, publish: (users: PresenceUser[] | null) => void) {
+  const url = new URL(`/parties/presence-room/${target.repoId}~presence`, target.relayUrl);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  if (devMode) {
+    url.searchParams.set("dev-id", String(target.user.id));
+    url.searchParams.set("dev-login", target.user.login);
+  }
 
-  useEffect(() => {
-    if (!provider) {
-      setUsers([]);
-      return;
+  let socket: WebSocket | null = null;
+  let lastSnapshot: string | undefined;
+  let retryDelay = 1000;
+  let waitingForTicket = false;
+  let stopped = false;
+  let retryTimer: number | undefined;
+  let responseTimer: number | undefined;
+
+  function clearResponseTimer() {
+    window.clearTimeout(responseTimer);
+    responseTimer = undefined;
+  }
+
+  function disconnect() {
+    const previous = socket;
+    socket = null;
+    clearResponseTimer();
+    lastSnapshot = undefined;
+    if (!stopped) publish(null);
+    previous?.close();
+  }
+
+  function retry() {
+    disconnect();
+    if (stopped || !navigator.onLine) return;
+    window.clearTimeout(retryTimer);
+    retryTimer = window.setTimeout(() => void connect(), retryDelay);
+    retryDelay = Math.min(retryDelay * 2, HEARTBEAT_MS);
+  }
+
+  function sendPresence() {
+    if (socket?.readyState !== WebSocket.OPEN) return;
+    socket.send("ping");
+    responseTimer ??= window.setTimeout(retry, RESPONSE_TIMEOUT_MS);
+  }
+
+  async function connect() {
+    if (socket || waitingForTicket || stopped || !navigator.onLine) return;
+    waitingForTicket = true;
+    try {
+      const ticket = await target.getTicket();
+      if (stopped || !navigator.onLine) return;
+      url.searchParams.set("ticket", ticket);
+      const connection = new WebSocket(url);
+      socket = connection;
+      responseTimer = window.setTimeout(retry, RESPONSE_TIMEOUT_MS);
+      connection.onopen = () => {
+        if (socket === connection) sendPresence();
+      };
+      connection.onclose = () => {
+        if (socket === connection) retry();
+      };
+      connection.onmessage = ({ data }) => {
+        if (socket !== connection || typeof data !== "string") return;
+        if (data === lastSnapshot) {
+          clearResponseTimer();
+          return;
+        }
+        let members: OnlineMember[];
+        try {
+          members = JSON.parse(data);
+          if (!Array.isArray(members)) return;
+        } catch {
+          return;
+        }
+        clearResponseTimer();
+        retryDelay = 1000;
+        lastSnapshot = data;
+        const users = members
+          .filter((member) => member.id !== target.user.id)
+          .map((member) => ({
+            ...member,
+            avatar: devMode ? "" : `https://avatars.githubusercontent.com/u/${member.id}`,
+            color: userColor(member.id),
+          }));
+        const { remember } = useMembersStore.getState();
+        for (const user of users) remember(target.repoId, { id: user.id, login: user.login, avatarUrl: user.avatar });
+        publish(users);
+      };
+    } catch {
+      retry();
+    } finally {
+      waitingForTicket = false;
     }
-    const awareness = provider.awareness;
-    type Changes = { added: number[]; updated: number[]; removed: number[] };
-    const update = (changes?: Changes) => {
-      // Our own state (cursor, BlockNote's "user" field, which it writes while the editor
-      // is created during render) never changes the list of other people.
-      if (changes && [...changes.added, ...changes.updated, ...changes.removed].every((id) => id === awareness.clientID)) {
-        return;
-      }
-      const seen = new Map<number, PresenceUser>();
-      awareness.getStates().forEach((state, clientId) => {
-        const user = (state as { member?: PresenceUser }).member;
-        if (clientId === awareness.clientID || typeof user?.login !== "string" || user.id === syncTarget()?.user.id) return;
-        seen.set(user.id, user);
-        useMembersStore.getState().remember({ id: user.id, login: user.login, avatarUrl: user.avatar });
-      });
-      const next = [...seen.values()];
-      setUsers((prev) => (samePeople(prev, next) ? prev : next));
-    };
-    update();
-    awareness.on("change", update);
-    return () => awareness.off("change", update);
-  }, [provider]);
+  }
 
+  function wake() {
+    window.clearTimeout(retryTimer);
+    sendPresence();
+    void connect();
+  }
+
+  function onVisibilityChange() {
+    if (document.visibilityState === "visible") wake();
+  }
+
+  const heartbeat = window.setInterval(sendPresence, HEARTBEAT_MS);
+  window.addEventListener("online", wake);
+  window.addEventListener("offline", disconnect);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  wake();
+
+  return () => {
+    stopped = true;
+    window.clearTimeout(retryTimer);
+    window.clearInterval(heartbeat);
+    window.removeEventListener("online", wake);
+    window.removeEventListener("offline", disconnect);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    disconnect();
+  };
+}
+
+/** One live presence connection for the active teamspace. */
+export function useTeamPresence(): PresenceUser[] | null {
+  const target = syncTarget();
+  const [users, setUsers] = useState<PresenceUser[] | null>(null);
+  useEffect(() => {
+    setUsers(null);
+    if (target) return openPresence(target, setUsers);
+  }, [target]);
   return users;
 }
 
-function samePeople(a: PresenceUser[], b: PresenceUser[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((user, i) => {
-      const other = b[i];
-      return user.id === other.id && user.login === other.login && user.name === other.name && user.avatar === other.avatar && user.color === other.color;
-    })
-  );
+export function usePresenceUsers(): PresenceUser[] | null {
+  return useContext(PresenceContext);
 }
 
 export type SyncStatus = "local" | "signed-out" | "offline" | "syncing" | "synced";

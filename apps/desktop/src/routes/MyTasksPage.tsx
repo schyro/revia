@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { groupByDue, type DueBucket } from "@revia/core";
 import { formatDate } from "../components/database/meta";
 import { PageIcon } from "../components/PageIcon";
+import { OnlineAvatars } from "../components/SyncBadge";
 import { windowControlsInset } from "../components/WindowControls";
 import { useMyTasks, type Task } from "../lib/inbox";
 import { useSession } from "../lib/session";
@@ -30,6 +31,7 @@ export function MyTasksPage() {
       >
         <span className="font-medium">My tasks</span>
         <span data-tauri-drag-region className="flex-1 self-stretch" />
+        <OnlineAvatars />
       </header>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-180 px-8 py-6">

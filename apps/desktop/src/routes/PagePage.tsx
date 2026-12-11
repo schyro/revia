@@ -1,14 +1,13 @@
 import { useRef } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronRight, Plus, SmilePlus } from "lucide-react";
-import { childrenOf, createPage, docName, trashedTreeIds, updatePage, type PageMeta } from "@revia/core";
+import { childrenOf, createPage, trashedTreeIds, updatePage, type PageMeta } from "@revia/core";
 import { hasOwnIcon, PageIcon } from "../components/PageIcon";
 import { IconPicker, type IconPatch } from "../components/IconPicker";
 import { Popover } from "../components/ui/Popover";
 import { currentUserId } from "../lib/session";
 import { markCreated } from "../lib/motion";
-import { PresenceAvatars, SyncBadge } from "../components/SyncBadge";
-import { useDoc } from "../lib/docs";
+import { OnlineAvatars, SyncBadge } from "../components/SyncBadge";
 import { DatabaseContent } from "../components/database/DatabaseContent";
 import { PropertyList } from "../components/database/PropertyList";
 import { Backlinks } from "../components/Backlinks";
@@ -78,7 +77,7 @@ export function PagePage() {
           </>
         )}
         <span data-tauri-drag-region className="flex-1 self-stretch" />
-        {!page.folder && <DocPresence name={isDatabase ? docName.database(page.id) : docName.page(page.id)} />}
+        <OnlineAvatars />
         <span className="ml-3 flex items-center">
           <SyncBadge />
         </span>
@@ -100,12 +99,6 @@ export function PagePage() {
       </div>
     </div>
   );
-}
-
-/** Avatars of the people who have this doc open (shares the open doc's provider). */
-function DocPresence({ name }: { name: string }) {
-  const handle = useDoc(name);
-  return <PresenceAvatars provider={handle?.provider ?? null} />;
 }
 
 /** `databaseId` is set for a row, whose title edits belong to its database's undo history. */

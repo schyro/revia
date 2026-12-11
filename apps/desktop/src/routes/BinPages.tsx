@@ -9,6 +9,7 @@ import {
 } from "@revia/core";
 import { relativeTime } from "../components/InboxPanel";
 import { PageIcon } from "../components/PageIcon";
+import { OnlineAvatars } from "../components/SyncBadge";
 import { Dialog, PrimaryButton, SecondaryButton } from "../components/ui/Dialog";
 import { openAppSettings } from "../components/settings/AppSettings";
 import { windowControlsInset } from "../components/WindowControls";
@@ -49,6 +50,7 @@ function BinLayout({ title, actions, children }: { title: string; actions?: Reac
       >
         <span className="font-medium">{title}</span>
         <span data-tauri-drag-region className="flex-1 self-stretch" />
+        <OnlineAvatars />
         {actions}
       </header>
       <div className="flex-1 overflow-y-auto">

@@ -130,9 +130,11 @@ export async function authorizeConnection(
   ticket: string | null,
   now: number = Date.now(),
 ): Promise<AuthResult> {
-  if (target.party !== "doc-room") return { ok: false, error: "wrong_party" };
+  if (target.party !== "doc-room" && target.party !== "presence-room") return { ok: false, error: "wrong_party" };
   const repoId = roomRepoId(target.room);
-  if (repoId === null) return { ok: false, error: "bad_room" };
+  if (repoId === null || (target.party === "presence-room" && target.room !== `${repoId}~presence`)) {
+    return { ok: false, error: "bad_room" };
+  }
   if (!ticket) return { ok: false, error: "missing_ticket" };
 
   let payload: TicketPayload | null = null;

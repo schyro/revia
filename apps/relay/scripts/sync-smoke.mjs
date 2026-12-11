@@ -1,10 +1,13 @@
 // Integration smoke test. Needs `wrangler dev` running on :8787 with DEV_AUTH_BYPASS=true (.dev.vars).
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import YProvider from "y-partyserver/provider";
 import * as Y from "yjs";
 
 const HOST = process.env.RELAY_HOST ?? "localhost:8787";
 const room = `1~page:smoke-${Date.now()}`;
 const providers = [];
+const presenceSockets = [];
 
 function connect(roomName, params) {
   const doc = new Y.Doc();
@@ -39,6 +42,60 @@ async function expectRejected(label, roomName, params) {
   console.log(`ok: ${label} rejected`);
 }
 
+function openPresence(repo, id) {
+  const params = new URLSearchParams({ ticket: `dev:${repo}`, "dev-id": String(id), "dev-login": `dev-${id}` });
+  const socket = new WebSocket(`ws://${HOST}/parties/presence-room/${repo}~presence?${params}`);
+  presenceSockets.push(socket);
+  let roster = [];
+  let snapshots = 0;
+  socket.addEventListener("message", ({ data }) => {
+    roster = JSON.parse(data);
+    snapshots++;
+  });
+  return {
+    socket,
+    count: (memberId) => roster.filter((member) => member.id === memberId).length,
+    snapshots: () => snapshots,
+  };
+}
+
+async function waitFor(check, label) {
+  const deadline = Date.now() + 5000;
+  while (!check() && Date.now() < deadline) await delay(25);
+  assert.ok(check(), label);
+}
+
+async function checkPresence() {
+  const repo = Date.now();
+  const a = openPresence(repo, 11);
+  await waitFor(() => a.count(11) === 1, "A receives the initial roster");
+  a.socket.send("ping");
+  await waitFor(() => a.snapshots() >= 2, "A receives a roster in response to a heartbeat");
+
+  // Allow the Durable Object to hibernate with A still connected.
+  await delay(13_000);
+  const b = openPresence(repo, 12);
+  await waitFor(() => b.count(11) === 1, "late joiner sees A's presence after hibernation");
+  await waitFor(() => a.count(12) === 1, "A sees B join the teamspace");
+
+  let before = b.snapshots();
+  const otherWindow = openPresence(repo, 11);
+  await waitFor(() => otherWindow.count(12) === 1 && b.snapshots() > before, "second window receives roster");
+  assert.equal(b.count(11), 1, "both windows represent one member");
+  before = b.snapshots();
+  a.socket.close();
+  await waitFor(() => b.snapshots() > before, "closing one window updates the roster");
+  assert.equal(b.count(11), 1, "closing one window preserves the other");
+  otherWindow.socket.close();
+  await waitFor(() => b.count(11) === 0, "closing the last window removes A");
+
+  const isolated = openPresence(repo + 1, 13);
+  await waitFor(() => isolated.count(13) === 1, "other teamspace receives its own roster");
+  assert.equal(isolated.count(12), 0);
+  assert.equal(b.count(13), 0);
+  console.log("ok: presence survives hibernation, deduplicates members, and is isolated per teamspace");
+}
+
 async function main() {
   const a = connect(room, { ticket: "dev:1" });
   const b = connect(room, { ticket: "dev:1" });
@@ -60,6 +117,7 @@ async function main() {
   await expectRejected("ticket for another repo (dev:2)", room, { ticket: "dev:2" });
   await expectRejected("no ticket", room, {});
   await expectRejected("room without repo prefix", "page:no-prefix", { ticket: "dev:1" });
+  await checkPresence();
 }
 
 try {
@@ -69,6 +127,7 @@ try {
   console.error("smoke failed:", error instanceof Error ? error.message : error);
   process.exitCode = 1;
 } finally {
+  for (const socket of presenceSockets) socket.close();
   for (const p of providers) {
     p.shouldConnect = false;
     p.destroy();

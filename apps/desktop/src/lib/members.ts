@@ -40,17 +40,22 @@ function useDirectory(): Member[] {
 type MembersState = {
   /** Members per teamspace repo id. */
   byRepo: Record<number, Member[]>;
-  /** People seen through presence, used when the collaborator list is not available. */
-  seen: Record<number, Member>;
+  /** People seen through presence in each teamspace, used when the collaborator list is not available. */
+  seen: Record<number, Record<number, Member>>;
   setRepoMembers: (repoId: number, members: Member[]) => void;
-  remember: (member: Member) => void;
+  remember: (repoId: number, member: Member) => void;
 };
 
 export const useMembersStore = create<MembersState>()((set) => ({
   byRepo: {},
   seen: {},
   setRepoMembers: (repoId, members) => set((s) => ({ byRepo: { ...s.byRepo, [repoId]: members } })),
-  remember: (member) => set((s) => (s.seen[member.id] ? s : { seen: { ...s.seen, [member.id]: member } })),
+  remember: (repoId, member) => set((s) => {
+    const repo = s.seen[repoId];
+    const known = repo?.[member.id];
+    if (known?.login === member.login && known.avatarUrl === member.avatarUrl) return s;
+    return { seen: { ...s.seen, [repoId]: { ...repo, [member.id]: member } } };
+  }),
 }));
 
 const loading = new Set<number>();
@@ -82,7 +87,7 @@ export function useMembers(): Member[] {
   const all = new Map<number, Member>();
   for (const m of repoId !== null ? (byRepo[repoId] ?? []) : []) all.set(m.id, m);
   for (const m of shared) if (!all.has(m.id)) all.set(m.id, m);
-  for (const m of Object.values(seen)) if (!all.has(m.id)) all.set(m.id, m);
+  for (const m of Object.values(repoId !== null ? (seen[repoId] ?? {}) : {})) if (!all.has(m.id)) all.set(m.id, m);
   if (user && !all.has(user.id)) all.set(user.id, { id: user.id, login: user.login, avatarUrl: user.avatarUrl });
   return [...all.values()].sort((a, b) => a.login.localeCompare(b.login));
 }

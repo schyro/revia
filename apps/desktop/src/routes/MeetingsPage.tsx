@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { meetingsByDay, type Meeting } from "@revia/core";
 import { formatMeetingTime, NewMeetingDialog } from "../components/meetings/MeetingFields";
 import { windowControlsInset } from "../components/WindowControls";
-import { SyncBadge } from "../components/SyncBadge";
+import { OnlineAvatars, SyncBadge } from "../components/SyncBadge";
 import { dateKeyOf, monthGrid, todayParts, WEEKDAYS } from "../lib/dates";
 import { useGrowIn } from "../lib/motion";
 import { currentUserId } from "../lib/session";
@@ -47,6 +47,7 @@ export function MeetingsPage() {
       >
         <span className="font-medium">Meetings</span>
         <span data-tauri-drag-region className="flex-1 self-stretch" />
+        <OnlineAvatars />
         <SyncBadge />
       </header>
 

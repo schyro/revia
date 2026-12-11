@@ -7,6 +7,7 @@ import { createBackgroundSync } from "../lib/background-sync";
 import { publishMember } from "../lib/members";
 import { acquireDoc, syncTarget, type SyncTarget } from "../lib/docs";
 import { useReminderClock } from "../lib/inbox";
+import { PresenceContext, useTeamPresence } from "../lib/presence";
 import { backfillIndex } from "../lib/search-index";
 import { startAutoPurge } from "../lib/trash";
 import { QuickSwitcher } from "./QuickSwitcher";
@@ -80,6 +81,8 @@ function Workspace() {
   // Purge Trash items past the retention period, now and hourly.
   useEffect(() => (ready ? startAutoPurge() : undefined), [ready]);
 
+  const presence = useTeamPresence();
+
   // Without a sync target nothing loads every doc in the background, so index them here.
   const pages = usePages();
   const pagesRef = useRef(pages);
@@ -114,35 +117,37 @@ function Workspace() {
   }, []);
 
   return (
-    <div className="flex h-full">
-      {sidebarState && (
-        // Slides its width to and from zero on hide and show; the sidebar keeps its own width.
-        <div ref={sidebarSlot} className="flex shrink-0" inert={sidebarState === "closing" || undefined}>
-          <Sidebar />
-        </div>
-      )}
-      <main className="relative flex min-w-0 flex-1 flex-col">
-        {sidebarHidden && (
-          // Left of the page headers' 32px side padding; the window drag region stays around it.
-          <button
-            type="button"
-            onClick={() => useSidebarPrefs.getState().setHidden(false)}
-            title={`Show sidebar (${sidebarToggleHint})`}
-            aria-label="Show sidebar"
-            className="absolute top-2.5 left-1 z-20 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
-          >
-            <PanelLeftOpen className="size-4" />
-          </button>
+    <PresenceContext value={presence}>
+      <div className="flex h-full">
+        {sidebarState && (
+          // Slides its width to and from zero on hide and show; the sidebar keeps its own width.
+          <div ref={sidebarSlot} className="flex shrink-0" inert={sidebarState === "closing" || undefined}>
+            <Sidebar />
+          </div>
         )}
-        {/* Page navigation animates this area only (view-transition-name in app.css). */}
-        <div data-page-area className="flex min-h-0 flex-1 flex-col">
-          {ready ? <Outlet /> : null}
-        </div>
-        <WindowControls />
-      </main>
-      <MoveLocalNotesPrompt />
-      {ready && <QuickSwitcher />}
-    </div>
+        <main className="relative flex min-w-0 flex-1 flex-col">
+          {sidebarHidden && (
+            // Left of the page headers' 32px side padding; the window drag region stays around it.
+            <button
+              type="button"
+              onClick={() => useSidebarPrefs.getState().setHidden(false)}
+              title={`Show sidebar (${sidebarToggleHint})`}
+              aria-label="Show sidebar"
+              className="absolute top-2.5 left-1 z-20 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+            >
+              <PanelLeftOpen className="size-4" />
+            </button>
+          )}
+          {/* Page navigation animates this area only (view-transition-name in app.css). */}
+          <div data-page-area className="flex min-h-0 flex-1 flex-col">
+            {ready ? <Outlet /> : null}
+          </div>
+          <WindowControls />
+        </main>
+        <MoveLocalNotesPrompt />
+        {ready && <QuickSwitcher />}
+      </div>
+    </PresenceContext>
   );
 }
 

@@ -7,8 +7,10 @@ import { backupBatch, type DirtyEntry } from "./backup";
 import { relayConfig, resolveAppCredentials, resolveConfiguredApp, resolveTicketKey, secrets } from "./config";
 import { createAppJwt, GitHubClient, importAppPrivateKey, listInstallationRepos, type InstallationRepo } from "./github-app";
 import { handleSetup } from "./setup";
+import { presenceIdentityHeader } from "./presence-room";
 
 export { RelayConfig } from "./relay-config";
+export { PresenceRoom } from "./presence-room";
 
 const TICKET_TTL_MS = 15 * 60 * 1000;
 const VERIFY_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -111,20 +113,37 @@ const AUTH_STATUS: Record<AuthError, number> = {
   server_misconfigured: 500,
 };
 
-/** Shared by onBeforeConnect and onBeforeRequest: only `doc-room` with a valid ticket for the room's repo. */
-async function guardParty(request: Request, lobby: { className: string; name: string }, env: Env): Promise<Response | undefined> {
-  const party = lobby.className === "DocRoom" ? "doc-room" : lobby.className;
+/** Only public rooms with a valid ticket for the room's repo. */
+async function guardParty(request: Request, lobby: { className: string; name: string }, env: Env): Promise<Response | Request | undefined> {
+  const party = lobby.className === "PresenceRoom" ? "presence-room" : lobby.className === "DocRoom" ? "doc-room" : lobby.className;
   let room = lobby.name;
   try {
     room = decodeURIComponent(room);
   } catch {
     return json({ error: "bad_room" }, 403);
   }
-  const ticket = new URL(request.url).searchParams.get("ticket");
+  const params = new URL(request.url).searchParams;
+  const ticket = params.get("ticket");
   const options = { getTicketKey: () => resolveTicketKey(env), DEV_AUTH_BYPASS: secrets(env).DEV_AUTH_BYPASS };
   const result = await authorizeConnection(options, { party, room }, ticket);
-  if (result.ok) return undefined;
-  return json({ error: result.error }, AUTH_STATUS[result.error]);
+  if (!result.ok) return json({ error: result.error }, AUTH_STATUS[result.error]);
+  if (party !== "presence-room") return;
+  if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response(null, { status: 426 });
+
+  const { userId, login } = result.payload;
+  const identity = { id: userId, login };
+  // Browser dev sessions share one bypass ticket, so let each use its generated identity.
+  if (ticket?.startsWith("dev:")) {
+    const id = Number(params.get("dev-id"));
+    const devLogin = params.get("dev-login") ?? "";
+    if (Number.isSafeInteger(id) && id > 0 && /^dev-[a-z0-9]{1,12}$/.test(devLogin)) {
+      identity.id = id;
+      identity.login = devLogin;
+    }
+  }
+  const forwarded = new Request(request);
+  forwarded.headers.set(presenceIdentityHeader, JSON.stringify(identity));
+  return forwarded;
 }
 
 /**

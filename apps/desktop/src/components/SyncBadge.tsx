@@ -1,6 +1,5 @@
-import type YProvider from "y-partyserver/provider";
 import { CloudOff, HardDrive, Loader2, Cloud, LogIn } from "lucide-react";
-import { usePresence, useSyncStatus, type PresenceUser } from "../lib/presence";
+import { usePresenceUsers, useSyncStatus, type PresenceUser } from "../lib/presence";
 import { useSession } from "../lib/session";
 
 const labels = {
@@ -24,16 +23,15 @@ export function SyncBadge() {
   );
 }
 
-/** Avatars of the other people who have this doc open. */
-export function PresenceAvatars({ provider }: { provider: YProvider | null }) {
-  const users = usePresence(provider);
-  if (users.length === 0) return null;
+export function OnlineAvatars() {
+  const users = usePresenceUsers();
+  if (!users?.length) return null;
   return (
-    <div className="flex items-center -space-x-1.5" aria-label={`${users.length} viewing`}>
+    <div className="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Online teammates">
       {users.slice(0, 5).map((user) => (
         <Avatar key={user.id} user={user} />
       ))}
-      {users.length > 5 && <span className="pl-2.5 text-xs text-faint">+{users.length - 5}</span>}
+      {users.length > 5 && <span title={users.slice(5).map((user) => user.login).join(", ")} className="pl-2.5 text-xs text-faint">+{users.length - 5}</span>}
     </div>
   );
 }

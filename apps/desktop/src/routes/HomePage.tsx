@@ -6,7 +6,7 @@ import { formatDate } from "../components/database/meta";
 import { relativeTime } from "../components/InboxPanel";
 import { hasOwnIcon, PageIcon } from "../components/PageIcon";
 import { openQuickSwitcher, quickSwitcherHint } from "../components/QuickSwitcher";
-import { Avatar, SyncBadge } from "../components/SyncBadge";
+import { Avatar, OnlineAvatars, SyncBadge } from "../components/SyncBadge";
 import { MenuItem, Popover } from "../components/ui/Popover";
 import { windowControlsInset } from "../components/WindowControls";
 import { useCreateActions } from "../lib/create-actions";
@@ -80,7 +80,10 @@ export function HomePage() {
     <div className="flex-1 overflow-y-auto">
       <header data-tauri-drag-region className={`sticky top-0 z-10 flex h-12 items-center border-b border-line bg-bg px-8 text-[13px] font-medium ${windowControlsInset}`}>
         <span className="flex-1">Home</span>
-        <SyncBadge />
+        <div className="flex items-center gap-3">
+          <OnlineAvatars />
+          <SyncBadge />
+        </div>
       </header>
 
       <div className="mx-auto flex max-w-5xl flex-col gap-6 px-8 pt-10 pb-12">

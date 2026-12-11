@@ -10,12 +10,15 @@
       // Single instance that tracks docs changed since the last backup.
       { "name": "BackupRegistry", "class_name": "BackupRegistry" },
       // Single instance holding the relay's GitHub App config, ticket key and setup states.
-      { "name": "RelayConfig", "class_name": "RelayConfig" }
+      { "name": "RelayConfig", "class_name": "RelayConfig" },
+      // One instance per teamspace, with state attached to its open WebSockets.
+      { "name": "PresenceRoom", "class_name": "PresenceRoom" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["DocRoom", "BackupRegistry"] },
-    { "tag": "v2", "new_sqlite_classes": ["RelayConfig"] }
+    { "tag": "v2", "new_sqlite_classes": ["RelayConfig"] },
+    { "tag": "v3", "new_sqlite_classes": ["PresenceRoom"] }
   ],
   // Hourly backup to the private data repo.
   "triggers": { "crons": ["0 * * * *"] }

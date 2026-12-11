@@ -80,8 +80,6 @@ function connect(entry: Entry, sync: SyncTarget) {
     // Other tabs/windows must sync through the relay, not a local channel.
     disableBc: true,
   });
-  // BlockNote owns the awareness "user" field (cursor name/color); people info lives in "member".
-  provider.awareness.setLocalStateField("member", sync.user);
   return provider;
 }
 

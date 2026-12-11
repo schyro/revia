@@ -68,6 +68,15 @@ describe("authorizeConnection", () => {
     expect(result).toEqual({ ok: true, payload });
   });
 
+  it("scopes presence to the repo's single presence room", async () => {
+    const env = { getTicketKey: key(secret) };
+    const ticket = await signTicket(secret, payload);
+    const presence = (room: string) => authorizeConnection(env, { party: "presence-room", room }, ticket, now);
+    expect(await presence("42~presence")).toEqual({ ok: true, payload });
+    expect(await presence("43~presence")).toEqual({ ok: false, error: "wrong_repo" });
+    expect(await presence("42~page:a")).toEqual({ ok: false, error: "bad_room" });
+  });
+
   it("rejects missing, invalid, expired, and cross-repo tickets", async () => {
     const env = { getTicketKey: key(secret) };
     const ticket = await signTicket(secret, payload);
