@@ -21,7 +21,7 @@ import {
   type SortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Calendar, Ellipsis, Flag, Plus } from "lucide-react";
+import { Ellipsis, Plus } from "lucide-react";
 import {
   moveOption,
   moveRow,
@@ -33,17 +33,17 @@ import {
   type PropertyDefinition,
   type SelectOption,
 } from "@revia/core";
+import { useAppearance, type BoardCardStyle } from "../../lib/appearance";
 import { createRow, filterPrefill, queryViewRows, type Row } from "../../lib/database";
 import { MOTION, markCreated, reducedMotion, useGrowIn, useReducedMotion } from "../../lib/motion";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
 import { openContextMenu, Popover, type PopoverHandle } from "../ui/Popover";
-import { PageIcon } from "../PageIcon";
 import { RenameInput } from "../PageTree";
+import { BoardCard } from "./BoardCard";
 import { CardMenu } from "./CardMenu";
-import { colorHex, formatDate, isOptionType } from "./meta";
+import { colorHex, isOptionType } from "./meta";
 import { OptionEditMenu } from "./OptionEditMenu";
-import { ValueView } from "./PropertyValue";
 
 const NONE = "__none";
 const columnKey = (optionId: string) => `col:${optionId}`;
@@ -112,6 +112,7 @@ export function BoardView({
   const boardRef = useRef<HTMLDivElement>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const reduced = useReducedMotion();
+  const cardStyle = useAppearance((s) => s.boardCardStyle);
   useCardSlides(boardRef, rows.some((r) => r.page.id === activeId) ? activeId : null);
   const groupBy = properties.find((p) => p.id === view.groupBy && isOptionType(p.type) && p.type !== "multiSelect");
 
@@ -267,6 +268,7 @@ export function BoardView({
                       groupBy={groupBy}
                       row={row}
                       properties={cardProperties}
+                      cardStyle={cardStyle}
                       tint={column.option?.color}
                       onOpen={onOpen}
                     />
@@ -298,7 +300,9 @@ export function BoardView({
           </SortableContext>
         </div>
         <DragOverlay dropAnimation={reduced ? null : { duration: 180, easing: MOTION.easeOut }}>
-          {activeRow ? <Card row={activeRow} properties={cardProperties} tint={columnOfRow(activeRow.page.id)?.option?.color} lifted /> : null}
+          {activeRow && (
+            <BoardCard row={activeRow} properties={cardProperties} cardStyle={cardStyle} tint={columnOfRow(activeRow.page.id)?.option?.color} lifted />
+          )}
         </DragOverlay>
       </DndContext>
     </>
@@ -553,6 +557,7 @@ function SortableCard({
   groupBy,
   row,
   properties,
+  cardStyle,
   tint,
   onOpen,
 }: {
@@ -561,6 +566,7 @@ function SortableCard({
   groupBy: PropertyDefinition;
   row: Row;
   properties: PropertyDefinition[];
+  cardStyle: BoardCardStyle;
   tint?: string;
   onOpen: (id: string) => void;
 }) {
@@ -604,9 +610,10 @@ function SortableCard({
           if (!renaming) onOpen(row.page.id);
         }}
       >
-        <Card
+        <BoardCard
           row={row}
           properties={properties}
+          cardStyle={cardStyle}
           tint={tint}
           titleEditor={
             renaming ? <RenameInput initial={row.page.title} onDone={rename} onCancel={() => setRenaming(false)} /> : undefined
@@ -626,101 +633,5 @@ function SortableCard({
         />
       )}
     </div>
-  );
-}
-
-/** Property types shown in a card's footer instead of its chip row. */
-const FOOTER_TYPES = new Set<PropertyDefinition["type"]>(["select", "status", "date", "person"]);
-
-/**
- * A board card: title, a chip row (tags and other values), and a footer separated by a
- * hairline with select/status values, dates and, on the right, people.
- */
-function Card({
-  row,
-  properties,
-  tint,
-  lifted,
-  titleEditor,
-  onTitleDoubleClick,
-}: {
-  row: Row;
-  properties: PropertyDefinition[];
-  tint?: string;
-  lifted?: boolean;
-  /** Replaces the title while the card is renamed in place. */
-  titleEditor?: ReactNode;
-  /** A double-click on the title starts renaming the card. */
-  onTitleDoubleClick?: () => void;
-}) {
-  const shown = properties.filter((p) => readValue(p, row.values[p.id]) !== undefined);
-  const chips = shown.filter((p) => !FOOTER_TYPES.has(p.type));
-  const meta = shown.filter((p) => FOOTER_TYPES.has(p.type) && p.type !== "person");
-  const people = shown.filter((p) => p.type === "person");
-  return (
-    <article
-      // A light tint of the column's option color over the neutral card background; it mixes
-      // with --panel-2, so it adapts to every theme.
-      style={tint ? ({ "--c": colorHex(tint) } as CSSProperties) : undefined}
-      className={`cursor-pointer rounded-[10px] border border-line px-3 py-2.5 transition-colors hover:border-line-strong ${
-        tint ? "bg-[color-mix(in_srgb,var(--c)_10%,var(--panel-2))]" : "bg-panel-2"
-      } ${
-        lifted ? "m-lifted border-line-strong" : ""
-      }`}
-    >
-      <div className="flex items-start gap-1.5 pr-6 text-[13.5px] leading-snug font-medium">
-        <PageIcon page={row.page} size={16} fallback={false} className="mt-px" />
-        {titleEditor ?? (
-          <span className={row.page.title ? "" : "text-faint"} onDoubleClick={onTitleDoubleClick}>
-            {row.page.title || "Untitled"}
-          </span>
-        )}
-      </div>
-      {chips.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {chips.map((p) => (
-            <ValueView key={p.id} property={p} raw={row.values[p.id]} />
-          ))}
-        </div>
-      )}
-      {(meta.length > 0 || people.length > 0) && (
-        <div className="mt-2.5 flex items-center gap-3 border-t border-line pt-2">
-          {meta.map((p) => (
-            <CardMeta key={p.id} property={p} raw={row.values[p.id]} />
-          ))}
-          {people.length > 0 && (
-            <span className="ml-auto flex items-center gap-1.5">
-              {people.map((p) => (
-                <ValueView key={p.id} property={p} raw={row.values[p.id]} />
-              ))}
-            </span>
-          )}
-        </div>
-      )}
-    </article>
-  );
-}
-
-/** A footer value: select as a tinted flag, status as a dot, date with a calendar icon. */
-function CardMeta({ property, raw }: { property: PropertyDefinition; raw: unknown }) {
-  const value = readValue(property, raw);
-  if (property.type === "date") {
-    return (
-      <span className="inline-flex min-w-0 items-center gap-1 text-[12.5px] text-muted">
-        <Calendar className="size-3.5 shrink-0" />
-        <span className="truncate">{formatDate(value as string)}</span>
-      </span>
-    );
-  }
-  const option = property.options?.find((o) => o.id === value);
-  if (!option) return null;
-  return (
-    <span
-      style={{ "--c": colorHex(option.color) } as CSSProperties}
-      className="inline-flex min-w-0 items-center gap-1 text-[12px] font-medium text-[color-mix(in_srgb,var(--c)_70%,var(--text))]"
-    >
-      {property.type === "status" ? <span className="size-1.5 shrink-0 rounded-full bg-(--c)" /> : <Flag className="size-3.5 shrink-0" />}
-      <span className="truncate">{option.name}</span>
-    </span>
   );
 }

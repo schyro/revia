@@ -5,8 +5,10 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import { CircleCheck, Ellipsis, Eye, EyeOff, GripVertical, X } from "lucide-react";
 import { moveOption, updateView, type DatabaseView, type PropertyDefinition, type SelectOption } from "@revia/core";
+import { boardCardStyles, useAppearance } from "../../lib/appearance";
 import { undoableRows } from "../../lib/undo";
 import { MOTION, useReducedMotion } from "../../lib/motion";
+import { Segmented } from "../settings/controls";
 import { Popover } from "../ui/Popover";
 import { useSidePanelDismiss } from "../ui/useSidePanelDismiss";
 import { windowControlsInset } from "../WindowControls";
@@ -15,8 +17,8 @@ import { AddOptionField, OptionEditMenu } from "./OptionEditMenu";
 import { AddPropertyButton, PropertyMenu } from "./PropertyMenu";
 
 /**
- * Side panel with a view's settings: name, grouping, the board's statuses (add, edit,
- * reorder, delete) and which properties cards and rows show.
+ * Side panel with a view's settings: name, card style, grouping, the board's statuses
+ * (add, edit, reorder, delete) and which properties cards and rows show.
  */
 export function ViewSettingsPanel({
   databaseId,
@@ -79,6 +81,8 @@ export function ViewSettingsPanel({
             className="w-full rounded-[8px] border border-line bg-panel-2 px-2.5 py-1.5 text-[13px] outline-none focus:border-accent"
           />
         </Section>
+
+        {isBoard && <CardStyleSetting />}
 
         {isBoard && (
           <Section title="Group by">
@@ -157,6 +161,17 @@ export function ViewSettingsPanel({
         </Section>
       </div>
     </aside>
+  );
+}
+
+function CardStyleSetting() {
+  const style = useAppearance((s) => s.boardCardStyle);
+  const setStyle = useAppearance((s) => s.setBoardCardStyle);
+  return (
+    <Section title="Card style">
+      <Segmented label="Card style" value={style} options={boardCardStyles} onChange={setStyle} />
+      <p className="mt-2 text-[12.5px] text-muted">Applies to all boards on this device.</p>
+    </Section>
   );
 }
 
