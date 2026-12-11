@@ -2,14 +2,16 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import type * as Y from "yjs";
 import type YProvider from "y-partyserver/provider";
 import { CollaborationExtension } from "@blocknote/core/yjs";
-import { useCreateBlockNote } from "@blocknote/react";
+import { FilePanelController, useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import { syncTarget, waitForSync } from "../lib/docs";
+import { resolveImageUrl, saveLocalImage } from "../lib/local-images";
 import { useSession } from "../lib/session";
 import { useThemeMode } from "../lib/appearance";
 import { capitalizeListItems } from "./editor/capitalizeListItems";
 import { EditorCaret } from "./editor/EditorCaret";
+import { LocalImagePanel } from "./editor/LocalImagePanel";
 import { MentionMenu } from "./editor/MentionMenu";
 import { SlashMenu } from "./editor/SlashMenu";
 import { editorSchema } from "./editor/schema";
@@ -53,7 +55,7 @@ export function Editor({ doc, provider, ref }: Props) {
     );
   }
   if (!ready) return <p className="py-1 text-[15px] text-faint">Loading…</p>;
-  return <BoundEditor doc={doc} provider={provider ?? null} ref={ref} />;
+  return <BoundEditor doc={doc} provider={provider ?? null} local={!inTeamspace} ref={ref} />;
 }
 
 function useSafeToMount(doc: Y.Doc, provider: YProvider | null): boolean {
@@ -72,12 +74,24 @@ function useSafeToMount(doc: Y.Doc, provider: YProvider | null): boolean {
   return ready;
 }
 
-function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider | null; ref?: Ref<EditorHandle> }) {
+function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YProvider | null; local: boolean; ref?: Ref<EditorHandle> }) {
   const theme = useThemeMode();
   const me = syncTarget()?.user;
+  const [imageError, setImageError] = useState<string | null>(null);
+  const storeImage = useCallback(async (file: File) => {
+    setImageError(null);
+    try {
+      return await saveLocalImage(file);
+    } catch (error) {
+      setImageError(error instanceof Error && !(error instanceof DOMException) ? error.message : "Could not save the image on this device.");
+      throw error;
+    }
+  }, []);
   const editor = useCreateBlockNote(
     {
       schema: editorSchema,
+      uploadFile: local ? storeImage : undefined,
+      resolveFileUrl: (url) => resolveImageUrl(url, local),
       extensions: [
         capitalizeListItems,
         CollaborationExtension({
@@ -88,7 +102,7 @@ function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider |
         }),
       ],
     },
-    [doc, provider],
+    [doc, provider, local, storeImage],
   );
 
   useImperativeHandle(
@@ -127,10 +141,12 @@ function BoundEditor({ doc, provider, ref }: { doc: Y.Doc; provider: YProvider |
   return (
     <div className="revia-editor" ref={containerRef}>
       <EditorCaret getView={getView} containerRef={containerRef} />
-      <BlockNoteView editor={editor} theme={theme} slashMenu={false}>
+      <BlockNoteView editor={editor} theme={theme} slashMenu={false} filePanel={!local}>
+        {local && <FilePanelController filePanel={LocalImagePanel} />}
         <MentionMenu editor={editor} />
         <SlashMenu editor={editor} />
       </BlockNoteView>
+      {local && imageError && <p role="alert" className="px-2 py-1 text-[13px] text-red-500">{imageError}</p>}
     </div>
   );
 }
