@@ -6,230 +6,84 @@
   <title>Revia</title>
   <meta name="description" content="Notes and boards for a small team. Works offline, syncs live, costs nothing to run.">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <style>
-    :root {
-      --bg: #f5f6fa;
-      --panel: #ffffff;
-      --panel-2: #f3f4f8;
-      --line: rgba(20, 24, 40, 0.08);
-      --line-strong: rgba(20, 24, 40, 0.14);
-      --text: #161a26;
-      --muted: #5f6678;
-      --faint: #9aa0ae;
-      --accent: #5566ff;
-      --accent-2: #a55cf0;
-      --glow:
-        radial-gradient(900px 420px at 85% -10%, rgba(120, 140, 255, 0.16), transparent 60%),
-        radial-gradient(700px 420px at 0% 60%, rgba(255, 150, 200, 0.10), transparent 60%);
-      --shadow: 0 1px 2px rgba(20, 24, 40, 0.04), 0 24px 48px -24px rgba(20, 24, 40, 0.25);
-      color-scheme: light;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #090b0f;
-        --panel: #11141a;
-        --panel-2: #161a22;
-        --line: rgba(255, 255, 255, 0.07);
-        --line-strong: rgba(255, 255, 255, 0.12);
-        --text: #eef0f5;
-        --muted: #8a91a0;
-        --faint: #5d6472;
-        --accent: #5b7cff;
-        --accent-2: #9b6bff;
-        --glow:
-          radial-gradient(1100px 500px at 85% -10%, rgba(76, 104, 255, 0.16), transparent 60%),
-          radial-gradient(800px 500px at 0% 60%, rgba(155, 107, 255, 0.08), transparent 60%);
-        --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 24px 60px -24px rgba(0, 0, 0, 0.8);
-        color-scheme: dark;
-      }
-    }
-
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      background: var(--glow), var(--bg);
-      background-repeat: no-repeat;
-      color: var(--text);
-      font: 16px/1.6 "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    a { color: inherit; }
-    img { max-width: 100%; height: auto; display: block; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
-    @media (min-width: 720px) { .wrap { padding: 0 32px; } }
-
-    .gradient-text {
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-
-    /* Nav */
-    nav { display: flex; align-items: center; justify-content: space-between; height: 68px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; text-decoration: none; }
-    .brand img { width: 28px; height: 28px; }
-    .nav-links { display: flex; gap: 24px; font-size: 14px; color: var(--muted); }
-    .nav-links a { text-decoration: none; }
-    .nav-links a:hover { color: var(--text); }
-    @media (max-width: 640px) { .nav-links .hide-sm { display: none; } }
-
-    /* Buttons */
-    .btn {
-      display: inline-flex; align-items: center; gap: 8px;
-      height: 44px; padding: 0 18px; border-radius: 10px;
-      font-size: 15px; font-weight: 550; text-decoration: none;
-      border: 1px solid var(--line-strong); background: var(--panel);
-      transition: transform 100ms, border-color 100ms;
-    }
-    .btn:hover { border-color: var(--faint); }
-    .btn:active { transform: translateY(1px); }
-    .btn-primary {
-      color: #fff; border: 0;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      box-shadow: 0 8px 24px -10px var(--accent);
-    }
-    .btn svg { width: 18px; height: 18px; }
-
-    /* Hero */
-    .hero { text-align: center; padding: 64px 0 40px; }
-    .hero h1 {
-      font-size: clamp(36px, 6vw, 60px); line-height: 1.08; letter-spacing: -0.03em;
-      margin: 0 auto 20px; max-width: 14ch; font-weight: 700;
-    }
-    .hero p.lead { font-size: clamp(17px, 2vw, 20px); color: var(--muted); max-width: 40rem; margin: 0 auto 32px; }
-    .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-    .meta { margin-top: 14px; font-size: 13px; color: var(--faint); }
-    .shot {
-      margin: 48px auto 0; border-radius: 20px; overflow: hidden;
-      border: 1px solid var(--line-strong); box-shadow: var(--shadow); background: var(--panel);
-    }
-
-    /* Sections */
-    section { padding: 72px 0; }
-    .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-    h2 { font-size: clamp(28px, 4vw, 38px); line-height: 1.15; letter-spacing: -0.02em; margin: 8px 0 12px; }
-    .sub { color: var(--muted); max-width: 40rem; margin: 0 0 40px; }
-
-    .features { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-    .card {
-      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px;
-    }
-    .card h3 { margin: 14px 0 6px; font-size: 16px; }
-    .card p { margin: 0; color: var(--muted); font-size: 15px; }
-    .icon {
-      width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
-      background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c);
-    }
-    .icon svg { width: 20px; height: 20px; }
-
-    .gallery { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); }
-    .gallery figure { margin: 0; }
-    .gallery img { border-radius: 14px; border: 1px solid var(--line-strong); box-shadow: var(--shadow); }
-    .gallery figcaption { margin-top: 12px; font-size: 14px; color: var(--muted); }
-    .gallery figcaption b { color: var(--text); font-weight: 600; }
-
-    /* How it works */
-    .flow { display: grid; gap: 12px; grid-template-columns: 1fr; align-items: stretch; }
-    @media (min-width: 860px) { .flow { grid-template-columns: 1fr auto 1fr auto 1fr; } }
-    .flow .card h3 { margin-top: 0; }
-    .arrow { display: grid; place-items: center; color: var(--faint); font-size: 22px; }
-    @media (max-width: 859px) { .arrow { transform: rotate(90deg); } }
-
-    /* Steps */
-    .steps { counter-reset: step; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-    .step { position: relative; }
-    .step::before {
-      counter-increment: step; content: counter(step);
-      display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px;
-      font-size: 14px; font-weight: 650; color: #fff;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    }
-    .step .btn { margin-top: 16px; height: 38px; font-size: 14px; }
-    code {
-      font-family: "Cascadia Code", ui-monospace, Consolas, monospace; font-size: 0.88em;
-      background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px;
-    }
-
-    /* Final CTA */
-    .final {
-      text-align: center; border-radius: 20px; padding: 56px 24px; border: 1px solid var(--line);
-      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--panel)), color-mix(in srgb, var(--accent-2) 10%, var(--panel)));
-    }
-    .final h2 { margin-top: 0; }
-    .final p { color: var(--muted); margin: 0 auto 28px; max-width: 32rem; }
-
-    footer {
-      border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 14px; color: var(--muted);
-    }
-    footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
-    footer a { text-decoration: none; }
-    footer a:hover { color: var(--text); }
-  </style>
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
 </head>
-<body>
-  <header class="wrap">
-    <nav>
-      <a class="brand" href="#"><img src="assets/logo.svg" alt="">Revia</a>
+<body id="top">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <nav class="wrap" aria-label="Main navigation">
+      <a class="brand" href="#top"><img src="assets/logo.svg" width="32" height="32" alt="">Revia</a>
       <div class="nav-links">
-        <a class="hide-sm" href="#features">Features</a>
-        <a class="hide-sm" href="#team">Team sync</a>
-        <a href="https://github.com/schyro/revia">GitHub</a>
+        <a href="#features">Features</a>
+        <a href="#preview">Preview</a>
+        <a href="#team">Team sync</a>
       </div>
+      <a class="repo-link" href="https://github.com/schyro/revia" aria-label="Revia on GitHub">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+        <span>GitHub</span>
+      </a>
     </nav>
   </header>
 
-  <main>
-    <div class="wrap hero">
-      <h1>Notes and boards for a <span class="gradient-text">small team</span></h1>
-      <p class="lead">A Notion-like desktop app with nested pages, a block editor, kanban boards and tables. Works offline, syncs live, costs nothing to run.</p>
-      <div class="cta">
-        <a class="btn btn-primary download" href="https://github.com/schyro/revia/releases/latest">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
-          Download for Windows
+  <main id="main">
+    <div class="hero">
+      <div class="wrap">
+        <div class="hero-copy">
+          <h1>Notes and boards for a <em>small team</em></h1>
+          <p class="lead">Keep nested pages, kanban boards, and tables together in a workspace that saves locally and syncs live.</p>
+          <div class="cta">
+            <a class="btn btn-primary download" href="https://github.com/schyro/revia/releases/latest">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
+              Download for Windows
+            </a>
+            <a class="btn explore" href="#preview">
+              Explore the app
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14m-5-5 5 5 5-5"/></svg>
+            </a>
+          </div>
+          <p class="meta" id="release-meta">Free and open source · MIT license</p>
+        </div>
+        <a class="shot hero-shot" href="assets/board.png" data-screenshot="Sprint board" aria-label="Enlarge the sprint board screenshot">
+          <img src="assets/board.png" fetchpriority="high" width="2880" height="1760" alt="The Revia board view, with To do, In progress and Done columns, priorities, tags and due dates.">
         </a>
-        <a class="btn" href="https://github.com/schyro/revia">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
-          View source
-        </a>
-      </div>
-      <div class="meta" id="release-meta">Free and open source · MIT license</div>
-      <div class="shot">
-        <img src="assets/board.png" width="2880" height="1760" alt="The Revia board view: a sprint with To do, In progress and Done columns, cards with priority and tag chips and due dates.">
       </div>
     </div>
 
     <section id="features">
       <div class="wrap">
-        <div class="eyebrow gradient-text">Features</div>
-        <h2>Everything a small team writes down</h2>
-        <p class="sub">Pages for notes and specs, databases for tasks and plans, and a search that finds all of it.</p>
+        <div class="section-heading" data-reveal>
+          <div class="eyebrow">Features</div>
+          <h2>Everything a small team writes down</h2>
+          <p class="sub">Pages for notes and specs, databases for tasks and plans, and a search that finds all of it.</p>
+        </div>
         <div class="features">
-          <div class="card">
+          <div class="card" data-reveal>
             <div class="icon" style="--c:#5b7cff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
             <h3>Pages and a block editor</h3>
             <p>Nested pages with headings, lists, checklists, tables and code blocks.</p>
           </div>
-          <div class="card">
+          <div class="card" data-reveal style="--delay: 70ms">
             <div class="icon" style="--c:#9b6bff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="10" y="3" width="5" height="12" rx="1.5"/><rect x="17" y="3" width="4" height="8" rx="1.5"/></svg></div>
             <h3>Boards and tables</h3>
             <p>Databases with typed properties: status, tags, dates, people, numbers and links. Shown as kanban boards or tables.</p>
           </div>
-          <div class="card">
+          <div class="card" data-reveal style="--delay: 140ms">
             <div class="icon" style="--c:#e0679a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></div>
             <h3>Filters and saved views</h3>
             <p>Each view keeps its own filters and sort order, shared with the whole team.</p>
           </div>
-          <div class="card">
+          <div class="card" data-reveal>
             <div class="icon" style="--c:#f59e0b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
             <h3>Search everything</h3>
             <p><code>Ctrl+K</code> opens a quick switcher over page titles and page content.</p>
           </div>
-          <div class="card">
+          <div class="card" data-reveal style="--delay: 70ms">
             <div class="icon" style="--c:#22b07d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></div>
             <h3>Offline first</h3>
             <p>All data lives on your machine. Edits merge without conflicts when you reconnect.</p>
           </div>
-          <div class="card">
+          <div class="card" data-reveal style="--delay: 140ms">
             <div class="icon" style="--c:#38a3e8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
             <h3>Mentions and reminders</h3>
             <p>An inbox lists mentions of you and the rows due for you, with desktop notifications.</p>
@@ -238,26 +92,36 @@
       </div>
     </section>
 
-    <section>
+    <section id="preview">
       <div class="wrap">
-        <div class="eyebrow gradient-text">A closer look</div>
-        <h2>Calm, fast, and yours</h2>
-        <p class="sub">Eight light and dark themes, and an interface that stays out of the way.</p>
+        <div class="section-heading" data-reveal>
+          <div class="eyebrow">A closer look</div>
+          <h2>Calm, fast, and yours</h2>
+          <p class="sub">Eight light and dark themes, and an interface that stays out of the way.</p>
+        </div>
         <div class="gallery">
-          <figure>
-            <img src="assets/page.png" loading="lazy" width="2880" height="1760" alt="A page with headings, a bullet list, a table and a checklist.">
+          <figure class="gallery-panel" data-reveal>
+            <a class="shot gallery-shot" href="assets/page.png" data-screenshot="Pages" aria-label="Enlarge the Pages screenshot">
+              <img src="assets/page.png" loading="lazy" decoding="async" width="2880" height="1760" alt="A page with headings, a bullet list, a table and a checklist.">
+            </a>
             <figcaption><b>Pages</b> with a block editor</figcaption>
           </figure>
-          <figure>
-            <img src="assets/switcher.png" loading="lazy" width="2880" height="1760" alt="The quick switcher searching for launch and finding the Product launch page.">
+          <figure class="gallery-panel" data-reveal>
+            <a class="shot gallery-shot" href="assets/switcher.png" data-screenshot="Quick switcher" aria-label="Enlarge the Quick switcher screenshot">
+              <img src="assets/switcher.png" loading="lazy" decoding="async" width="2880" height="1760" alt="The quick switcher searching for launch and finding the Product launch page.">
+            </a>
             <figcaption><b>Quick switcher</b> over titles and content</figcaption>
           </figure>
-          <figure>
-            <img src="assets/filter.png" loading="lazy" width="2880" height="1760" alt="A table view with a Priority filter set to High and Medium.">
+          <figure class="gallery-panel" data-reveal>
+            <a class="shot gallery-shot" href="assets/filter.png" data-screenshot="Filters and sorts" aria-label="Enlarge the Filters screenshot">
+              <img src="assets/filter.png" loading="lazy" decoding="async" width="2880" height="1760" alt="A table view with a Priority filter set to High and Medium.">
+            </a>
             <figcaption><b>Filters and sorts</b> per view</figcaption>
           </figure>
-          <figure>
-            <img src="assets/themes.png" loading="lazy" width="2880" height="1760" alt="The table view split into diagonal strips, one for each of the eight themes.">
+          <figure class="gallery-panel" data-reveal>
+            <a class="shot gallery-shot" href="assets/themes.png" data-screenshot="Eight themes" aria-label="Enlarge the Themes screenshot">
+              <img src="assets/themes.png" loading="lazy" decoding="async" width="2880" height="1760" alt="The table view split into diagonal strips, one for each of the eight themes.">
+            </a>
             <figcaption><b>Eight themes</b>, light and dark</figcaption>
           </figure>
         </div>
@@ -266,20 +130,22 @@
 
     <section>
       <div class="wrap">
-        <div class="eyebrow gradient-text">How it works</div>
-        <h2>Local first, synced live, backed up hourly</h2>
-        <p class="sub">Every edit is saved on your machine first. A tiny relay merges changes in real time, and GitHub keeps a backup.</p>
-        <div class="flow">
+        <div class="section-heading" data-reveal>
+          <div class="eyebrow">How it works</div>
+          <h2>Local first, synced live, backed up hourly</h2>
+          <p class="sub">Every edit is saved on your machine first. A tiny relay merges changes in real time, and GitHub keeps a backup.</p>
+        </div>
+        <div class="flow" data-reveal>
           <div class="card">
             <h3>Desktop app</h3>
             <p>Each page and database is a Yjs document, saved in a local SQLite database with a full-text index for search.</p>
           </div>
-          <div class="arrow">→</div>
+          <div class="arrow" aria-hidden="true">→</div>
           <div class="card">
             <h3>Relay</h3>
             <p>A Cloudflare Worker with one room per document. Rooms hibernate when idle, so a small team stays within the free plan.</p>
           </div>
-          <div class="arrow">→</div>
+          <div class="arrow" aria-hidden="true">→</div>
           <div class="card">
             <h3>GitHub backup</h3>
             <p>Every hour the relay commits snapshots of changed documents to the teamspace's private repository. Restore from the app.</p>
@@ -290,34 +156,37 @@
 
     <section id="team">
       <div class="wrap">
-        <div class="eyebrow gradient-text">Team sync</div>
-        <h2>Set up once, share a link</h2>
-        <p class="sub">Without a teamspace, your notes stay on your machine. To work together, one person sets up a relay; everyone else just signs in.</p>
-        <div class="steps">
-          <div class="card step">
+        <div class="section-heading" data-reveal>
+          <div class="eyebrow">Team sync</div>
+          <h2>Set up once, share a link</h2>
+          <p class="sub">Without a teamspace, your notes stay on your machine. To work together, one person sets up a relay. Everyone else just signs in.</p>
+        </div>
+        <ol class="steps" role="list">
+          <li class="card step" data-reveal>
             <h3>Deploy the relay</h3>
             <p>One click copies the relay into your Cloudflare account and deploys it on the free plan.</p>
             <a class="btn" href="https://deploy.workers.cloudflare.com/?url=https://github.com/schyro/revia/tree/main/apps/relay">Deploy to Cloudflare</a>
-          </div>
-          <div class="card step">
+          </li>
+          <li class="card step" data-reveal style="--delay: 70ms">
             <h3>Create the GitHub App</h3>
             <p>Open <code>/setup</code> on your relay. GitHub creates the app; install it on a private repository for each teamspace.</p>
-          </div>
-          <div class="card step">
+          </li>
+          <li class="card step" data-reveal style="--delay: 140ms">
             <h3>Sign in</h3>
             <p>In Revia, choose <b>Sign in with GitHub</b>, enter the relay's address, and share it with your teammates.</p>
-          </div>
-        </div>
+          </li>
+        </ol>
       </div>
     </section>
 
-    <section>
+    <section class="closing-section">
       <div class="wrap">
-        <div class="final">
+        <div class="final" data-reveal>
+          <img src="assets/logo.svg" width="42" height="42" alt="">
           <h2>Try Revia today</h2>
           <p>Free, open source, and it updates itself. Your notes stay yours.</p>
           <a class="btn btn-primary download" href="https://github.com/schyro/revia/releases/latest">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
             Download for Windows
           </a>
         </div>
@@ -328,7 +197,7 @@
   <footer>
     <div class="wrap">
       <span>Revia · MIT license</span>
-      <span style="display:flex;gap:20px">
+      <span class="footer-links">
         <a href="https://github.com/schyro/revia">GitHub</a>
         <a href="https://github.com/schyro/revia/releases">Releases</a>
         <a href="https://github.com/schyro/revia/issues">Issues</a>
@@ -336,21 +205,17 @@
     </div>
   </footer>
 
-  <script>
-    // Point the download buttons at the latest release's Windows installer.
-    // Falls back to the releases page when the API is unreachable or rate-limited.
-    fetch("https://api.github.com/repos/schyro/revia/releases/latest")
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((release) => {
-        const exe = (release.assets || []).find((a) => /setup.*\.exe$|\.exe$/i.test(a.name));
-        if (exe) {
-          document.querySelectorAll("a.download").forEach((a) => (a.href = exe.browser_download_url));
-        }
-        const date = new Date(release.published_at).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
-        document.getElementById("release-meta").textContent =
-          `Version ${release.tag_name.replace(/^v/, "")} · ${date} · Free and open source`;
-      })
-      .catch(() => {});
-  </script>
+  <dialog class="screenshot-dialog" id="screenshot-dialog" aria-labelledby="screenshot-title">
+    <div class="dialog-bar">
+      <h2 id="screenshot-title">App screenshot</h2>
+      <a class="original-link" href="assets/board.png" target="_blank" rel="noopener">Open original <span aria-hidden="true">↗</span></a>
+      <form method="dialog">
+        <button class="dialog-close" type="submit" aria-label="Close screenshot" autofocus>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </form>
+    </div>
+    <img id="screenshot-image" src="assets/board.png" width="2880" height="1760" alt="">
+  </dialog>
 </body>
 </html>
