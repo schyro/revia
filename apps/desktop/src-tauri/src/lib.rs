@@ -6,6 +6,8 @@ mod store;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+#[cfg(desktop)]
+use tauri::menu::MenuItem;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_window_state::StateFlags;
 
@@ -48,11 +50,33 @@ fn app_ready(app: AppHandle) {
     show_at_startup(&app);
 }
 
+#[cfg(desktop)]
+struct TrayMenu {
+    open: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+#[tauri::command]
+fn set_tray_labels(app: AppHandle, open_label: String, quit_label: String) -> Result<(), String> {
+    #[cfg(desktop)]
+    if let Some(menu) = app.try_state::<TrayMenu>() {
+        menu.open
+            .set_text(open_label)
+            .map_err(|error| error.to_string())?;
+        menu.quit
+            .set_text(quit_label)
+            .map_err(|error| error.to_string())?;
+    }
+    #[cfg(not(desktop))]
+    let _ = (app, open_label, quit_label);
+    Ok(())
+}
+
 /// The tray icon: a left click opens the window, the menu offers Open and Quit. Closing
 /// the window can hide it here (a per-device setting), so Quit is the way out.
 #[cfg(desktop)]
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
-    use tauri::menu::{Menu, MenuItem};
+    use tauri::menu::Menu;
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
     let open = MenuItem::with_id(app, "open", "Open Revia", true, None::<&str>)?;
@@ -81,6 +105,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
+    app.manage(TrayMenu { open, quit });
     Ok(())
 }
 
@@ -130,6 +155,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_ready,
+            set_tray_labels,
             store::store_load,
             store::store_append,
             store::store_replace,

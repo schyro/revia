@@ -28,6 +28,7 @@ import {
   updateView,
 } from "./database";
 import { optionColors, type PropertyDefinition } from "./schema";
+import { resolveDueProperty } from "./reminders";
 
 const names = (doc: Y.Doc) => readProperties(doc).map((p) => p.name);
 
@@ -71,6 +72,15 @@ describe("initDatabase", () => {
     ]);
     expect(views[0]?.groupBy).toBe(props[0]?.id);
     expect(views[0]?.hiddenProperties).toEqual([]);
+    expect(readDatabaseSettings(doc).dueProperty).toBe(props[3]?.id);
+  });
+
+  it("keeps the localized due date when a date named Due is added", () => {
+    const doc = new Y.Doc();
+    initDatabase(doc, { template: "kanban", labels: { due: "Son tarih" } });
+    const seeded = readProperties(doc).find((property) => property.type === "date")!;
+    addProperty(doc, { name: "Due", type: "date", afterId: null });
+    expect(resolveDueProperty(readProperties(doc), readDatabaseSettings(doc))?.id).toBe(seeded.id);
   });
 
   it("seeds only a table view for the empty template", () => {

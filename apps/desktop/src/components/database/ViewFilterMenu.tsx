@@ -14,6 +14,7 @@ import { Avatar } from "../SyncBadge";
 import { DatePicker } from "../ui/DatePicker";
 import { Popover } from "../ui/Popover";
 import { OptionChip } from "./OptionChip";
+import { isMessageKey, useTranslation, type Translate } from "../../lib/i18n";
 
 /** Native select styled like the other inputs in the view menus. */
 export function MiniSelect({
@@ -69,10 +70,10 @@ export function ToolbarCount({
 
 type Target = { id: string; name: string; type: PropertyDefinition["type"] | "title"; property?: PropertyDefinition };
 
-function targetsOf(properties: PropertyDefinition[]): Target[] {
+function targetsOf(properties: PropertyDefinition[], t: Translate): Target[] {
   return [
-    { id: TITLE_PROPERTY, name: "Title", type: "title" },
-    ...properties.map((p) => ({ id: p.id, name: p.name || "Untitled", type: p.type, property: p })),
+    { id: TITLE_PROPERTY, name: t("common.title"), type: "title" },
+    ...properties.map((p) => ({ id: p.id, name: p.name || t("common.untitled"), type: p.type, property: p })),
   ];
 }
 
@@ -85,7 +86,8 @@ export function ViewFilterMenu({
   view: DatabaseView;
   properties: PropertyDefinition[];
 }) {
-  const targets = targetsOf(properties);
+  const t = useTranslation();
+  const targets = targetsOf(properties, t);
   const write = (filters: ViewFilter[]) => updateView(doc, view.id, { filters });
   const patch = (id: string, change: Partial<ViewFilter>) =>
     write(view.filters.map((f) => (f.id === id ? { ...f, ...change } : f)));
@@ -99,13 +101,13 @@ export function ViewFilterMenu({
     <Popover
       placement="bottom-end"
       trigger={(props) => (
-        <ToolbarCount label="Filter" count={view.filters.length} icon={<ListFilter className="size-3.5" />} props={props} />
+        <ToolbarCount label={t("database.filter.title")} count={view.filters.length} icon={<ListFilter className="size-3.5" />} props={props} />
       )}
     >
       {() => (
         <div className="w-[400px] p-1">
           {view.filters.length === 0 && (
-            <p className="px-2 py-1.5 text-[12.5px] text-faint">No filters. Rows must match every filter.</p>
+            <p className="px-2 py-1.5 text-[12.5px] text-faint">{t("database.filter.empty")}</p>
           )}
           {view.filters.map((filter) => {
             const target = targets.find((t) => t.id === filter.propertyId);
@@ -115,7 +117,7 @@ export function ViewFilterMenu({
               <div key={filter.id} className="mb-1 rounded-[8px] border border-line p-1.5">
                 <div className="flex items-center gap-1.5">
                   <MiniSelect
-                    label="Filter property"
+                    label={t("database.filter.property")}
                     className="flex-1"
                     value={target ? target.id : ""}
                     onChange={(id) => {
@@ -123,7 +125,7 @@ export function ViewFilterMenu({
                       patch(filter.id, { propertyId: id, op: filterOps(next.type)[0]!.op, value: undefined });
                     }}
                   >
-                    {!target && <option value="">Deleted property</option>}
+                    {!target && <option value="">{t("database.property.deleted")}</option>}
                     {targets.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
@@ -131,7 +133,7 @@ export function ViewFilterMenu({
                     ))}
                   </MiniSelect>
                   <MiniSelect
-                    label="Filter operator"
+                    label={t("database.filter.operator")}
                     className="flex-1"
                     value={op ? op.op : ""}
                     onChange={(value) =>
@@ -142,16 +144,15 @@ export function ViewFilterMenu({
                     }
                   >
                     {!op && <option value="">{filter.op}</option>}
-                    {ops.map((o) => (
-                      <option key={o.op} value={o.op}>
-                        {o.label}
-                      </option>
-                    ))}
+                    {ops.map(({ op, label }) => {
+                      const key = `database.filter.operator.${op}`;
+                      return <option key={op} value={op}>{isMessageKey(key) ? t(key) : label}</option>;
+                    })}
                   </MiniSelect>
                   <button
                     type="button"
-                    title="Remove filter"
-                    aria-label="Remove filter"
+                    title={t("database.filter.remove")}
+                    aria-label={t("database.filter.remove")}
                     onClick={() => write(view.filters.filter((f) => f.id !== filter.id))}
                     className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-danger"
                   >
@@ -171,7 +172,7 @@ export function ViewFilterMenu({
             onClick={add}
             className="flex w-full items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-left text-[13px] text-muted hover:bg-hover hover:text-fg"
           >
-            <Plus className="size-3.5" /> Add filter
+            <Plus className="size-3.5" /> {t("database.filter.add")}
           </button>
         </div>
       )}
@@ -211,6 +212,7 @@ function FilterValue({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
+  const t = useTranslation();
   const members = useMembers();
   const { type, property } = target;
 
@@ -219,8 +221,8 @@ function FilterValue({
       <input
         value={typeof value === "string" ? value : ""}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Value"
-        aria-label="Filter value"
+        placeholder={t("common.value")}
+        aria-label={t("database.filter.value")}
         className={inputClass}
       />
     );
@@ -231,15 +233,15 @@ function FilterValue({
         type="number"
         value={typeof value === "number" ? value : ""}
         onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
-        placeholder="Value"
-        aria-label="Filter value"
+        placeholder={t("common.value")}
+        aria-label={t("database.filter.value")}
         className={inputClass}
       />
     );
   }
   if (type === "select" || type === "status" || type === "multiSelect") {
     const options = property?.options ?? [];
-    if (options.length === 0) return <p className="px-1 text-[12.5px] text-faint">This property has no options yet.</p>;
+    if (options.length === 0) return <p className="px-1 text-[12.5px] text-faint">{t("database.filter.noOptions")}</p>;
     const selected = Array.isArray(value) ? value : [];
     return (
       <div className="flex flex-wrap gap-1">
@@ -258,7 +260,7 @@ function FilterValue({
     return (
       <div className="flex flex-wrap gap-1">
         <Choice selected={selected.includes("me")} onClick={() => onChange(toggled(value, "me"))}>
-          <span className="px-1 font-medium">Me</span>
+          <span className="px-1 font-medium">{t("common.me")}</span>
         </Choice>
         {members.map((m) => {
           const id = String(m.id);
@@ -276,7 +278,7 @@ function FilterValue({
     return (
       <div className="flex items-center gap-1.5">
         <Choice selected={value === "today"} onClick={() => onChange(value === "today" ? undefined : "today")}>
-          <span className="px-1 font-medium">Today</span>
+          <span className="px-1 font-medium">{t("dates.today")}</span>
         </Choice>
         <div className="min-w-0 flex-1 rounded-[8px] border border-line">
           <DatePicker value={typeof value === "string" && value !== "today" ? value : undefined} onChange={onChange} />

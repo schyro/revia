@@ -1,13 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, ExternalLink, Loader2, Lock } from "lucide-react";
-import { githubGet } from "../lib/auth-api";
+import { authErrorText, githubGet } from "../lib/auth-api";
 import { devMode, useSession, type Teamspace } from "../lib/session";
 import { Dialog, SecondaryButton } from "./ui/Dialog";
+import { useTranslation } from "../lib/i18n";
 
 type Repo = { id: number; full_name: string; private: boolean };
 
 /** Lists repos the Revia GitHub App is installed on and adds one as a teamspace. */
 export function AddTeamspaceDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (t: Teamspace) => void }) {
+  const t = useTranslation();
   const teamspaces = useSession((s) => s.teamspaces);
   const appSlug = useSession((s) => s.relay?.appSlug ?? null);
   const [repos, setRepos] = useState<Repo[] | null>(null);
@@ -33,26 +35,26 @@ export function AddTeamspaceDialog({ open, onClose, onAdded }: { open: boolean; 
   }, [open]);
 
   return (
-    <Dialog open={open} onClose={onClose} title="Add a teamspace">
+    <Dialog open={open} onClose={onClose} title={t("workspace.addTeamspace.title")}>
       <p className="text-sm text-muted">
-        A teamspace is a private GitHub repo with the Revia app installed. Everyone with access to the repo shares it.
+        {t("workspace.addTeamspace.description")}
       </p>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-        <HelpLink href="https://github.com/new">Create a private repository</HelpLink>
+        <HelpLink href="https://github.com/new">{t("workspace.addTeamspace.createRepository")}</HelpLink>
         {appSlug && (
-          <HelpLink href={`https://github.com/apps/${encodeURIComponent(appSlug)}/installations/new`}>Install the app on it</HelpLink>
+          <HelpLink href={`https://github.com/apps/${encodeURIComponent(appSlug)}/installations/new`}>{t("workspace.addTeamspace.installApp")}</HelpLink>
         )}
       </div>
       <div className="mt-4 max-h-72 overflow-y-auto rounded-[12px] border border-line bg-panel-2/60">
         {error ? (
-          <p className="p-4 text-sm text-danger">{error}</p>
+          <p className="p-4 text-sm text-danger">{authErrorText(error, t)}</p>
         ) : !repos ? (
           <p className="flex items-center gap-2 p-4 text-sm text-muted">
-            <Loader2 className="size-4 animate-spin" /> Loading repositories…
+            <Loader2 className="size-4 animate-spin" /> {t("workspace.addTeamspace.loading")}
           </p>
         ) : repos.length === 0 ? (
           <p className="p-4 text-sm text-muted">
-            No repositories yet. Create a private repository and install the relay's GitHub App on it, then reopen this dialog.
+            {t("workspace.addTeamspace.noRepositories")}
           </p>
         ) : (
           repos.map((repo) => {
@@ -69,7 +71,7 @@ export function AddTeamspaceDialog({ open, onClose, onAdded }: { open: boolean; 
                 <span className="min-w-0 flex-1 truncate font-medium">{repo.full_name}</span>
                 {added && (
                   <span className="flex items-center gap-1 text-xs text-faint">
-                    <Check className="size-3.5" /> Added
+                    <Check className="size-3.5" /> {t("workspace.addTeamspace.added")}
                   </span>
                 )}
               </button>
@@ -78,8 +80,8 @@ export function AddTeamspaceDialog({ open, onClose, onAdded }: { open: boolean; 
         )}
       </div>
       <div className="mt-5 flex items-center justify-between">
-        <HelpLink href="https://github.com/settings/installations">Manage app installations</HelpLink>
-        <SecondaryButton onClick={onClose}>Close</SecondaryButton>
+        <HelpLink href="https://github.com/settings/installations">{t("workspace.addTeamspace.manageInstallations")}</HelpLink>
+        <SecondaryButton onClick={onClose}>{t("common.close")}</SecondaryButton>
       </div>
     </Dialog>
   );

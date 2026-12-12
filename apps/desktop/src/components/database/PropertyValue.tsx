@@ -8,6 +8,7 @@ import { formatDate } from "./meta";
 import { OptionChip } from "./OptionChip";
 import { OptionPicker } from "./OptionPicker";
 import { PersonEditor, PersonView } from "./PersonValue";
+import { useTranslation } from "../../lib/i18n";
 
 /** Read-only rendering of a value; returns null when empty. */
 export function ValueView({ property, raw }: { property: PropertyDefinition; raw: unknown }) {
@@ -66,6 +67,7 @@ export function ValueEditor({
   rowId: string;
   raw: unknown;
 }) {
+  const t = useTranslation();
   const set = (value: unknown) => setValue(doc, rowId, property.id, value, valueWriter());
   const value = readValue(property, raw);
 
@@ -76,7 +78,7 @@ export function ValueEditor({
         <input
           value={(value as string | undefined) ?? ""}
           onChange={(e) => set(e.target.value === "" ? undefined : e.target.value)}
-          placeholder="Empty"
+          placeholder={t("common.empty")}
           className={inputClass}
         />
       );
@@ -86,7 +88,7 @@ export function ValueEditor({
           type="number"
           value={(value as number | undefined) ?? ""}
           onChange={(e) => set(e.target.value === "" ? undefined : Number(e.target.value))}
-          placeholder="Empty"
+          placeholder={t("common.empty")}
           className={`${inputClass} tabular-nums`}
         />
       );
@@ -113,7 +115,7 @@ export function ValueEditor({
               {...props}
               className="flex min-h-7 w-full min-w-0 items-center rounded-[6px] px-1.5 py-1 text-left hover:bg-hover"
             >
-              <ValueView property={property} raw={raw} /> {selected.length === 0 && <span className="text-[13px] text-faint">Empty</span>}
+              <ValueView property={property} raw={raw} /> {selected.length === 0 && <span className="text-[13px] text-faint">{t("common.empty")}</span>}
             </button>
           )}
         >
@@ -137,6 +139,6 @@ export function ValueEditor({
       );
     }
     default:
-      return <span className="px-1.5 text-[13px] text-faint">Not supported yet</span>;
+      return <span className="px-1.5 text-[13px] text-faint">{t("common.notSupported")}</span>;
   }
 }

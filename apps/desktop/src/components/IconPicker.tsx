@@ -3,6 +3,7 @@ import { Check, X } from "lucide-react";
 import { optionColors, type PageMeta } from "@revia/core";
 import { pageIconNames, pageIcons } from "../lib/page-icons";
 import { colorHex } from "./database/meta";
+import { isMessageKey, useLocale, useTranslation, type MessageKey } from "../lib/i18n";
 
 /** A change to a page's icon fields; `undefined` clears a field (see `updatePage`). */
 export type IconPatch = { icon?: string; iconName?: string; color?: string };
@@ -15,25 +16,25 @@ export const pageIconPatch = {
   remove: (): IconPatch => ({ icon: undefined, iconName: undefined }),
 };
 
-const emojiGroups: { label: string; emoji: string[] }[] = [
+const emojiGroups: { labelKey: MessageKey; emoji: string[] }[] = [
   {
-    label: "Smileys",
+    labelKey: "icons.emojiGroup.smileys",
     emoji: "😀 😄 😁 😅 😂 🙂 😉 😊 😍 😎 🤔 😴 🥳 😇 🤓 😮 😢 😡 🤯 🙌 👍 👏 🙏 💪 👀 🧠".split(" "),
   },
   {
-    label: "Objects",
+    labelKey: "icons.emojiGroup.objects",
     emoji: "📄 📝 📚 📖 📌 📎 📅 🗓️ 📊 📈 📁 📂 🗂️ 💼 💡 🔧 🔨 ⚙️ 🔑 🔒 📧 💬 📞 💻 🖥️ 📱 🎧 🎮 📷 🎬 🎨 🛒 💰 🎁 🧾 🧪 🔬 🚀".split(" "),
   },
   {
-    label: "Nature",
+    labelKey: "icons.emojiGroup.nature",
     emoji: "🌱 🌳 🌲 🌴 🌸 🌻 🍀 🍁 🌍 🌙 ☀️ ⭐ ⚡ 🔥 💧 ❄️ 🌈 ☁️ 🐶 🐱 🦊 🐻 🐼 🦁 🐝 🦋 🐢 🐙".split(" "),
   },
   {
-    label: "Food & travel",
+    labelKey: "icons.emojiGroup.foodAndTravel",
     emoji: "🍎 🍕 🍔 🍣 🍰 ☕ 🍺 🏠 🏢 🏫 🏥 ✈️ 🚗 🚲 ⛵ 🏖️ ⛰️ 🗺️ 🧭 ⚽ 🏀 🎯 🏆 🎵".split(" "),
   },
   {
-    label: "Symbols",
+    labelKey: "icons.emojiGroup.symbols",
     emoji: "❤️ 🧡 💛 💚 💙 💜 🖤 ✅ ❌ ⚠️ ❓ ❗ ➕ ➖ ✔️ 🔔 🔖 🏷️ ♻️ 🔴 🟠 🟡 🟢 🔵 🟣 ⬛ ⬜ 🔶 🔷".split(" "),
   },
 ];
@@ -53,13 +54,24 @@ export function IconPicker({
   onChange: (patch: IconPatch) => void;
   onClose: () => void;
 }) {
+  const t = useTranslation();
+  const locale = useLocale();
   const [tab, setTab] = useState<Tab>(page.icon && !page.iconName ? "emoji" : "icons");
   const [query, setQuery] = useState("");
   const [typed, setTyped] = useState("");
 
   const tint = page.color ? colorHex(page.color) : undefined;
-  const q = query.trim().toLowerCase();
-  const names = q ? pageIconNames.filter((name) => name.replace(/-/g, " ").includes(q)) : pageIconNames;
+  const iconName = (id: string) => id.replace(/-/g, " ");
+  const iconLabel = (id: string) => {
+    const key = `icons.names.${id}`;
+    return isMessageKey(key) ? t(key) : iconName(id);
+  };
+  const q = query.trim();
+  const englishQuery = q.toLowerCase();
+  const localizedQuery = q.toLocaleLowerCase(locale);
+  const names = q
+    ? pageIconNames.filter((id) => iconName(id).includes(englishQuery) || iconLabel(id).toLocaleLowerCase(locale).includes(localizedQuery))
+    : pageIconNames;
 
   const pickTyped = () => {
     const value = typed.trim();
@@ -79,7 +91,7 @@ export function IconPicker({
             onClick={() => setTab(id)}
             className={`rounded-[8px] px-2.5 py-1 text-[13px] hover:bg-hover ${tab === id ? "bg-hover text-fg" : "text-muted"}`}
           >
-            {id === "icons" ? "Icons" : "Emoji"}
+            {id === "icons" ? t("icons.iconsTab") : t("icons.emojiTab")}
           </button>
         ))}
         <span className="flex-1" />
@@ -91,7 +103,7 @@ export function IconPicker({
           }}
           className="flex items-center gap-1 rounded-[8px] px-2 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg"
         >
-          <X className="size-3.5" /> Remove
+          <X className="size-3.5" /> {t("common.remove")}
         </button>
       </div>
 
@@ -101,15 +113,15 @@ export function IconPicker({
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter icons"
-            aria-label="Filter icons"
+            placeholder={t("icons.search")}
+            aria-label={t("icons.search")}
             className="mb-2 w-full rounded-control border border-line bg-transparent px-2 py-1 text-[13px] outline-none placeholder:text-faint focus:border-line-strong"
           />
           <div className="mb-2 flex items-center gap-1.5 px-0.5">
             <button
               type="button"
-              title="Default color"
-              aria-label="Default color"
+              title={t("icons.defaultColor")}
+              aria-label={t("icons.defaultColor")}
               onClick={() => onChange(pageIconPatch.color(undefined))}
               className={`grid size-5 place-items-center rounded-full border border-line-strong text-muted ${!page.color ? "ring-2 ring-accent/60" : ""}`}
             >
@@ -119,8 +131,8 @@ export function IconPicker({
               <button
                 key={color}
                 type="button"
-                title={color}
-                aria-label={color}
+                title={t(`colors.${color}`)}
+                aria-label={t(`colors.${color}`)}
                 onClick={() => onChange(pageIconPatch.color(color))}
                 style={{ backgroundColor: colorHex(color) }}
                 className={`grid size-5 place-items-center rounded-full text-white ${page.color === color ? "ring-2 ring-accent/60 ring-offset-1 ring-offset-panel-2" : ""}`}
@@ -137,8 +149,8 @@ export function IconPicker({
                 <button
                   key={name}
                   type="button"
-                  title={name.replace(/-/g, " ")}
-                  aria-label={name}
+                  title={iconLabel(name)}
+                  aria-label={iconLabel(name)}
                   onClick={() => {
                     onChange(pageIconPatch.builtIn(name));
                     onClose();
@@ -150,7 +162,7 @@ export function IconPicker({
               );
             })}
           </div>
-          {names.length === 0 && <p className="py-4 text-center text-[13px] text-faint">No matching icons.</p>}
+          {names.length === 0 && <p className="py-4 text-center text-[13px] text-faint">{t("icons.noResults")}</p>}
         </>
       ) : (
         <>
@@ -165,8 +177,8 @@ export function IconPicker({
                   pickTyped();
                 }
               }}
-              placeholder="Type or paste an emoji"
-              aria-label="Emoji"
+              placeholder={t("icons.emojiInput")}
+              aria-label={t("icons.emojiTab")}
               className="min-w-0 flex-1 rounded-control border border-line bg-transparent px-2 py-1 text-[13px] outline-none placeholder:text-faint focus:border-line-strong"
             />
             <button
@@ -175,13 +187,13 @@ export function IconPicker({
               disabled={!typed.trim()}
               className="rounded-control border border-line px-2.5 text-[13px] text-muted hover:bg-hover hover:text-fg disabled:opacity-40"
             >
-              Use
+              {t("common.use")}
             </button>
           </div>
           <div className="max-h-64 overflow-y-auto">
             {emojiGroups.map((group) => (
-              <div key={group.label} className="mb-1">
-                <div className="px-0.5 pt-1 pb-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase">{group.label}</div>
+              <div key={group.labelKey} className="mb-1">
+                <div className="px-0.5 pt-1 pb-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase">{t(group.labelKey)}</div>
                 <div className="grid grid-cols-8 gap-0.5">
                   {group.emoji.map((emoji) => (
                     <button

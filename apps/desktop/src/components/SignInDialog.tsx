@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2 } from "lucide-react";
-import { authCancel, authStart, authWait, relayConnect, type DeviceCode, type RelayConfig } from "../lib/auth-api";
+import { authCancel, authErrorText, authStart, authWait, relayConnect, type DeviceCode, type RelayConfig } from "../lib/auth-api";
 import { loadRelay, loadUser, useSession } from "../lib/session";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
+import { useTranslation } from "../lib/i18n";
+import { Trans } from "./ui/Trans";
 
 type Step = "relay" | "confirm" | "device";
 
@@ -15,6 +17,7 @@ const RELAY_PLACEHOLDER = "https://revia-relay.example.workers.dev";
  * confirmation.
  */
 export function SignInDialog({ open, onClose, onSignedIn }: { open: boolean; onClose: () => void; onSignedIn?: () => void }) {
+  const t = useTranslation();
   const setUser = useSession((s) => s.setUser);
   const setRelay = useSession((s) => s.setRelay);
   const [step, setStep] = useState<Step>("relay");
@@ -94,14 +97,14 @@ export function SignInDialog({ open, onClose, onSignedIn }: { open: boolean; onC
   };
 
   return (
-    <Dialog open={open} onClose={onClose} title={step === "device" ? "Sign in with GitHub" : "Sign in"}>
+    <Dialog open={open} onClose={onClose} title={step === "device" ? t("auth.signIn.withGitHub") : t("auth.signIn.title")}>
       {step === "relay" ? (
         <>
           <div className="text-sm text-muted">
             <label htmlFor="relay-url" className="block font-medium text-fg">
-              Relay
+              {t("auth.relay.label")}
             </label>
-            <p className="mt-1">Your team's relay. Its owner gives you this address.</p>
+            <p className="mt-1">{t("auth.relay.addressHint")}</p>
             <input
               id="relay-url"
               type="url"
@@ -122,44 +125,46 @@ export function SignInDialog({ open, onClose, onSignedIn }: { open: boolean; onC
               }}
               className="mt-3 w-full rounded-[10px] border border-line bg-panel px-3 py-2 text-[13px] text-fg outline-none placeholder:text-faint focus:border-accent"
             />
-            {error && <p className="mt-2 text-danger">{error}</p>}
+            {error && <p className="mt-2 text-danger">{authErrorText(error, t)}</p>}
           </div>
           <div className="mt-5 flex justify-end gap-2">
-            <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
+            <SecondaryButton onClick={onClose}>{t("common.cancel")}</SecondaryButton>
             <PrimaryButton onClick={connect} disabled={connecting || !url.trim()}>
-              {connecting && <Loader2 className="size-4 animate-spin" />} Continue
+              {connecting && <Loader2 className="size-4 animate-spin" />} {t("common.continue")}
             </PrimaryButton>
           </div>
         </>
       ) : step === "confirm" && relay ? (
         <>
           <p className="text-sm text-muted">
-            You will sign in through <strong className="font-semibold text-fg">{new URL(relay.url).host}</strong>. Revia sends
-            your GitHub sign-in to this relay to open your teamspaces.
+            <Trans
+              messageKey="auth.relay.confirm"
+              values={{ relay: <strong className="font-semibold text-fg">{new URL(relay.url).host}</strong> }}
+            />
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <SecondaryButton onClick={() => setStep("relay")}>Change</SecondaryButton>
-            <PrimaryButton onClick={() => setStep("device")}>Sign in with GitHub</PrimaryButton>
+            <SecondaryButton onClick={() => setStep("relay")}>{t("common.change")}</SecondaryButton>
+            <PrimaryButton onClick={() => setStep("device")}>{t("auth.signIn.withGitHub")}</PrimaryButton>
           </div>
         </>
       ) : (
         <>
           {error ? (
-            <p className="text-sm text-danger">{error}</p>
+            <p className="text-sm text-danger">{authErrorText(error, t)}</p>
           ) : !code ? (
             <p className="flex items-center gap-2 text-sm text-muted">
-              <Loader2 className="size-4 animate-spin" /> Contacting GitHub…
+              <Loader2 className="size-4 animate-spin" /> {t("auth.signIn.contactingGitHub")}
             </p>
           ) : (
             <div className="text-sm text-muted">
-              <p>GitHub opened in your browser. Enter this code there to sign in:</p>
+              <p>{t("auth.signIn.enterCode")}</p>
               <div className="my-4 flex items-center justify-center gap-2">
                 <code className="rounded-[12px] border border-line-strong bg-panel-2 px-4 py-2 font-mono text-2xl font-semibold tracking-[0.2em] text-fg">
                   {code.userCode}
                 </code>
                 <button
                   type="button"
-                  aria-label="Copy code"
+                  aria-label={t("auth.signIn.copyCode")}
                   onClick={() => {
                     void navigator.clipboard.writeText(code.userCode);
                     setCopied(true);
@@ -170,13 +175,13 @@ export function SignInDialog({ open, onClose, onSignedIn }: { open: boolean; onC
                 </button>
               </div>
               <p className="flex items-center gap-2">
-                <Loader2 className="size-4 animate-spin" /> Waiting for you to approve on {new URL(code.verificationUri).host}…
+                <Loader2 className="size-4 animate-spin" /> {t("auth.signIn.awaitingApproval", { site: new URL(code.verificationUri).host })}
               </p>
             </div>
           )}
           <div className="mt-5 flex justify-end gap-2">
-            {error && <SecondaryButton onClick={() => setStep(relay ? "confirm" : "relay")}>Back</SecondaryButton>}
-            <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
+            {error && <SecondaryButton onClick={() => setStep(relay ? "confirm" : "relay")}>{t("common.back")}</SecondaryButton>}
+            <SecondaryButton onClick={onClose}>{t("common.cancel")}</SecondaryButton>
           </div>
         </>
       )}

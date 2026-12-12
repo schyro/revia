@@ -20,6 +20,7 @@ import { isSidebarToggleKey, sidebarToggleHint, useSidebarPrefs } from "../lib/s
 import { Sidebar } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
 import { MOTION, reducedMotion, usePresence } from "../lib/motion";
+import { useTranslation } from "../lib/i18n";
 
 /**
  * Opens the workspace for the active teamspace, the signed-in user and the
@@ -68,6 +69,7 @@ export function AppLayout() {
 }
 
 function Workspace() {
+  const t = useTranslation();
   const ready = useWorkspaceReady();
   useBackgroundSync();
   useReminderClock();
@@ -138,8 +140,8 @@ function Workspace() {
             <button
               type="button"
               onClick={() => useSidebarPrefs.getState().setHidden(false)}
-              title={`Show sidebar (${sidebarToggleHint})`}
-              aria-label="Show sidebar"
+              title={t("navigation.showSidebarWithShortcut", { shortcut: sidebarToggleHint })}
+              aria-label={t("navigation.showSidebar")}
               className="absolute top-2.5 left-1 z-20 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
             >
               <PanelLeftOpen className="size-4" />

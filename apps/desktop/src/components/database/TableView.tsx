@@ -22,6 +22,7 @@ import { BulkActionBar, SelectBox } from "./BulkActionBar";
 import { propertyTypeMeta } from "./meta";
 import { AddPropertyButton, PropertyMenu } from "./PropertyMenu";
 import { ValueEditor } from "./PropertyValue";
+import { useTranslation } from "../../lib/i18n";
 
 export function TableView({
   databaseId,
@@ -38,6 +39,7 @@ export function TableView({
   rows: Row[];
   onOpen: (rowId: string) => void;
 }) {
+  const t = useTranslation();
   const shown = properties.filter((p) => !view.hiddenProperties.includes(p.id));
   const columns = `36px minmax(260px, 2fr) repeat(${shown.length}, minmax(160px, 1fr)) 44px`;
   const last = rows[rows.length - 1];
@@ -69,13 +71,13 @@ export function TableView({
           <div role="row" className="grid border-b border-line text-[12.5px] text-muted" style={{ gridTemplateColumns: columns }}>
             <div role="columnheader" className="grid place-items-center">
               <SelectBox
-                label="Select all rows"
+                label={t("database.selection.selectAll")}
                 checked={allSelected ? true : selectedRows.length > 0 ? "mixed" : false}
                 onClick={() => setSelection(allSelected ? emptySelection : selectAllRows(order))}
               />
             </div>
             <div role="columnheader" className="flex items-center gap-2 px-3 py-2">
-              <Type className="size-3.5" /> Name
+              <Type className="size-3.5" /> {t("common.name")}
             </div>
             {shown.map((property) => {
               const { Icon } = propertyTypeMeta[property.type];
@@ -93,7 +95,7 @@ export function TableView({
                       className="flex min-w-0 items-center gap-2 border-l border-line px-3 py-2 text-left hover:bg-hover"
                     >
                       <Icon className="size-3.5 shrink-0" />
-                      <span className="truncate">{property.name || "Untitled"}</span>
+                      <span className="truncate">{property.name || t("common.untitled")}</span>
                     </button>
                   )}
                 />
@@ -129,7 +131,7 @@ export function TableView({
             }
             className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
           >
-            <Plus className="size-3.5" /> New
+            <Plus className="size-3.5" /> {t("common.new")}
           </button>
         </div>
       </div>
@@ -201,6 +203,7 @@ function TableRow({
   /** `range` is true for a Shift+click. */
   onSelect: (range: boolean) => void;
 }) {
+  const t = useTranslation();
   const menuHandle = useRef<PopoverHandle>(null);
   const openMenu = openContextMenu(menuHandle);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -221,7 +224,7 @@ function TableRow({
       }}
     >
       <div role="cell" className="grid place-items-center">
-        <SelectBox label={`Select ${row.page.title || "Untitled"}`} checked={selected} onClick={onSelect} />
+        <SelectBox label={t("database.selection.selectNamed", { name: row.page.title || t("common.untitled") })} checked={selected} onClick={onSelect} />
       </div>
       <div role="cell" className="flex items-center gap-1 px-1.5 py-1">
         <PageIcon page={row.page} size={16} fallback={false} className="ml-1" />
@@ -233,8 +236,8 @@ function TableRow({
               mergeKey: `title:${row.page.id}`,
             })
           }
-          placeholder="Untitled"
-          aria-label="Row title"
+          placeholder={t("common.untitled")}
+          aria-label={t("database.row.name")}
           className="min-w-0 flex-1 rounded-[6px] bg-transparent px-1.5 py-1 text-[13.5px] font-medium outline-none placeholder:text-faint focus:bg-panel focus:ring-1 focus:ring-accent"
         />
         <button
@@ -243,7 +246,7 @@ function TableRow({
           onClick={() => onOpen(row.page.id)}
           className="hidden items-center gap-1 rounded-md border border-line-strong bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-muted group-hover:flex hover:text-fg"
         >
-          <ArrowUpRight className="size-3" /> Open
+          <ArrowUpRight className="size-3" /> {t("common.open")}
         </button>
       </div>
       {shown.map((property) => (
@@ -272,6 +275,7 @@ function RowMenu({
   row: Row;
   onOpen: (rowId: string) => void;
 }) {
+  const t = useTranslation();
   const rowId = row.page.id;
 
   const duplicate = () => {
@@ -290,8 +294,8 @@ function RowMenu({
           {...triggerProps}
           // Keeps an open row peek from closing before the menu is used.
           data-peek-opener
-          title="Row actions"
-          aria-label={`Actions for ${row.page.title || "Untitled"}`}
+          title={t("database.row.actions")}
+          aria-label={t("common.actionsFor", { name: row.page.title || t("common.untitled") })}
           className={`grid size-6 place-items-center rounded-md text-muted group-hover:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
             open ? "bg-hover text-fg opacity-100" : "opacity-0"
           }`}
@@ -308,17 +312,17 @@ function RowMenu({
         return (
           <div className="w-52">
             <MenuItem onClick={run(() => onOpen(rowId))}>
-              <PanelRight className="size-3.5 text-muted" /> Open in side peek
+              <PanelRight className="size-3.5 text-muted" /> {t("database.row.openSidePeek")}
             </MenuItem>
             <MenuItem onClick={run(duplicate)}>
-              <Copy className="size-3.5 text-muted" /> Duplicate
+              <Copy className="size-3.5 text-muted" /> {t("common.duplicate")}
             </MenuItem>
             <MenuSeparator />
             <MenuItem onClick={run(() => exitItem(rowId, () => archiveRow(databaseId, doc, rowId)))}>
-              <Archive className="size-3.5 text-muted" /> Archive
+              <Archive className="size-3.5 text-muted" /> {t("database.row.archive")}
             </MenuItem>
             <MenuItem danger onClick={run(() => exitItem(rowId, () => moveToTrash(rowId)))}>
-              <Trash2 className="size-3.5" /> Delete
+              <Trash2 className="size-3.5" /> {t("common.delete")}
             </MenuItem>
           </div>
         );

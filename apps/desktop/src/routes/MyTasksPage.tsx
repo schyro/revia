@@ -7,17 +7,19 @@ import { windowControlsInset } from "../components/WindowControls";
 import { useMyTasks, type Task } from "../lib/inbox";
 import { useSession } from "../lib/session";
 import { usePages } from "../lib/workspace";
+import { useLocale, useTranslation, type MessageKey } from "../lib/i18n";
 
-const BUCKET_LABELS: Record<DueBucket, string> = {
-  overdue: "Overdue",
-  today: "Today",
-  thisWeek: "This week",
-  later: "Later",
-  noDate: "No date",
+const BUCKET_LABEL_KEYS: Record<DueBucket, MessageKey> = {
+  overdue: "tasks.bucket.overdue",
+  today: "dates.today",
+  thisWeek: "tasks.bucket.thisWeek",
+  later: "tasks.bucket.later",
+  noDate: "tasks.bucket.noDate",
 };
 
 /** Every open card assigned to the signed-in user, across the teamspace, grouped by due date. */
 export function MyTasksPage() {
+  const t = useTranslation();
   const signedIn = useSession((s) => s.activeRepoId !== null && s.user !== null);
   const { tasks, today } = useMyTasks();
   const pages = usePages();
@@ -29,16 +31,16 @@ export function MyTasksPage() {
         data-tauri-drag-region
         className={`flex h-12 shrink-0 items-center gap-2 border-b border-line px-8 text-[13px] ${windowControlsInset}`}
       >
-        <span data-tauri-drag-region className="font-medium">My tasks</span>
+        <span data-tauri-drag-region className="font-medium">{t("navigation.myTasks")}</span>
         <span data-tauri-drag-region className="flex-1 self-stretch" />
         <OnlineAvatars />
       </header>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-180 px-8 py-6">
           {!signedIn ? (
-            <Empty title="My tasks needs a teamspace." text="Open a teamspace while signed in with GitHub to see the cards assigned to you." />
+            <Empty title={t("tasks.teamspaceRequiredTitle")} text={t("tasks.teamspaceRequiredDescription")} />
           ) : groups.length === 0 ? (
-            <Empty title="Nothing to do." text="Cards assigned to you that are not done appear here." />
+            <Empty title={t("tasks.empty")} text={t("tasks.emptyDescription")} />
           ) : (
             <div className="flex flex-col gap-6">
               {groups.map((group) => (
@@ -48,14 +50,14 @@ export function MyTasksPage() {
                       group.bucket === "overdue" ? "text-danger" : "text-faint"
                     }`}
                   >
-                    {BUCKET_LABELS[group.bucket]} · {group.tasks.length}
+                    {t(BUCKET_LABEL_KEYS[group.bucket])} · {group.tasks.length}
                   </h2>
                   <ul className="flex flex-col gap-0.5">
                     {group.tasks.map((task) => (
                       <TaskRow
                         key={task.page.id}
                         task={task}
-                        board={pages.find((p) => p.id === task.databaseId)?.title || "Untitled"}
+                        board={pages.find((p) => p.id === task.databaseId)?.title || t("common.untitled")}
                         overdue={group.bucket === "overdue"}
                       />
                     ))}
@@ -71,6 +73,7 @@ export function MyTasksPage() {
 }
 
 function TaskRow({ task, board, overdue }: { task: Task; board: string; overdue: boolean }) {
+  const locale = useLocale();
   return (
     <li>
       <Link
@@ -83,7 +86,7 @@ function TaskRow({ task, board, overdue }: { task: Task; board: string; overdue:
         <span className="max-w-48 shrink-0 truncate text-[12px] text-faint">{board}</span>
         {task.date && (
           <span className={`w-24 shrink-0 text-right text-[12px] ${overdue ? "text-danger" : "text-muted"}`}>
-            {formatDate(task.date)}
+            {formatDate(task.date, locale)}
           </span>
         )}
       </Link>

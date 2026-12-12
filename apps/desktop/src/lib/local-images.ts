@@ -1,3 +1,5 @@
+import { translate } from "./i18n";
+
 const DB_NAME = "revia-local-images";
 const STORE = "images";
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -24,8 +26,8 @@ function imageDataUrl(file: Blob): Promise<string> {
 
 /** Persists the bytes on this device. Page documents only carry an opaque reference. */
 export async function saveLocalImage(file: File): Promise<string> {
-  if (!TYPES.has(file.type)) throw new Error("Choose a PNG, JPEG, GIF, WebP, AVIF, or BMP image.");
-  if (file.size === 0 || file.size > MAX_BYTES) throw new Error("Choose a non-empty image up to 10 MB.");
+  if (!TYPES.has(file.type)) throw new Error(translate("editor.image.unsupportedType"));
+  if (file.size === 0 || file.size > MAX_BYTES) throw new Error(translate("editor.image.sizeLimit"));
 
   const id = crypto.randomUUID();
   const db = await openImageStore();

@@ -1,5 +1,6 @@
 import { hiddenTreeIds, inactiveTreeIds, type PageMeta } from "@revia/core";
 import type { RecentVisit } from "./recent-pages";
+import { getLocale, translate } from "./i18n";
 
 /** Pages that can be opened from Home: not archived, trashed, templates, or folders. */
 function openable(pages: readonly PageMeta[]): (page: PageMeta | undefined) => page is PageMeta {
@@ -48,12 +49,12 @@ function startOfDay(at: number): number {
 /** "Today", "Yesterday", a weekday within the last week, else a date. */
 export function dayLabel(at: number, now = Date.now()): string {
   const days = Math.round((startOfDay(now) - startOfDay(at)) / 86_400_000);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
+  if (days <= 0) return translate("dates.today");
+  if (days === 1) return translate("dates.yesterday");
   const date = new Date(at);
-  if (days < 7) return date.toLocaleDateString("en-US", { weekday: "long" });
+  if (days < 7) return date.toLocaleDateString(getLocale(), { weekday: "long" });
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+  return date.toLocaleDateString(getLocale(), { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
 }
 
 /** Consecutive items grouped by `dayLabel` of their time. */

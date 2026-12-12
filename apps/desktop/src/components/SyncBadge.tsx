@@ -1,33 +1,37 @@
 import { CloudOff, HardDrive, Loader2, Cloud, LogIn } from "lucide-react";
 import { usePresenceUsers, useSyncStatus, type PresenceUser } from "../lib/presence";
 import { useSession } from "../lib/session";
+import { useTranslation } from "../lib/i18n";
 
 const labels = {
-  local: { Icon: HardDrive, text: "Saved on this device" },
-  "signed-out": { Icon: LogIn, text: "Signed out — changes stay on this device" },
-  offline: { Icon: CloudOff, text: "Offline — changes sync when you reconnect" },
-  syncing: { Icon: Loader2, text: "Syncing…" },
-  synced: { Icon: Cloud, text: "Synced" },
+  local: { Icon: HardDrive, labelKey: "sync.local" },
+  "signed-out": { Icon: LogIn, labelKey: "sync.signedOutDescription" },
+  offline: { Icon: CloudOff, labelKey: "sync.offlineDescription" },
+  syncing: { Icon: Loader2, labelKey: "sync.syncing" },
+  synced: { Icon: Cloud, labelKey: "sync.synced" },
 } as const;
 
 /** Sync state of the active workspace, for page headers. */
 export function SyncBadge() {
+  const t = useTranslation();
   const hasTeamspace = useSession((s) => s.activeRepoId !== null);
   const status = useSyncStatus(hasTeamspace);
-  const { Icon, text } = labels[status];
-  const short = status === "signed-out" ? "Signed out" : status === "offline" ? "Offline" : text;
+  const { Icon, labelKey } = labels[status];
+  const label = t(labelKey);
+  const short = status === "signed-out" ? t("sync.signedOut") : status === "offline" ? t("sync.offline") : label;
   return (
-    <span title={text} className={`inline-flex items-center gap-1.5 text-xs ${status === "offline" || status === "signed-out" ? "text-danger/80" : "text-faint"}`}>
+    <span title={label} className={`inline-flex items-center gap-1.5 text-xs ${status === "offline" || status === "signed-out" ? "text-danger/80" : "text-faint"}`}>
       <Icon className={`size-3.5 ${status === "syncing" ? "animate-spin" : ""}`} /> {short}
     </span>
   );
 }
 
 export function OnlineAvatars() {
+  const t = useTranslation();
   const users = usePresenceUsers();
   if (!users?.length) return null;
   return (
-    <div className="flex shrink-0 items-center -space-x-1.5" role="group" aria-label="Online teammates">
+    <div className="flex shrink-0 items-center -space-x-1.5" role="group" aria-label={t("sync.onlineTeammates")}>
       {users.slice(0, 5).map((user) => (
         <Avatar key={user.id} user={user} />
       ))}

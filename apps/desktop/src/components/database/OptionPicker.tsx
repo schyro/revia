@@ -4,6 +4,8 @@ import { Check, Plus, Trash } from "lucide-react";
 import { addOption, removeOption, type PropertyDefinition } from "@revia/core";
 import { nextOptionColor } from "./meta";
 import { OptionChip } from "./OptionChip";
+import { useTranslation } from "../../lib/i18n";
+import { Trans } from "../ui/Trans";
 
 /** Search, pick, create and delete options of a select-like property. */
 export function OptionPicker({
@@ -17,6 +19,7 @@ export function OptionPicker({
   selected: string[];
   onToggle: (optionId: string) => void;
 }) {
+  const t = useTranslation();
   const [query, setQuery] = useState("");
   const options = property.options ?? [];
   const trimmed = query.trim();
@@ -43,7 +46,7 @@ export function OptionPicker({
           if (filtered[0] && trimmed) onToggle(filtered[0].id);
           else create();
         }}
-        placeholder={options.length ? "Search or create…" : "Type to create an option…"}
+        placeholder={options.length ? t("database.option.searchOrCreate") : t("database.option.createHint")}
         className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none placeholder:text-faint focus:border-accent"
       />
       <div className="max-h-64 overflow-y-auto">
@@ -63,8 +66,8 @@ export function OptionPicker({
             {selected.includes(option.id) && <Check className="size-3.5 text-accent" />}
             <button
               type="button"
-              title="Delete option"
-              aria-label={`Delete option ${option.name}`}
+              title={t("database.option.delete")}
+              aria-label={t("database.option.deleteNamed", { name: option.name })}
               onClick={(e) => {
                 e.stopPropagation();
                 removeOption(doc, property.id, option.id);
@@ -81,7 +84,10 @@ export function OptionPicker({
             onClick={create}
             className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-[13px] text-muted hover:bg-hover"
           >
-            <Plus className="size-3.5" /> Create <OptionChip color="gray">{trimmed}</OptionChip>
+            <Plus className="size-3.5" />
+            <span className="min-w-0 truncate">
+              <Trans messageKey="database.option.createNamed" values={{ name: <OptionChip color="gray">{trimmed}</OptionChip> }} />
+            </span>
           </button>
         )}
       </div>

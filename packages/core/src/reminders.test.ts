@@ -22,6 +22,10 @@ describe("resolveDueProperty", () => {
   it("prefers a date property named Due, case-insensitively", () => {
     expect(resolveDueProperty(props, {})?.id).toBe("b");
   });
+  it("recognizes the stock Turkish label on boards without a saved due property", () => {
+    const localized = def("tr", "SON TARİH", "date", "a0");
+    expect(resolveDueProperty([props[0]!, localized, props[1]!], {})?.id).toBe("tr");
+  });
   it("falls back to the first date property", () => {
     expect(resolveDueProperty([props[0]!, props[2]!], {})?.id).toBe("a");
   });

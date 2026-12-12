@@ -20,6 +20,7 @@ import {
   type WorkspaceSettings,
 } from "@revia/core";
 import { acquireDoc, waitForSync } from "./docs";
+import type { Translate } from "./i18n";
 import { compactLocal } from "./persistence/attach";
 import { currentUserId } from "./session";
 import { databaseScope, undoable, undoableTree } from "./undo";
@@ -164,16 +165,11 @@ export function startAutoPurge(): () => void {
 }
 
 /** The Trash retention choices offered in the teamspace settings; `null` keeps items until deleted by hand. */
-export const RETENTION_CHOICES: ReadonlyArray<{ days: number | null; label: string }> = [
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 90, label: "90 days" },
-  { days: null, label: "Never" },
-];
+export const RETENTION_CHOICES = [7, 30, 90, null] as const;
 
 /** Label of a retention period, e.g. "30 days" or "Never". */
-export function retentionLabel(days: number | null): string {
-  return RETENTION_CHOICES.find((c) => c.days === days)?.label ?? `${days} days`;
+export function retentionLabel(days: number | null, t: Translate): string {
+  return days === null ? t("common.never") : t(days === 1 ? "dates.dayCount.one" : "dates.dayCount.other", { count: days });
 }
 
 /** Live workspace settings (Trash retention). */

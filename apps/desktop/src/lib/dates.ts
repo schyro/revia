@@ -17,13 +17,26 @@ export function parseDateKey(value: string | undefined): { year: number; month: 
   return { year: Number(m[1]), month: Number(m[2]) - 1, day: Number(m[3]) };
 }
 
+export function formatDateKey(value: string, locale: string, options: Intl.DateTimeFormatOptions): string {
+  const parts = parseDateKey(value);
+  return parts ? new Date(parts.year, parts.month, parts.day).toLocaleDateString(locale, options) : value;
+}
+
 export function todayParts(): { year: number; month: number; day: number } {
   const d = new Date();
   return { year: d.getFullYear(), month: d.getMonth(), day: d.getDate() };
 }
 
-/** Short weekday names, Monday first. */
-export const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+/** Short weekday labels, in calendar order. */
+export const weekdayLabelKeys = [
+  "dates.weekdayShort.monday",
+  "dates.weekdayShort.tuesday",
+  "dates.weekdayShort.wednesday",
+  "dates.weekdayShort.thursday",
+  "dates.weekdayShort.friday",
+  "dates.weekdayShort.saturday",
+  "dates.weekdayShort.sunday",
+] as const;
 
 /** The 42 days (six Monday-first weeks) shown for a month, with whether each is in it. */
 export function monthGrid(year: number, month: number): { key: string; day: number; inMonth: boolean }[] {

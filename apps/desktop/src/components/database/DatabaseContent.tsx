@@ -3,13 +3,12 @@ import { ChevronDown, Copy, Eye, Pencil, Plus, Settings2, SquareKanban, Table2, 
 import {
   addView,
   duplicateView,
-  initDatabase,
   removeView,
   updateView,
   type DatabaseView,
   type PageMeta,
 } from "@revia/core";
-import { createRow, filterPrefill, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
+import { createRow, filterPrefill, initializeDatabase, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
 import { markCreated, MOTION, useLingering } from "../../lib/motion";
 import { usePages } from "../../lib/workspace";
 import { createRowTemplate, instantiate, rowTemplatesOf } from "../../lib/templates";
@@ -22,11 +21,13 @@ import { TableView } from "./TableView";
 import { ViewFilterMenu } from "./ViewFilterMenu";
 import { ViewSettingsPanel } from "./ViewSettingsPanel";
 import { ViewSortMenu } from "./ViewSortMenu";
+import { useTranslation } from "../../lib/i18n";
 
 const viewIcon = { board: SquareKanban, table: Table2 };
 
 /** View tabs, toolbar, the active board/table view, and the row side peek. */
 export function DatabaseContent({ page }: { page: PageMeta }) {
+  const t = useTranslation();
   const doc = useDatabaseDoc(page.id);
   const state = useDatabaseState(doc);
   const allRows = useRows(page.id, state);
@@ -46,13 +47,13 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
   if (state.views.length === 0) {
     return (
       <div className="rounded-card border border-dashed border-line-strong p-10 text-center text-sm text-muted">
-        <p>This database has no views yet.</p>
+        <p>{t("database.view.empty")}</p>
         <div className="mt-3 flex justify-center gap-2">
-          <button type="button" onClick={() => initDatabase(doc, { template: "kanban" })} className="bg-accent-gradient m-press rounded-[10px] px-3 py-1.5 text-[13px] font-semibold text-on-accent">
-            Set up as kanban
+          <button type="button" onClick={() => initializeDatabase(doc, "kanban")} className="bg-accent-gradient m-press rounded-[10px] px-3 py-1.5 text-[13px] font-semibold text-on-accent">
+            {t("database.board.setup")}
           </button>
-          <button type="button" onClick={() => initDatabase(doc, { template: "empty" })} className="rounded-[10px] border border-line-strong px-3 py-1.5 text-[13px] text-fg hover:bg-hover">
-            Start empty
+          <button type="button" onClick={() => initializeDatabase(doc, "empty")} className="rounded-[10px] border border-line-strong px-3 py-1.5 text-[13px] text-fg hover:bg-hover">
+            {t("database.view.startEmpty")}
           </button>
         </div>
       </div>
@@ -100,14 +101,14 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
         ))}
         <Popover
           trigger={(props) => (
-            <button type="button" {...props} title="Add view" aria-label="Add view" className="mb-1 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg">
+            <button type="button" {...props} title={t("database.view.add")} aria-label={t("database.view.add")} className="mb-1 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg">
               <Plus className="size-4" />
             </button>
           )}
         >
           {(close) => (
             <>
-              <MenuLabel>Add view</MenuLabel>
+              <MenuLabel>{t("database.view.add")}</MenuLabel>
               {(["board", "table"] as const).map((type) => {
                 const Icon = viewIcon[type];
                 return (
@@ -115,11 +116,11 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
                     key={type}
                     onClick={() => {
                       const groupBy = state.properties.find((p) => p.type === "status" || p.type === "select")?.id ?? null;
-                      setActiveViewId(addView(doc, { name: type === "board" ? "Board" : "Table", type, groupBy: type === "board" ? groupBy : null }));
+                      setActiveViewId(addView(doc, { name: type === "board" ? t("database.board.title") : t("database.table.title"), type, groupBy: type === "board" ? groupBy : null }));
                       close();
                     }}
                   >
-                    <Icon className="size-3.5 text-muted" /> {type === "board" ? "Board" : "Table"}
+                    <Icon className="size-3.5 text-muted" /> {type === "board" ? t("database.board.title") : t("database.table.title")}
                   </MenuItem>
                 );
               })}
@@ -133,14 +134,14 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
           type="button"
           data-view-settings-toggle
           onClick={() => setPanel((current) => (current?.kind === "settings" ? null : { kind: "settings" }))}
-          title={view.type === "board" ? "Board settings" : "Table settings"}
-          aria-label={view.type === "board" ? "Board settings" : "Table settings"}
+          title={view.type === "board" ? t("database.board.settings") : t("database.table.settings")}
+          aria-label={view.type === "board" ? t("database.board.settings") : t("database.table.settings")}
           aria-pressed={panel?.kind === "settings"}
           className={`mb-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] hover:bg-hover ${
             panel?.kind === "settings" ? "bg-hover text-fg" : "text-muted hover:text-fg"
           }`}
         >
-          <Settings2 className="size-3.5" /> Settings
+          <Settings2 className="size-3.5" /> {t("settings.title")}
         </button>
         {view.hiddenProperties.length > 0 && (
           <button
@@ -148,25 +149,25 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
             onClick={() => updateView(doc, view.id, { hiddenProperties: [] })}
             className="mb-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg"
           >
-            <Eye className="size-3.5" /> Show {view.hiddenProperties.length} hidden
+            <Eye className="size-3.5" /> {t("database.settings.showHidden", { count: view.hiddenProperties.length })}
           </button>
         )}
         <div className="bg-accent-gradient m-press mb-1.5 ml-1 flex items-stretch rounded-[9px] text-[13px] font-semibold text-on-accent shadow-[0_8px_20px_-10px_var(--accent)]">
           <button type="button" onClick={newRow} className="flex items-center gap-1 rounded-l-[9px] py-1.5 pr-2 pl-3">
-            <Plus className="size-3.5" /> New
+            <Plus className="size-3.5" /> {t("common.new")}
           </button>
           <Popover
             placement="bottom-end"
             trigger={(props) => (
-              <button type="button" {...props} title="Templates" aria-label="Row templates" className="flex items-center rounded-r-[9px] border-l border-white/25 px-1.5">
+              <button type="button" {...props} title={t("templates.list")} aria-label={t("templates.rowList")} className="flex items-center rounded-r-[9px] border-l border-white/25 px-1.5">
                 <ChevronDown className="size-3.5" />
               </button>
             )}
           >
             {(close) => (
               <div className="w-60">
-                <MenuLabel>Templates</MenuLabel>
-                {templates.length === 0 && <p className="px-2.5 py-1 text-[12.5px] text-faint">No templates yet.</p>}
+                <MenuLabel>{t("templates.list")}</MenuLabel>
+                {templates.length === 0 && <p className="px-2.5 py-1 text-[12.5px] text-faint">{t("templates.empty")}</p>}
                 {templates.map((template) => (
                   <div key={template.id} className="flex items-center gap-0.5">
                     <div className="min-w-0 flex-1">
@@ -179,13 +180,13 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
                         <span className="grid size-3.5 place-items-center">
                           <PageIcon page={template} size={14} fallback={false} />
                         </span>
-                        <span className="min-w-0 flex-1 truncate">{template.title || "Untitled"}</span>
+                        <span className="min-w-0 flex-1 truncate">{template.title || t("common.untitled")}</span>
                       </MenuItem>
                     </div>
                     <button
                       type="button"
-                      title="Edit template"
-                      aria-label={`Edit template ${template.title || "Untitled"}`}
+                      title={t("templates.edit")}
+                      aria-label={t("templates.editNamed", { name: template.title || t("common.untitled") })}
                       onClick={() => {
                         close();
                         setPeekId(template.id);
@@ -203,7 +204,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
                     setPeekId(createRowTemplate(page.id, doc));
                   }}
                 >
-                  <Plus className="size-3.5 text-muted" /> New template
+                  <Plus className="size-3.5 text-muted" /> {t("templates.new")}
                 </MenuItem>
               </div>
             )}
@@ -251,6 +252,7 @@ function ViewTab({
   canDelete: boolean;
   onDuplicated: (id: string) => void;
 }) {
+  const t = useTranslation();
   const Icon = viewIcon[view.type];
   const tabClass = `-mb-px flex items-center gap-1.5 border-b-2 px-2.5 pt-1 pb-2 text-[13px] ${
     active ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg"
@@ -281,12 +283,12 @@ function ViewTab({
             value={view.name}
             onChange={(e) => updateView(doc, view.id, { name: e.target.value })}
             onKeyDown={(e) => e.key === "Enter" && close()}
-            aria-label="View name"
+            aria-label={t("database.view.name")}
             className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none focus:border-accent"
           />
           {view.type === "board" && (
             <>
-              <MenuLabel>Group by</MenuLabel>
+              <MenuLabel>{t("database.view.groupBy")}</MenuLabel>
               {groupable.map((p) => (
                 <MenuItem key={p.id} active={view.groupBy === p.id} onClick={() => updateView(doc, view.id, { groupBy: p.id })}>
                   {p.name}
@@ -301,7 +303,7 @@ function ViewTab({
               close();
             }}
           >
-            <Copy className="size-3.5 text-muted" /> Duplicate view
+            <Copy className="size-3.5 text-muted" /> {t("database.view.duplicate")}
           </MenuItem>
           {canDelete && (
             <>
@@ -312,7 +314,7 @@ function ViewTab({
                   close();
                 }}
               >
-                <Trash className="size-3.5" /> Delete view
+                <Trash className="size-3.5" /> {t("database.view.delete")}
               </MenuItem>
             </>
           )}

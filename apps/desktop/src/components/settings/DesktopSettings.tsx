@@ -2,14 +2,16 @@ import { useEffect, useState } from "react";
 import { isLaunchAtLoginEnabled, setLaunchAtLogin, useDesktopPrefs } from "../../lib/desktop";
 import { CheckBox } from "../ui/CheckBox";
 import { SettingRow, SettingsHeading } from "./controls";
+import { useTranslation, type MessageKey } from "../../lib/i18n";
 
 /** Window and startup behavior of the desktop app. Shown only inside Tauri. */
 export function DesktopSettings() {
+  const t = useTranslation();
   const closeToTray = useDesktopPrefs((s) => s.closeToTray);
   const setCloseToTray = useDesktopPrefs((s) => s.setCloseToTray);
   // Null until the OS entry has been read.
   const [atLogin, setAtLogin] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -17,7 +19,7 @@ export function DesktopSettings() {
       .then((value) => active && setAtLogin(value))
       .catch((e: unknown) => {
         console.error("Could not read the startup setting", e);
-        if (active) setError("Could not read the startup setting.");
+        if (active) setError("settings.desktop.startupReadFailed");
       });
     return () => {
       active = false;
@@ -32,26 +34,26 @@ export function DesktopSettings() {
     setLaunchAtLogin(next).catch((e: unknown) => {
       console.error("Could not change the startup setting", e);
       setAtLogin(!next);
-      setError("Could not change the startup setting.");
+      setError("settings.desktop.startupWriteFailed");
     });
   };
 
   return (
     <div>
-      <SettingsHeading>Desktop</SettingsHeading>
-      <p className="mt-1 text-[13.5px] text-muted">These settings apply to this device only.</p>
+      <SettingsHeading>{t("settings.desktop.title")}</SettingsHeading>
+      <p className="mt-1 text-[13.5px] text-muted">{t("settings.deviceOnly")}</p>
       <div className="mt-4 divide-y divide-line border-t border-line">
         <SettingRow
-          label="Close to tray"
-          description="Closing the window keeps Revia running in the tray, so reminders and mentions still arrive. Quit from the tray icon."
+          label={t("settings.desktop.closeToTray")}
+          description={t("settings.desktop.closeToTrayDescription")}
         >
           <CheckBox checked={closeToTray} onClick={() => setCloseToTray(!closeToTray)} />
         </SettingRow>
-        <SettingRow label="Launch Revia at startup" description="Starts Revia in the tray when you sign in to your computer.">
+        <SettingRow label={t("settings.desktop.launchAtStartup")} description={t("settings.desktop.launchAtStartupDescription")}>
           <CheckBox checked={atLogin ?? false} onClick={atLogin === null ? undefined : toggleAtLogin} />
         </SettingRow>
       </div>
-      {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
+      {error && <p className="mt-2 text-[13px] text-danger">{t(error)}</p>}
     </div>
   );
 }

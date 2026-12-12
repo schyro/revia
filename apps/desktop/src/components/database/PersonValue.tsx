@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { memberAvatar, publishMember, useMembers } from "../../lib/members";
 import { Avatar } from "../SyncBadge";
 import { Popover } from "../ui/Popover";
+import { useTranslation } from "../../lib/i18n";
 
 /** Avatars (and logins when roomy) for a Person value. */
 export function PersonView({ ids, compact }: { ids: string[]; compact?: boolean }) {
@@ -24,6 +25,7 @@ export function PersonView({ ids, compact }: { ids: string[]; compact?: boolean 
 
 /** Searchable member list; `ids` are the checked members. */
 export function PersonList({ ids, onToggle }: { ids: string[]; onToggle: (id: string) => void }) {
+  const t = useTranslation();
   const members = useMembers();
   const [query, setQuery] = useState("");
   const filtered = members.filter((m) => m.login.toLowerCase().includes(query.trim().toLowerCase()));
@@ -46,7 +48,7 @@ export function PersonList({ ids, onToggle }: { ids: string[]; onToggle: (id: st
             toggle(String(filtered[0].id));
           }
         }}
-        placeholder="Search people…"
+        placeholder={t("people.searchPlaceholder")}
         className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none placeholder:text-faint focus:border-accent"
       />
       <div className="max-h-64 overflow-y-auto">
@@ -67,7 +69,7 @@ export function PersonList({ ids, onToggle }: { ids: string[]; onToggle: (id: st
             </button>
           );
         })}
-        {filtered.length === 0 && <p className="px-2 py-2 text-[12.5px] text-faint">No matching people.</p>}
+        {filtered.length === 0 && <p className="px-2 py-2 text-[12.5px] text-faint">{t("people.noResults")}</p>}
       </div>
     </div>
   );
@@ -75,6 +77,7 @@ export function PersonList({ ids, onToggle }: { ids: string[]; onToggle: (id: st
 
 /** Editable Person value: shows assignees and opens a member picker. */
 export function PersonEditor({ ids, onChange }: { ids: string[]; onChange: (ids: string[] | undefined) => void }) {
+  const t = useTranslation();
   const toggle = (id: string) => {
     const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
     onChange(next.length ? next : undefined);
@@ -84,7 +87,7 @@ export function PersonEditor({ ids, onChange }: { ids: string[]; onChange: (ids:
     <Popover
       trigger={(props) => (
         <button type="button" {...props} className="flex min-h-7 w-full min-w-0 items-center rounded-[6px] px-1.5 py-1 text-left hover:bg-hover">
-          {ids.length ? <PersonView ids={ids} /> : <span className="text-[13px] text-faint">Empty</span>}
+          {ids.length ? <PersonView ids={ids} /> : <span className="text-[13px] text-faint">{t("common.empty")}</span>}
         </button>
       )}
     >

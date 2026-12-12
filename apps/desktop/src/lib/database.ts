@@ -24,6 +24,7 @@ import { acquireDoc, syncTarget, useDoc } from "./docs";
 import { usePages, workspaceDoc } from "./workspace";
 import { currentUserId } from "./session";
 import { undoableRows } from "./undo";
+import { translate } from "./i18n";
 
 export type DatabaseState = {
   properties: PropertyDefinition[];
@@ -123,12 +124,31 @@ export function filterPrefill(view: DatabaseView, properties: PropertyDefinition
   return values;
 }
 
+/** Seeds editable names in the language selected when the database is initialized. */
+export function initializeDatabase(doc: Y.Doc, template: "kanban" | "empty"): void {
+  const labels = {
+    status: translate("database.propertyType.status"),
+    todo: translate("database.seed.statusTodo"),
+    inProgress: translate("database.seed.statusInProgress"),
+    done: translate("database.seed.statusDone"),
+    priority: translate("database.seed.priority"),
+    high: translate("database.seed.priorityHigh"),
+    medium: translate("database.seed.priorityMedium"),
+    low: translate("database.seed.priorityLow"),
+    tags: translate("database.seed.tags"),
+    due: translate("database.seed.due"),
+    board: translate("database.board.title"),
+    table: translate("database.table.title"),
+  };
+  initDatabase(doc, { template, labels });
+}
+
 /** Creates a database page and fills it with the kanban template. Returns its id. */
 export function createDatabase(): string {
   const id = createPage(workspaceDoc, { parentId: null, kind: "database", createdBy: currentUserId() });
   const { doc, ready, release } = acquireDoc(docName.database(id));
   void ready.then(() => {
-    initDatabase(doc, { template: "kanban" });
+    initializeDatabase(doc, "kanban");
     release();
   });
   return id;

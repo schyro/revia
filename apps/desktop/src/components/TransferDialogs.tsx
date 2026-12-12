@@ -5,23 +5,24 @@ import { usePages } from "../lib/workspace";
 import { useMembers } from "../lib/members";
 import { markCreated } from "../lib/motion";
 import { setExpanded } from "../lib/tree-expanded";
-import type { ExportFormat } from "../lib/transfer/export";
 import { ImportError } from "../lib/transfer/import";
 import { exportPage, importFiles, readPickedFiles } from "../lib/transfer/app";
 import { CheckBox } from "./ui/CheckBox";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
+import { useTranslation } from "../lib/i18n";
 
-const FORMATS: { value: ExportFormat; label: string; hint: string }[] = [
-  { value: "markdown", label: "Markdown", hint: "Plain text files. Subpages and databases come as a zip that Revia can import again." },
-  { value: "html", label: "HTML", hint: "Web pages that open in any browser. Subpages and databases come as a zip." },
-  { value: "pdf", label: "PDF", hint: "Opens the print dialog; choose “Save as PDF”. Subpages follow on new pages." },
-];
+const FORMATS = [
+  { value: "markdown", label: "Markdown", hintKey: "transfer.formatHint.markdown" },
+  { value: "html", label: "HTML", hintKey: "transfer.formatHint.html" },
+  { value: "pdf", label: "PDF", hintKey: "transfer.formatHint.pdf" },
+] as const;
 
 /** Asks for a format (and whether to include subpages) and exports a page. */
 export function ExportDialog({ page, open, onClose }: { page: PageMeta; open: boolean; onClose: () => void }) {
+  const t = useTranslation();
   const pages = usePages();
   const members = useMembers();
-  const [format, setFormat] = useState<ExportFormat>("markdown");
+  const [format, setFormat] = useState<(typeof FORMATS)[number]["value"]>("markdown");
   const [includeSubpages, setIncludeSubpages] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,13 +47,13 @@ export function ExportDialog({ page, open, onClose }: { page: PageMeta; open: bo
       .catch((reason: unknown) => {
         console.error("Could not export the page", reason);
         setBusy(false);
-        setError("The export failed. Try again.");
+        setError(t("transfer.exportFailed"));
       });
   };
 
   return (
-    <Dialog open={open} onClose={close} title="Export">
-      <div role="radiogroup" aria-label="Format" className="grid grid-cols-3 gap-1 rounded-[10px] border border-line p-1">
+    <Dialog open={open} onClose={close} title={t("transfer.export")}>
+      <div role="radiogroup" aria-label={t("transfer.format")} className="grid grid-cols-3 gap-1 rounded-[10px] border border-line p-1">
         {FORMATS.map((option) => (
           <button
             key={option.value}
@@ -66,20 +67,20 @@ export function ExportDialog({ page, open, onClose }: { page: PageMeta; open: bo
           </button>
         ))}
       </div>
-      <p className="mt-2 min-h-[2.6em] text-[12.5px] text-muted">{FORMATS.find((f) => f.value === format)!.hint}</p>
+      <p className="mt-2 min-h-[2.6em] text-[12.5px] text-muted">{t(FORMATS.find((f) => f.value === format)!.hintKey)}</p>
       {askSubpages && (
         <label className="mt-3 flex w-fit items-center gap-2 text-[13.5px] select-none">
           <CheckBox checked={includeSubpages} onClick={() => setIncludeSubpages(!includeSubpages)} />
-          Include subpages
+          {t("transfer.includeSubpages")}
         </label>
       )}
       {error && <p className="mt-3 text-[13px] text-danger">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <SecondaryButton onClick={close} disabled={busy}>
-          Cancel
+          {t("common.cancel")}
         </SecondaryButton>
         <PrimaryButton onClick={run} disabled={busy}>
-          {busy ? "Exporting…" : "Export"}
+          {busy ? t("transfer.exporting") : t("transfer.export")}
         </PrimaryButton>
       </div>
     </Dialog>
@@ -92,6 +93,7 @@ export function ExportDialog({ page, open, onClose }: { page: PageMeta; open: bo
  * must be rendered.
  */
 export function useImportPicker(): { pick: (parentId: string | null) => void; element: ReactNode } {
+  const t = useTranslation();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<string | null>(null);
@@ -109,7 +111,7 @@ export function useImportPicker(): { pick: (parentId: string | null) => void; el
       })
       .catch((reason: unknown) => {
         if (!(reason instanceof ImportError)) console.error("Could not import the files", reason);
-        setError(reason instanceof ImportError ? reason.message : "The import failed.");
+        setError(reason instanceof ImportError ? reason.message : t("transfer.importFailed"));
       })
       .finally(() => {
         if (input.current) input.current.value = "";
@@ -127,10 +129,10 @@ export function useImportPicker(): { pick: (parentId: string | null) => void; el
         data-import-input=""
         onChange={(event) => onChange(event.target.files)}
       />
-      <Dialog open={error !== null} onClose={() => setError(null)} title="Import">
+      <Dialog open={error !== null} onClose={() => setError(null)} title={t("transfer.import")}>
         <p className="text-[13.5px] text-muted">{error}</p>
         <div className="mt-5 flex justify-end">
-          <PrimaryButton onClick={() => setError(null)}>OK</PrimaryButton>
+          <PrimaryButton onClick={() => setError(null)}>{t("common.ok")}</PrimaryButton>
         </div>
       </Dialog>
     </>

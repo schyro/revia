@@ -6,6 +6,8 @@ import { restoreFromBackup, type RestoreResult } from "../lib/restore";
 import type { Teamspace } from "../lib/session";
 import { workspaceDoc } from "../lib/workspace";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
+import { Trans } from "./ui/Trans";
+import { useTranslation } from "../lib/i18n";
 
 type Phase =
   | { step: "confirm" }
@@ -15,6 +17,7 @@ type Phase =
 
 /** Disaster recovery: merges the latest relay backup in the teamspace's data repo into its docs. */
 export function RestoreBackupDialog({ open, teamspace, onClose }: { open: boolean; teamspace: Teamspace; onClose: () => void }) {
+  const t = useTranslation();
   const [phase, setPhase] = useState<Phase>({ step: "confirm" });
   const running = phase.step === "running";
 
@@ -35,16 +38,18 @@ export function RestoreBackupDialog({ open, teamspace, onClose }: { open: boolea
   };
 
   return (
-    <Dialog open={open} onClose={() => !running && onClose()} title="Restore from backup">
+    <Dialog open={open} onClose={() => !running && onClose()} title={t("backup.restore.title")}>
       {phase.step === "confirm" && (
         <>
           <p className="text-sm text-muted">
-            This merges the latest backup from <span className="font-medium text-fg">{teamspace.fullName}</span> into this teamspace. Newer edits are kept and nothing is
-            duplicated. Use it when the relay lost its data or a new relay was deployed.
+            <Trans
+              messageKey="backup.restore.confirm"
+              values={{ repository: <span className="font-medium text-fg">{teamspace.fullName}</span> }}
+            />
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
-            <PrimaryButton onClick={() => void start()}>Restore</PrimaryButton>
+            <SecondaryButton onClick={onClose}>{t("common.cancel")}</SecondaryButton>
+            <PrimaryButton onClick={() => void start()}>{t("common.restore")}</PrimaryButton>
           </div>
         </>
       )}
@@ -53,7 +58,7 @@ export function RestoreBackupDialog({ open, teamspace, onClose }: { open: boolea
         <>
           <p className="flex items-center gap-2 text-sm text-muted">
             <Loader2 className="size-4 animate-spin" />
-            {phase.total === 0 ? "Reading the backup…" : `Restoring ${phase.done} / ${phase.total}`}
+            {phase.total === 0 ? t("backup.restore.reading") : t("backup.restore.progress", { current: phase.done, total: phase.total })}
           </p>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-panel-2">
             <div className="bg-accent-gradient h-full transition-[width]" style={{ width: `${phase.total ? (phase.done / phase.total) * 100 : 0}%` }} />
@@ -65,7 +70,7 @@ export function RestoreBackupDialog({ open, teamspace, onClose }: { open: boolea
         <>
           <p className="text-sm text-danger">{phase.message}</p>
           <div className="mt-5 flex justify-end">
-            <SecondaryButton onClick={onClose}>Close</SecondaryButton>
+            <SecondaryButton onClick={onClose}>{t("common.close")}</SecondaryButton>
           </div>
         </>
       )}
@@ -73,8 +78,8 @@ export function RestoreBackupDialog({ open, teamspace, onClose }: { open: boolea
       {phase.step === "done" && (
         <>
           <p className="text-sm text-fg">
-            Restored {phase.result.restored} {phase.result.restored === 1 ? "document" : "documents"}.
-            {phase.result.failed.length > 0 && ` ${phase.result.failed.length} failed.`}
+            {t(phase.result.restored === 1 ? "backup.restore.restoredCount.one" : "backup.restore.restoredCount.other", { count: phase.result.restored })}
+            {phase.result.failed.length > 0 && ` ${t("backup.restore.failedCount", { count: phase.result.failed.length })}`}
           </p>
           {phase.result.warnings.length > 0 && (
             <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-muted">
@@ -93,7 +98,7 @@ export function RestoreBackupDialog({ open, teamspace, onClose }: { open: boolea
             </ul>
           )}
           <div className="mt-5 flex justify-end">
-            <PrimaryButton onClick={onClose}>Done</PrimaryButton>
+            <PrimaryButton onClick={onClose}>{t("common.done")}</PrimaryButton>
           </div>
         </>
       )}

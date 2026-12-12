@@ -9,9 +9,11 @@ import { openAppSettings } from "./settings/AppSettings";
 import { SignInDialog } from "./SignInDialog";
 import { useImportPicker } from "./TransferDialogs";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
+import { useTranslation } from "../lib/i18n";
 
 /** Sidebar header: shows the active teamspace and switches between them. */
 export function TeamspaceSwitcher() {
+  const t = useTranslation();
   const navigate = useNavigate();
   const user = useSession((s) => s.user);
   const teamspaces = useSession((s) => s.teamspaces);
@@ -38,7 +40,7 @@ export function TeamspaceSwitcher() {
             <img src={logo} alt="" className="size-7 shrink-0 drop-shadow-[0_6px_10px_rgba(67,49,204,0.35)]" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{current ? repoName(current.fullName) : "Revia"}</span>
-              <span className="block truncate text-[11px] text-faint">{current ? current.fullName : "Local notes on this device"}</span>
+              <span className="block truncate text-[11px] text-faint">{current ? current.fullName : t("workspace.localNotesOnDevice")}</span>
             </span>
             <ChevronsUpDown className="size-3.5 shrink-0 text-faint" />
           </button>
@@ -46,7 +48,7 @@ export function TeamspaceSwitcher() {
       >
         {(close) => (
           <>
-            <MenuLabel>Teamspaces</MenuLabel>
+            <MenuLabel>{t("workspace.teamspaces")}</MenuLabel>
             {teamspaces.map((t) => (
               <MenuItem
                 key={t.repoId}
@@ -67,7 +69,7 @@ export function TeamspaceSwitcher() {
                 switchTo(null);
               }}
             >
-              <HardDrive className="size-3.5 text-muted" /> Local notes
+              <HardDrive className="size-3.5 text-muted" /> {t("workspace.localNotes")}
             </MenuItem>
             <MenuSeparator />
             <MenuItem
@@ -76,7 +78,7 @@ export function TeamspaceSwitcher() {
                 setDialog(user ? "add" : "signin");
               }}
             >
-              <Plus className="size-3.5 text-muted" /> Add teamspace…
+              <Plus className="size-3.5 text-muted" /> {t("workspace.addTeamspace.menu")}
             </MenuItem>
             {teamspaces.length > 0 && (
               <MenuItem
@@ -85,7 +87,7 @@ export function TeamspaceSwitcher() {
                   setDialog("move");
                 }}
               >
-                <Upload className="size-3.5 text-muted" /> Move local notes…
+                <Upload className="size-3.5 text-muted" /> {t("workspace.moveNotes.menu")}
               </MenuItem>
             )}
             <MenuItem
@@ -94,7 +96,7 @@ export function TeamspaceSwitcher() {
                 openAppSettings("teamspace");
               }}
             >
-              <Settings className="size-3.5 text-muted" /> Teamspace settings…
+              <Settings className="size-3.5 text-muted" /> {t("workspace.teamspaceSettingsMenu")}
             </MenuItem>
             <MenuItem
               onClick={() => {
@@ -102,7 +104,7 @@ export function TeamspaceSwitcher() {
                 importPicker.pick(null);
               }}
             >
-              <FileUp className="size-3.5 text-muted" /> Import pages…
+              <FileUp className="size-3.5 text-muted" /> {t("transfer.importPages")}
             </MenuItem>
           </>
         )}

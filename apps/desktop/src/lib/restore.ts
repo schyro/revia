@@ -3,6 +3,7 @@ import { docName, docNameFromBackupPath } from "@revia/core";
 import { githubGet } from "./auth-api";
 import { acquireDoc, restoreOrigin, syncTarget, waitForSync } from "./docs";
 import type { Teamspace } from "./session";
+import { translate } from "./i18n";
 
 const SYNC_TIMEOUT_MS = 20_000;
 const CONCURRENCY = 3;
@@ -64,7 +65,7 @@ export async function restoreFromBackup(
 ): Promise<RestoreResult> {
   const deps = { ...defaultDeps, ...overrides };
   if (deps.syncRepoId() !== teamspace.repoId) {
-    throw new Error("Restore only works for the active teamspace while signed in and syncing.");
+    throw new Error(translate("backup.restore.syncRequired"));
   }
 
   const repo = `/repos/${teamspace.fullName}`;
@@ -75,7 +76,7 @@ export async function restoreFromBackup(
 
   const warnings: string[] = [];
   if (tree.truncated) {
-    warnings.push("GitHub truncated the file list of the backup repo, so some documents may be missing from this restore.");
+    warnings.push(translate("backup.restore.fileListTruncated"));
   }
 
   const workspaceName = docName.workspace(String(teamspace.repoId));
@@ -85,7 +86,7 @@ export async function restoreFromBackup(
     const name = docNameFromBackupPath(entry.path);
     if (!name) continue;
     if (name.startsWith("workspace:") && name !== workspaceName) {
-      warnings.push(`Skipped ${entry.path}: it belongs to a different workspace.`);
+      warnings.push(translate("backup.restore.skippedForeignFile", { file: entry.path }));
       continue;
     }
     snapshots.push({ name, sha: entry.sha });
@@ -93,7 +94,7 @@ export async function restoreFromBackup(
   // The workspace doc goes first so the page list is back before page contents.
   snapshots.sort((a, b) => Number(b.name === workspaceName) - Number(a.name === workspaceName));
   if (!snapshots.some((s) => s.name === workspaceName)) {
-    warnings.push("The backup has no workspace snapshot, so the page list was not restored.");
+    warnings.push(translate("backup.restore.missingWorkspaceSnapshot"));
   }
 
   const total = snapshots.length;
@@ -105,7 +106,7 @@ export async function restoreFromBackup(
 
   const restoreOne = async ({ name, sha }: { name: string; sha: string }) => {
     const blob = await deps.githubGet<{ content: string; encoding: string }>(`${repo}/git/blobs/${sha}`);
-    if (blob.encoding !== "base64") throw new Error(`Unexpected blob encoding "${blob.encoding}"`);
+    if (blob.encoding !== "base64") throw new Error(translate("backup.restore.unexpectedEncoding", { encoding: blob.encoding }));
     const update = decodeBase64(blob.content);
 
     const opened = deps.openDoc(name);
@@ -140,7 +141,12 @@ export async function restoreFromBackup(
 
   if (unsynced.length > 0) {
     warnings.push(
-      `${unsynced.length} ${unsynced.length === 1 ? "document was" : "documents were"} restored on this device but did not finish syncing in time. They upload when the connection recovers.`,
+      translate(
+        unsynced.length === 1
+          ? "backup.restore.unsyncedCount.one"
+          : "backup.restore.unsyncedCount.other",
+        { count: unsynced.length },
+      ),
     );
   }
   return { restored, failed, warnings };

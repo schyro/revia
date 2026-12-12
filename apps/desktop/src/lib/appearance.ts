@@ -12,14 +12,14 @@ import { persist } from "zustand/middleware";
  */
 
 export const themes = [
-  { id: "daylight", name: "Daylight", mode: "light" },
-  { id: "paper", name: "Paper", mode: "light" },
-  { id: "rose", name: "Rosé", mode: "light" },
-  { id: "midnight", name: "Midnight", mode: "dark" },
-  { id: "dusk", name: "Dusk", mode: "dark" },
-  { id: "forest", name: "Forest", mode: "dark" },
-  { id: "obsidian", name: "Obsidian", mode: "dark" },
-  { id: "plum", name: "Plum", mode: "dark" },
+  { id: "daylight", labelKey: "settings.theme.daylight", mode: "light" },
+  { id: "paper", labelKey: "settings.theme.paper", mode: "light" },
+  { id: "rose", labelKey: "settings.theme.rose", mode: "light" },
+  { id: "midnight", labelKey: "settings.theme.midnight", mode: "dark" },
+  { id: "dusk", labelKey: "settings.theme.dusk", mode: "dark" },
+  { id: "forest", labelKey: "settings.theme.forest", mode: "dark" },
+  { id: "obsidian", labelKey: "settings.theme.obsidian", mode: "dark" },
+  { id: "plum", labelKey: "settings.theme.plum", mode: "dark" },
 ] as const;
 
 export type ThemeId = (typeof themes)[number]["id"];
@@ -31,9 +31,9 @@ export type TextSize = "small" | "default" | "large";
 /** Width of document pages. Boards and tables always use the full width. */
 export type PageWidth = "default" | "full";
 export const boardCardStyles = [
-  { value: "compact", label: "Compact" },
-  { value: "assignment-row", label: "Assignment row" },
-  { value: "edge-accent", label: "Edge accent" },
+  { value: "compact", labelKey: "settings.cardStyle.compact" },
+  { value: "assignment-row", labelKey: "settings.cardStyle.assignmentRow" },
+  { value: "edge-accent", labelKey: "settings.cardStyle.edgeAccent" },
 ] as const;
 export type BoardCardStyle = (typeof boardCardStyles)[number]["value"];
 /** Zoom of the whole app window, applied through the webview (desktop app only). */

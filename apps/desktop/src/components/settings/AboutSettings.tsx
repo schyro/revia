@@ -5,14 +5,15 @@ import { version } from "../../../src-tauri/tauri.conf.json";
 import { findUpdate, updatesSupported, type AvailableUpdate } from "../../lib/updater";
 import { SecondaryButton } from "../ui/Dialog";
 import { SettingRow, SettingsHeading } from "./controls";
+import { useTranslation } from "../../lib/i18n";
 
 const REPO = "https://github.com/schyro/revia";
 
 const LINKS = [
-  { label: "Source code on GitHub", href: REPO },
-  { label: "Releases", href: `${REPO}/releases` },
-  { label: "Report an issue", href: `${REPO}/issues` },
-];
+  { labelKey: "settings.about.sourceCode", href: REPO },
+  { labelKey: "settings.about.releases", href: `${REPO}/releases` },
+  { labelKey: "settings.about.reportIssue", href: `${REPO}/issues` },
+] as const;
 
 type UpdateState =
   | { kind: "idle" }
@@ -42,6 +43,7 @@ function ExternalLinkRow({ label, href, value }: { label: string; href: string; 
 
 /** App version, update check and project links. */
 export function AboutSettings() {
+  const t = useTranslation();
   const [state, setState] = useState<UpdateState>({ kind: "idle" });
 
   const check = async () => {
@@ -65,10 +67,10 @@ export function AboutSettings() {
     }
   };
 
-  let description: string | undefined = "Update checks run in installed release builds.";
+  let description: string | undefined = t("updates.unavailable");
   let button: ReactNode = null;
   if (updatesSupported) {
-    const checkButton = <SecondaryButton onClick={() => void check()}>Check for updates</SecondaryButton>;
+    const checkButton = <SecondaryButton onClick={() => void check()}>{t("updates.check")}</SecondaryButton>;
     switch (state.kind) {
       case "idle":
         description = undefined;
@@ -76,24 +78,24 @@ export function AboutSettings() {
         break;
       case "checking":
         description = undefined;
-        button = <SecondaryButton disabled>Checking…</SecondaryButton>;
+        button = <SecondaryButton disabled>{t("updates.checking")}</SecondaryButton>;
         break;
       case "none":
-        description = "You're up to date.";
+        description = t("updates.current");
         button = checkButton;
         break;
       case "error":
-        description = "Couldn't check for updates. Try again later.";
+        description = t("updates.checkFailed");
         button = checkButton;
         break;
       case "found":
-        description = `Version ${state.update.version} is available.`;
-        button = <SecondaryButton onClick={() => void install(state.update)}>Restart to update</SecondaryButton>;
+        description = t("updates.versionAvailable", { version: state.update.version });
+        button = <SecondaryButton onClick={() => void install(state.update)}>{t("updates.restart")}</SecondaryButton>;
         break;
       case "installing":
-        description = `Version ${state.update.version} is available.`;
+        description = t("updates.versionAvailable", { version: state.update.version });
         button = (
-          <SecondaryButton disabled>{state.fraction === null ? "Updating…" : `Updating ${Math.round(state.fraction * 100)}%`}</SecondaryButton>
+          <SecondaryButton disabled>{state.fraction === null ? t("updates.installing") : t("updates.installProgress", { progress: Math.round(state.fraction * 100) })}</SecondaryButton>
         );
         break;
     }
@@ -101,24 +103,24 @@ export function AboutSettings() {
 
   return (
     <div>
-      <SettingsHeading>About</SettingsHeading>
+      <SettingsHeading>{t("settings.about.title")}</SettingsHeading>
       <div className="mt-4 flex items-center gap-3.5">
         <img src={logo} alt="" className="size-12" />
         <div>
           <div className="text-lg font-semibold">Revia</div>
-          <div className="text-[14px] text-muted">Version {version}</div>
+          <div className="text-[14px] text-muted">{t("settings.about.version", { version })}</div>
         </div>
       </div>
-      <p className="mt-3 text-[14px] text-muted">Local-first notes and boards for small teams.</p>
+      <p className="mt-3 text-[14px] text-muted">{t("settings.about.description")}</p>
 
       <div className="mt-4 divide-y divide-line border-y border-line">
-        <SettingRow label="Updates" description={description}>
+        <SettingRow label={t("updates.title")} description={description}>
           {button}
         </SettingRow>
         {LINKS.map((link) => (
-          <ExternalLinkRow key={link.href} {...link} />
+          <ExternalLinkRow key={link.href} href={link.href} label={t(link.labelKey)} />
         ))}
-        <ExternalLinkRow label="License" value="MIT" href={`${REPO}/blob/main/LICENSE`} />
+        <ExternalLinkRow label={t("settings.about.license")} value="MIT" href={`${REPO}/blob/main/LICENSE`} />
       </div>
     </div>
   );

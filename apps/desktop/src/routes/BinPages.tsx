@@ -24,21 +24,22 @@ import {
   useWorkspaceSettings,
 } from "../lib/trash";
 import { ancestorsOf, isLocalWorkspace, usePages } from "../lib/workspace";
+import { useLocale, useTranslation, type Translate } from "../lib/i18n";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Where a page lived: its ancestors' titles, or "Top level". */
-function locationOf(pages: PageMeta[], page: PageMeta): string {
+function locationOf(pages: PageMeta[], page: PageMeta, t: Translate): string {
   const chain = ancestorsOf(pages, page);
-  if (chain.length === 0) return page.parentId ? "Missing parent" : "Top level";
-  return chain.map((p) => p.title || "Untitled").join(" / ");
+  if (chain.length === 0) return t(page.parentId ? "pages.missingParent" : "pages.topLevel");
+  return chain.map((p) => p.title || t("common.untitled")).join(" / ");
 }
 
-function kindLabel(pages: PageMeta[], page: PageMeta): string {
-  if (page.folder) return "Folder";
-  if (page.kind === "database") return "Board";
+function kindLabel(pages: PageMeta[], page: PageMeta, t: Translate): string {
+  if (page.folder) return t("pages.folder");
+  if (page.kind === "database") return t("database.board.title");
   const parent = pages.find((p) => p.id === page.parentId);
-  return parent?.kind === "database" ? "Row" : "Page";
+  return t(parent?.kind === "database" ? "database.row.title" : "pages.page");
 }
 
 function BinLayout({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
@@ -70,15 +71,16 @@ function Empty({ title, text }: { title: string; text: string }) {
 }
 
 function ItemRow({ page, pages, detail, children }: { page: PageMeta; pages: PageMeta[]; detail: ReactNode; children: ReactNode }) {
+  const t = useTranslation();
   return (
     <li className="group flex items-center gap-3 rounded-control px-2.5 py-2 hover:bg-hover">
       <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-panel-2">
         <PageIcon page={page} size={16} className="text-muted" />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13.5px] font-medium">{page.title || "Untitled"}</div>
+        <div className="truncate text-[13.5px] font-medium">{page.title || t("common.untitled")}</div>
         <div className="truncate text-[12px] text-faint">
-          {kindLabel(pages, page)} · {locationOf(pages, page)}
+          {kindLabel(pages, page, t)} · {locationOf(pages, page, t)}
           {detail}
         </div>
       </div>
@@ -103,22 +105,23 @@ function RowButton({ onClick, title, danger, children }: { onClick: () => void; 
 }
 
 export function ArchivePage() {
+  const t = useTranslation();
   const pages = usePages();
   const items = archiveItems(pages);
 
   return (
-    <BinLayout title="Archive">
+    <BinLayout title={t("navigation.archive")}>
       {items.length === 0 ? (
-        <Empty title="Nothing archived." text="Archived pages, boards and rows appear here until you restore them." />
+        <Empty title={t("archive.empty")} text={t("archive.emptyDescription")} />
       ) : (
         <ul className="flex flex-col gap-0.5">
           {items.map((page) => (
             <ItemRow key={page.id} page={page} pages={pages} detail={null}>
-              <RowButton title="Restore" onClick={() => restoreArchived(page.id)}>
-                <RotateCcw className="size-3.5" /> Restore
+              <RowButton title={t("common.restore")} onClick={() => restoreArchived(page.id)}>
+                <RotateCcw className="size-3.5" /> {t("common.restore")}
               </RowButton>
-              <RowButton title="Move to Trash" onClick={() => trashArchived(page.id)}>
-                <Trash2 className="size-3.5" /> Move to Trash
+              <RowButton title={t("trash.move")} onClick={() => trashArchived(page.id)}>
+                <Trash2 className="size-3.5" /> {t("trash.move")}
               </RowButton>
             </ItemRow>
           ))}
@@ -128,63 +131,70 @@ export function ArchivePage() {
   );
 }
 
-type Confirm = { ids: string[]; title: string; text: string };
+type Confirm = { ids: string[]; page?: PageMeta };
 
 export function TrashPage() {
+  const t = useTranslation();
+  const locale = useLocale();
   const pages = usePages();
   const members = useMembers();
   const retention = trashRetentionDays(useWorkspaceSettings());
   const items = trashItems(pages);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const me = currentUserId();
-  const forWhom = isLocalWorkspace() ? "" : " for everyone in this teamspace";
+  const scope = isLocalWorkspace() ? "" : ` ${t("trash.teamspaceScope")}`;
 
   const deletedByName = (id: string | undefined) =>
-    id === undefined ? "someone" : id === me ? "you" : id === "local" ? "this device" : memberAvatar(members, id).login;
+    id === undefined ? t("common.someone").toLocaleLowerCase(locale)
+      : id === me ? t("common.you").toLocaleLowerCase(locale)
+        : id === "local" ? t("common.thisDevice") : memberAvatar(members, id).login;
 
   const purgeIn = (page: PageMeta) => {
     const due = purgeDueAt(page, retention);
     if (due === null) return null;
     const days = Math.max(0, Math.ceil((due - Date.now()) / DAY_MS));
-    return days === 0 ? "deleted today" : `deleted in ${days} ${days === 1 ? "day" : "days"}`;
+    return days === 0 ? t("trash.purge.today") : t(days === 1 ? "trash.purge.inDays.one" : "trash.purge.inDays.other", { count: days });
   };
+
+  const confirmationText = confirm?.page
+    ? t("trash.deletePageConfirm", { name: confirm.page.title || t("common.untitled"), scope })
+    : confirm && t(
+        confirm.ids.length === 1
+          ? "trash.emptyConfirm.one"
+          : "trash.emptyConfirm.other",
+        { count: confirm.ids.length, scope },
+      );
 
   const actions = (
     <>
-      <span className="text-faint">{retention === null ? "Kept until deleted" : `Kept for ${retentionLabel(retention)}`}</span>
+      <span className="text-faint">{retention === null ? t("trash.retention.untilDeleted") : t("trash.retention.duration", { duration: retentionLabel(retention, t) })}</span>
       <button
         type="button"
         onClick={() => openAppSettings("teamspace")}
         className="rounded-control px-2.5 py-1 text-muted hover:bg-hover hover:text-fg"
       >
-        Change in Settings
+        {t("trash.changeInSettings")}
       </button>
       <button
         type="button"
         disabled={items.length === 0}
-        onClick={() =>
-          setConfirm({
-            ids: items.map((p) => p.id),
-            title: "Empty the Trash?",
-            text: `${items.length} ${items.length === 1 ? "item" : "items"} and everything inside them will be deleted${forWhom}. This cannot be undone.`,
-          })
-        }
+        onClick={() => setConfirm({ ids: items.map((p) => p.id) })}
         className="rounded-control px-2.5 py-1 text-danger hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
       >
-        Empty Trash
+        {t("trash.emptyAction")}
       </button>
     </>
   );
 
   return (
-    <BinLayout title="Trash" actions={actions}>
+    <BinLayout title={t("navigation.trash")} actions={actions}>
       {items.length === 0 ? (
         <Empty
-          title="The Trash is empty."
+          title={t("trash.empty")}
           text={
             retention === null
-              ? "Deleted pages, boards and rows stay here until you delete them permanently."
-              : `Deleted pages, boards and rows stay here for ${retentionLabel(retention)}, then are deleted for good.`
+              ? t("trash.emptyManualDescription")
+              : t("trash.emptyRetentionDescription", { duration: retentionLabel(retention, t) })
           }
         />
       ) : (
@@ -198,36 +208,33 @@ export function TrashPage() {
                 pages={pages}
                 detail={
                   <>
-                    {" · "}Deleted by {deletedByName(page.deletedBy)} {relativeTime(page.deletedAt ?? Date.now()).toLowerCase()}
+                    {" · "}{t("trash.deletedBy", {
+                      name: deletedByName(page.deletedBy),
+                      time: relativeTime(page.deletedAt ?? Date.now()).toLocaleLowerCase(locale),
+                    })}
                     {due && ` · ${due}`}
                   </>
                 }
               >
-                <RowButton title="Restore" onClick={() => restoreTrashed(page.id)}>
-                  <RotateCcw className="size-3.5" /> Restore
+                <RowButton title={t("common.restore")} onClick={() => restoreTrashed(page.id)}>
+                  <RotateCcw className="size-3.5" /> {t("common.restore")}
                 </RowButton>
                 <RowButton
-                  title="Delete permanently"
+                  title={t("trash.deletePermanently")}
                   danger
-                  onClick={() =>
-                    setConfirm({
-                      ids: [page.id],
-                      title: "Delete permanently?",
-                      text: `"${page.title || "Untitled"}" and everything inside it will be deleted${forWhom}. This cannot be undone.`,
-                    })
-                  }
+                  onClick={() => setConfirm({ ids: [page.id], page })}
                 >
-                  <Trash2 className="size-3.5" /> Delete
+                  <Trash2 className="size-3.5" /> {t("common.delete")}
                 </RowButton>
               </ItemRow>
             );
           })}
         </ul>
       )}
-      <Dialog open={confirm !== null} onClose={() => setConfirm(null)} title={confirm?.title ?? ""}>
-        <p className="text-[13px] leading-relaxed text-muted">{confirm?.text}</p>
+      <Dialog open={confirm !== null} onClose={() => setConfirm(null)} title={t(confirm?.page ? "trash.deletePermanentlyTitle" : "trash.emptyConfirmTitle")}>
+        <p className="text-[13px] leading-relaxed text-muted">{confirmationText}</p>
         <div className="mt-5 flex justify-end gap-2">
-          <SecondaryButton onClick={() => setConfirm(null)}>Cancel</SecondaryButton>
+          <SecondaryButton onClick={() => setConfirm(null)}>{t("common.cancel")}</SecondaryButton>
           <PrimaryButton
             onClick={() => {
               const ids = confirm?.ids ?? [];
@@ -235,7 +242,7 @@ export function TrashPage() {
               deletePermanently(ids).catch((error: unknown) => console.error("Could not delete pages permanently", error));
             }}
           >
-            Delete permanently
+            {t("trash.deletePermanently")}
           </PrimaryButton>
         </div>
       </Dialog>

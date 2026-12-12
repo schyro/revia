@@ -11,6 +11,7 @@ import { AppearanceSettings } from "./AppearanceSettings";
 import { DesktopSettings } from "./DesktopSettings";
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { TeamspaceSettings } from "./TeamspaceSettings";
+import { useTranslation, type MessageKey } from "../../lib/i18n";
 
 export type AppSettingsTab = "appearance" | "desktop" | "account" | "teamspace" | "shortcuts" | "about";
 
@@ -24,13 +25,13 @@ export function openAppSettings(tab: AppSettingsTab = "appearance"): void {
   window.dispatchEvent(new CustomEvent<AppSettingsTab>(OPEN_EVENT, { detail: tab }));
 }
 
-const allTabs: { id: AppSettingsTab; label: string; Icon: LucideIcon }[] = [
-  { id: "appearance", label: "Appearance", Icon: Palette },
-  { id: "desktop", label: "Desktop", Icon: Monitor },
-  { id: "account", label: "Account and sync", Icon: Cloud },
-  { id: "teamspace", label: "Teamspace", Icon: Users },
-  { id: "shortcuts", label: "Shortcuts", Icon: Keyboard },
-  { id: "about", label: "About", Icon: Info },
+const allTabs: { id: AppSettingsTab; labelKey: MessageKey; Icon: LucideIcon }[] = [
+  { id: "appearance", labelKey: "settings.appearance.title", Icon: Palette },
+  { id: "desktop", labelKey: "settings.desktop.title", Icon: Monitor },
+  { id: "account", labelKey: "settings.account.title", Icon: Cloud },
+  { id: "teamspace", labelKey: "settings.teamspace.title", Icon: Users },
+  { id: "shortcuts", labelKey: "settings.shortcuts.title", Icon: Keyboard },
+  { id: "about", labelKey: "settings.about.title", Icon: Info },
 ];
 
 // Window and startup settings mean nothing in a plain browser.
@@ -41,6 +42,7 @@ const tabs = isTauri() ? allTabs : allTabs.filter((t) => t.id !== "desktop");
  * macOS). Not to be confused with a board view's settings panel. Mount once.
  */
 export function AppSettings() {
+  const t = useTranslation();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<AppSettingsTab>("appearance");
   const [signingIn, setSigningIn] = useState(false);
@@ -81,11 +83,11 @@ export function AppSettings() {
 
   return (
     <>
-      <Modal open={open} onClose={() => setOpen(false)} label="Settings" width={920}>
+      <Modal open={open} onClose={() => setOpen(false)} label={t("settings.title")} width={920}>
         <div className="flex h-[min(80vh,760px)] max-h-[calc(100vh-48px)]">
-          <nav className="flex w-44 shrink-0 flex-col gap-0.5 border-r border-line bg-surface p-2.5 sm:w-52" aria-label="Settings sections">
-            <div className="px-2.5 pt-2 pb-2.5 text-[12px] font-semibold tracking-wider text-faint uppercase">Settings</div>
-            {tabs.map(({ id, label, Icon }) => (
+          <nav className="flex w-44 shrink-0 flex-col gap-0.5 border-r border-line bg-surface p-2.5 sm:w-52" aria-label={t("settings.sections")}>
+            <div className="px-2.5 pt-2 pb-2.5 text-[12px] font-semibold tracking-wider text-faint uppercase">{t("settings.title")}</div>
+            {tabs.map(({ id, labelKey, Icon }) => (
               <button
                 key={id}
                 type="button"
@@ -96,7 +98,7 @@ export function AppSettings() {
                 }`}
               >
                 <Icon className="size-4" />
-                {label}
+                {t(labelKey)}
               </button>
             ))}
           </nav>

@@ -1,3 +1,5 @@
+import { translate } from "../i18n";
+
 /**
  * Opens the print dialog for a standalone HTML document, so the user can save it as a PDF.
  * The document renders in a sandboxed frame without scripts; the frame is removed after
@@ -14,7 +16,7 @@ export function printHtml(html: string): Promise<void> {
       const view = frame.contentWindow;
       if (!view) {
         frame.remove();
-        reject(new Error("The print frame did not load"));
+        reject(new Error(translate("transfer.printLoadFailed")));
         return;
       }
       // Images may still be loading; give them a moment before the print snapshot.

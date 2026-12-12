@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type * as Y from "yjs";
 import type YProvider from "y-partyserver/provider";
-import { CollaborationExtension } from "@blocknote/core/yjs";
-import { FilePanelController, useCreateBlockNote } from "@blocknote/react";
+import { PlaceholderExtension } from "@blocknote/core/extensions";
+import { CollaborationExtension, YCursorExtension } from "@blocknote/core/yjs";
+import { BlockNoteContext, FilePanelController, useCreateBlockNote, type BlockNoteContextValue } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import { syncTarget, waitForSync } from "../lib/docs";
@@ -15,6 +16,7 @@ import { LocalImagePanel } from "./editor/LocalImagePanel";
 import { MentionMenu } from "./editor/MentionMenu";
 import { SlashMenu } from "./editor/SlashMenu";
 import { editorSchema } from "./editor/schema";
+import { translate, useEditorDictionary, useTranslation } from "../lib/i18n";
 
 export type EditorHandle = {
   focus(): void;
@@ -37,6 +39,7 @@ const OFFLINE_WAIT_MS = 4000;
  * after a short wait when offline).
  */
 export function Editor({ doc, provider, ref }: Props) {
+  const t = useTranslation();
   const inTeamspace = useSession((s) => s.activeRepoId !== null);
   const [force, setForce] = useState(false);
   const ready = useSafeToMount(doc, provider ?? null);
@@ -47,14 +50,14 @@ export function Editor({ doc, provider, ref }: Props) {
   if (inTeamspace && !provider && empty && !force) {
     return (
       <div className="rounded-card border border-dashed border-line-strong p-4 text-[13px] text-muted">
-        This page has not been loaded from the teamspace on this device yet. Sign in to load it.
+        {t("editor.offline.pageNotLoaded")}
         <button type="button" onClick={() => setForce(true)} className="ml-2 text-accent hover:underline">
-          Edit anyway
+          {t("editor.offline.editAnyway")}
         </button>
       </div>
     );
   }
-  if (!ready) return <p className="py-1 text-[15px] text-faint">Loading…</p>;
+  if (!ready) return <p className="py-1 text-[15px] text-faint">{t("common.loading")}</p>;
   return <BoundEditor doc={doc} provider={provider ?? null} local={!inTeamspace} ref={ref} />;
 }
 
@@ -75,6 +78,8 @@ function useSafeToMount(doc: Y.Doc, provider: YProvider | null): boolean {
 }
 
 function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YProvider | null; local: boolean; ref?: Ref<EditorHandle> }) {
+  const dictionary = useEditorDictionary();
+  const [editorContext, setEditorContext] = useState<BlockNoteContextValue>({});
   const theme = useThemeMode();
   const me = syncTarget()?.user;
   const [imageError, setImageError] = useState<string | null>(null);
@@ -83,20 +88,21 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
     try {
       return await saveLocalImage(file);
     } catch (error) {
-      setImageError(error instanceof Error && !(error instanceof DOMException) ? error.message : "Could not save the image on this device.");
+      setImageError(error instanceof Error && !(error instanceof DOMException) ? error.message : translate("editor.image.saveFailed"));
       throw error;
     }
   }, []);
   const editor = useCreateBlockNote(
     {
       schema: editorSchema,
+      dictionary: { ...dictionary },
       uploadFile: local ? storeImage : undefined,
       resolveFileUrl: (url) => resolveImageUrl(url, local),
       extensions: [
         capitalizeListItems,
         CollaborationExtension({
           fragment: doc.getXmlFragment("content"),
-          user: { name: me?.name ?? "You", color: me?.color ?? "#5b7cff" },
+          user: { name: me?.name ?? translate("common.you"), color: me?.color ?? "#5b7cff" },
           provider: provider ? { awareness: provider.awareness } : undefined,
           showCursorLabels: "activity",
         }),
@@ -104,6 +110,19 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
     },
     [doc, provider, local, storeImage],
   );
+
+  useLayoutEffect(() => {
+    if (editor.dictionary.placeholders === dictionary.placeholders) return;
+    // Keep the editor and its Yjs undo history. The placeholder extension reads its
+    // strings at creation, while the React controls read from the editor's dictionary.
+    Object.assign(editor.dictionary, dictionary);
+    editor.replaceExtension(PlaceholderExtension, PlaceholderExtension({ placeholders: dictionary.placeholders }));
+    if (provider && !me) {
+      editor.getExtension(YCursorExtension)?.updateUser({ name: translate("common.you"), color: "#5b7cff" });
+    }
+    // Notify controls consuming BlockNote context without remounting the editor view.
+    setEditorContext({});
+  }, [editor, dictionary, me, provider]);
 
   useImperativeHandle(
     ref,
@@ -141,11 +160,13 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
   return (
     <div className="revia-editor" ref={containerRef}>
       <EditorCaret getView={getView} containerRef={containerRef} />
-      <BlockNoteView editor={editor} theme={theme} slashMenu={false} filePanel={!local}>
-        {local && <FilePanelController filePanel={LocalImagePanel} />}
-        <MentionMenu editor={editor} />
-        <SlashMenu editor={editor} />
-      </BlockNoteView>
+      <BlockNoteContext.Provider value={editorContext}>
+        <BlockNoteView editor={editor} theme={theme} slashMenu={false} filePanel={!local}>
+          {local && <FilePanelController filePanel={LocalImagePanel} />}
+          <MentionMenu editor={editor} />
+          <SlashMenu editor={editor} />
+        </BlockNoteView>
+      </BlockNoteContext.Provider>
       {local && imageError && <p role="alert" className="px-2 py-1 text-[13px] text-red-500">{imageError}</p>}
     </div>
   );

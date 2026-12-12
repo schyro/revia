@@ -3,6 +3,7 @@ import { ArrowUpDown, Plus, X } from "lucide-react";
 import { TITLE_PROPERTY, updateView, type DatabaseView, type PropertyDefinition, type ViewSort } from "@revia/core";
 import { Popover } from "../ui/Popover";
 import { MiniSelect, ToolbarCount } from "./ViewFilterMenu";
+import { useTranslation } from "../../lib/i18n";
 
 export function ViewSortMenu({
   doc,
@@ -13,9 +14,10 @@ export function ViewSortMenu({
   view: DatabaseView;
   properties: PropertyDefinition[];
 }) {
+  const t = useTranslation();
   const targets = [
-    { id: TITLE_PROPERTY, name: "Title" },
-    ...properties.map((p) => ({ id: p.id, name: p.name || "Untitled" })),
+    { id: TITLE_PROPERTY, name: t("common.title") },
+    ...properties.map((p) => ({ id: p.id, name: p.name || t("common.untitled") })),
   ];
   const write = (sorts: ViewSort[]) => updateView(doc, view.id, { sorts });
   const patch = (index: number, change: Partial<ViewSort>) =>
@@ -31,25 +33,25 @@ export function ViewSortMenu({
     <Popover
       placement="bottom-end"
       trigger={(props) => (
-        <ToolbarCount label="Sort" count={view.sorts.length} icon={<ArrowUpDown className="size-3.5" />} props={props} />
+        <ToolbarCount label={t("database.sort.title")} count={view.sorts.length} icon={<ArrowUpDown className="size-3.5" />} props={props} />
       )}
     >
       {() => (
         <div className="w-[340px] p-1">
           {view.sorts.length === 0 && (
-            <p className="px-2 py-1.5 text-[12.5px] text-faint">No sorts. Rows follow their manual order.</p>
+            <p className="px-2 py-1.5 text-[12.5px] text-faint">{t("database.sort.empty")}</p>
           )}
           {view.sorts.map((sort, index) => {
             const known = targets.some((t) => t.id === sort.propertyId);
             return (
               <div key={index} className="mb-1 flex items-center gap-1.5">
                 <MiniSelect
-                  label="Sort property"
+                  label={t("database.sort.property")}
                   className="flex-1"
                   value={known ? sort.propertyId : ""}
                   onChange={(id) => patch(index, { propertyId: id })}
                 >
-                  {!known && <option value="">Deleted property</option>}
+                  {!known && <option value="">{t("database.property.deleted")}</option>}
                   {targets.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
@@ -57,17 +59,17 @@ export function ViewSortMenu({
                   ))}
                 </MiniSelect>
                 <MiniSelect
-                  label="Sort direction"
+                  label={t("database.sort.direction")}
                   value={sort.direction}
                   onChange={(direction) => patch(index, { direction: direction === "desc" ? "desc" : "asc" })}
                 >
-                  <option value="asc">Ascending</option>
-                  <option value="desc">Descending</option>
+                  <option value="asc">{t("database.sort.ascending")}</option>
+                  <option value="desc">{t("database.sort.descending")}</option>
                 </MiniSelect>
                 <button
                   type="button"
-                  title="Remove sort"
-                  aria-label="Remove sort"
+                  title={t("database.sort.remove")}
+                  aria-label={t("database.sort.remove")}
                   onClick={() => write(view.sorts.filter((_, i) => i !== index))}
                   className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-danger"
                 >
@@ -81,7 +83,7 @@ export function ViewSortMenu({
             onClick={add}
             className="flex w-full items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-left text-[13px] text-muted hover:bg-hover hover:text-fg"
           >
-            <Plus className="size-3.5" /> Add sort
+            <Plus className="size-3.5" /> {t("database.sort.add")}
           </button>
         </div>
       )}

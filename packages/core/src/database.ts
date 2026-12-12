@@ -101,27 +101,45 @@ function lastRowRank(doc: Y.Doc, excludeId?: string): string | null {
 // ---------------------------------------------------------------------------
 // Initialisation
 
+const databaseSeedLabels = {
+  status: "Status",
+  todo: "To do",
+  inProgress: "In progress",
+  done: "Done",
+  priority: "Priority",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+  tags: "Tags",
+  due: "Due",
+  board: "Board",
+  table: "Table",
+};
+
 /** Seeds a new database doc. Does nothing when the doc already has a property or a view. */
-export function initDatabase(doc: Y.Doc, opts: { template: "kanban" | "empty" }): void {
+export function initDatabase(
+  doc: Y.Doc,
+  opts: { template: "kanban" | "empty"; labels?: Partial<typeof databaseSeedLabels> },
+): void {
   if (propertiesMap(doc).size > 0 || viewsMap(doc).size > 0) return;
+  const labels = { ...databaseSeedLabels, ...opts.labels };
   doc.transact(() => {
     if (opts.template === "kanban") {
-      const status = addProperty(doc, { name: "Status", type: "status" });
-      addOption(doc, status, { name: "To do", color: "gray" });
-      addOption(doc, status, { name: "In progress", color: "blue" });
-      const done = addOption(doc, status, { name: "Done", color: "green" });
+      const status = addProperty(doc, { name: labels.status, type: "status" });
+      addOption(doc, status, { name: labels.todo, color: "gray" });
+      addOption(doc, status, { name: labels.inProgress, color: "blue" });
+      const done = addOption(doc, status, { name: labels.done, color: "green" });
       updateOption(doc, status, done, { complete: true });
-      const priority = addProperty(doc, { name: "Priority", type: "select" });
-      addOption(doc, priority, { name: "High", color: "red" });
-      addOption(doc, priority, { name: "Medium", color: "yellow" });
-      addOption(doc, priority, { name: "Low", color: "green" });
-      addProperty(doc, { name: "Tags", type: "multiSelect" });
-      addProperty(doc, { name: "Due", type: "date" });
-      addView(doc, { name: "Board", type: "board", groupBy: status });
-      addView(doc, { name: "Table", type: "table" });
-    } else {
-      addView(doc, { name: "Table", type: "table" });
+      const priority = addProperty(doc, { name: labels.priority, type: "select" });
+      addOption(doc, priority, { name: labels.high, color: "red" });
+      addOption(doc, priority, { name: labels.medium, color: "yellow" });
+      addOption(doc, priority, { name: labels.low, color: "green" });
+      addProperty(doc, { name: labels.tags, type: "multiSelect" });
+      const due = addProperty(doc, { name: labels.due, type: "date" });
+      if (readDatabaseSettings(doc).dueProperty === undefined) setDueProperty(doc, due);
+      addView(doc, { name: labels.board, type: "board", groupBy: status });
     }
+    addView(doc, { name: labels.table, type: "table" });
   });
 }
 

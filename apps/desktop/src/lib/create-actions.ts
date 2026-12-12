@@ -8,9 +8,11 @@ import { instantiate } from "./templates";
 import { setExpanded } from "./tree-expanded";
 import { undoableTree } from "./undo";
 import { workspaceDoc } from "./workspace";
+import { useTranslation } from "./i18n";
 
 /** Creating top-level pages, boards and folders, shared by the sidebar and Home. */
 export function useCreateActions() {
+  const t = useTranslation();
   const navigate = useNavigate();
   const open = (id: string) => void navigate({ to: "/p/$pageId", params: { pageId: id } });
 
@@ -21,7 +23,7 @@ export function useCreateActions() {
     newFolder: () => {
       const id = markCreated(
         undoableTree(() =>
-          createPage(workspaceDoc, { title: "New folder", parentId: null, kind: "page", folder: true, createdBy: currentUserId() }),
+          createPage(workspaceDoc, { title: t("pages.newFolder"), parentId: null, kind: "page", folder: true, createdBy: currentUserId() }),
         ),
       );
       setExpanded(id, true);

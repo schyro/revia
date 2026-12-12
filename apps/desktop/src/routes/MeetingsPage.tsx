@@ -5,16 +5,19 @@ import { meetingsByDay, type Meeting } from "@revia/core";
 import { formatMeetingTime, NewMeetingDialog } from "../components/meetings/MeetingFields";
 import { windowControlsInset } from "../components/WindowControls";
 import { OnlineAvatars, SyncBadge } from "../components/SyncBadge";
-import { dateKeyOf, monthGrid, todayParts, WEEKDAYS } from "../lib/dates";
+import { dateKeyOf, formatDateKey, monthGrid, todayParts, weekdayLabelKeys } from "../lib/dates";
 import { useGrowIn } from "../lib/motion";
 import { currentUserId } from "../lib/session";
 import { usePages } from "../lib/workspace";
+import { useLocale, useTranslation } from "../lib/i18n";
 
 /** Chips a day cell shows before collapsing the rest into "+N more". */
 const VISIBLE_PER_DAY = 3;
 
 /** Month calendar of the teamspace's meetings; clicking a day creates one there. */
 export function MeetingsPage() {
+  const t = useTranslation();
+  const locale = useLocale();
   const pages = usePages();
   const [view, setView] = useState(() => {
     const t = todayParts();
@@ -27,7 +30,7 @@ export function MeetingsPage() {
   const byDay = meetingsByDay(pages, cells[0]!.key, cells[cells.length - 1]!.key);
   const todayKey = dateKeyOf(new Date());
   const me = currentUserId();
-  const label = new Date(view.year, view.month, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const label = new Date(view.year, view.month, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
 
   const shift = (delta: number) => {
     const d = new Date(view.year, view.month + delta, 1);
@@ -45,7 +48,7 @@ export function MeetingsPage() {
         data-tauri-drag-region
         className={`flex h-12 shrink-0 items-center gap-2 border-b border-line px-8 text-[13px] ${windowControlsInset}`}
       >
-        <span data-tauri-drag-region className="font-medium">Meetings</span>
+        <span data-tauri-drag-region className="font-medium">{t("navigation.meetings")}</span>
         <span data-tauri-drag-region className="flex-1 self-stretch" />
         <OnlineAvatars />
         <SyncBadge />
@@ -56,7 +59,7 @@ export function MeetingsPage() {
           <h1 className="min-w-44 text-xl font-semibold tracking-tight">{label}</h1>
           <button
             type="button"
-            aria-label="Previous month"
+            aria-label={t("dates.previousMonth")}
             onClick={() => shift(-1)}
             className="grid size-7 place-items-center rounded-control text-muted hover:bg-hover hover:text-fg"
           >
@@ -64,7 +67,7 @@ export function MeetingsPage() {
           </button>
           <button
             type="button"
-            aria-label="Next month"
+            aria-label={t("dates.nextMonth")}
             onClick={() => shift(1)}
             className="grid size-7 place-items-center rounded-control text-muted hover:bg-hover hover:text-fg"
           >
@@ -75,7 +78,7 @@ export function MeetingsPage() {
             onClick={goToday}
             className="rounded-control border border-line px-2.5 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg"
           >
-            Today
+            {t("dates.today")}
           </button>
           <span className="flex-1" />
           <button
@@ -83,14 +86,14 @@ export function MeetingsPage() {
             onClick={() => setCreating(todayKey)}
             className="flex items-center gap-1.5 rounded-control px-2.5 py-1 text-[13px] text-muted hover:bg-hover hover:text-fg"
           >
-            <Plus className="size-4" /> New meeting
+            <Plus className="size-4" /> {t("meetings.new")}
           </button>
         </div>
 
         <div className="grid grid-cols-7 border-b border-line">
-          {WEEKDAYS.map((w) => (
-            <div key={w} className="px-2 pb-1.5 text-[11px] font-semibold tracking-wider text-faint uppercase">
-              {w}
+          {weekdayLabelKeys.map((key) => (
+            <div key={key} className="px-2 pb-1.5 text-[11px] font-semibold tracking-wider text-faint uppercase">
+              {t(key)}
             </div>
           ))}
         </div>
@@ -106,7 +109,9 @@ export function MeetingsPage() {
                 key={cell.key}
                 role="button"
                 tabIndex={0}
-                aria-label={`New meeting on ${cell.key}`}
+                aria-label={t("meetings.newOnDate", {
+                  date: formatDateKey(cell.key, locale, { dateStyle: "long" }),
+                })}
                 onClick={() => setCreating(cell.key)}
                 onKeyDown={(e) => {
                   if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
@@ -140,7 +145,7 @@ export function MeetingsPage() {
                     }}
                     className="rounded-[6px] px-1.5 py-0.5 text-left text-[11.5px] text-muted hover:bg-hover hover:text-fg"
                   >
-                    +{hiddenCount} more
+                    {t("meetings.moreCount", { count: hiddenCount })}
                   </button>
                 )}
               </div>
@@ -156,6 +161,7 @@ export function MeetingsPage() {
 
 /** One meeting in a day cell; `mine` highlights meetings the user takes part in. */
 function MeetingChip({ entry, mine }: { entry: Meeting; mine: boolean }) {
+  const t = useTranslation();
   const ref = useRef<HTMLAnchorElement>(null);
   useGrowIn(entry.page.id, ref);
   const { page, meeting } = entry;
@@ -166,13 +172,13 @@ function MeetingChip({ entry, mine }: { entry: Meeting; mine: boolean }) {
       params={{ pageId: page.id }}
       data-motion-item={page.id}
       onClick={(e) => e.stopPropagation()}
-      title={`${page.title || "Untitled"} · ${formatMeetingTime(meeting)}${meeting.description ? `\n${meeting.description}` : ""}`}
+      title={`${page.title || t("common.untitled")} · ${formatMeetingTime(meeting)}${meeting.description ? `\n${meeting.description}` : ""}`}
       className={`flex min-w-0 shrink-0 items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[12px] ${
         mine ? "bg-accent/15 text-fg hover:bg-accent/25" : "bg-panel-2 text-muted hover:text-fg"
       }`}
     >
-      <span className="shrink-0 tabular-nums text-faint">{meeting.start ?? "All day"}</span>
-      <span className="min-w-0 flex-1 truncate font-medium">{page.title || "Untitled"}</span>
+      <span className="shrink-0 tabular-nums text-faint">{meeting.start ?? t("meetings.allDay")}</span>
+      <span className="min-w-0 flex-1 truncate font-medium">{page.title || t("common.untitled")}</span>
     </Link>
   );
 }

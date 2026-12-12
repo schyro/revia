@@ -10,6 +10,7 @@ import {
   User,
 } from "lucide-react";
 import type { PropertyType } from "@revia/core";
+import { getLocale, type MessageKey } from "../../lib/i18n";
 
 /** Hex per option color name; chips tint these so they work in both themes. */
 const optionHex: Record<string, string> = {
@@ -36,16 +37,16 @@ export function nextOptionColor(count: number): string {
   return newOptionColors[count % newOptionColors.length]!;
 }
 
-export const propertyTypeMeta: Record<PropertyType, { label: string; Icon: typeof Type }> = {
-  text: { label: "Text", Icon: Type },
-  number: { label: "Number", Icon: Hash },
-  select: { label: "Select", Icon: CircleChevronDown },
-  multiSelect: { label: "Multi-select", Icon: Tags },
-  status: { label: "Status", Icon: CircleDashed },
-  date: { label: "Date", Icon: Calendar },
-  person: { label: "Person", Icon: User },
-  checkbox: { label: "Checkbox", Icon: SquareCheck },
-  url: { label: "URL", Icon: Link },
+export const propertyTypeMeta: Record<PropertyType, { labelKey: MessageKey; Icon: typeof Type }> = {
+  text: { labelKey: "database.propertyType.text", Icon: Type },
+  number: { labelKey: "database.propertyType.number", Icon: Hash },
+  select: { labelKey: "database.propertyType.select", Icon: CircleChevronDown },
+  multiSelect: { labelKey: "database.propertyType.multiSelect", Icon: Tags },
+  status: { labelKey: "database.propertyType.status", Icon: CircleDashed },
+  date: { labelKey: "common.date", Icon: Calendar },
+  person: { labelKey: "database.propertyType.person", Icon: User },
+  checkbox: { labelKey: "database.propertyType.checkbox", Icon: SquareCheck },
+  url: { labelKey: "database.propertyType.url", Icon: Link },
 };
 
 /** Types offered in the UI. Person needs a teamspace (its members come from the data repo). */
@@ -56,10 +57,10 @@ export function selectableTypes(inTeamspace: boolean): PropertyType[] {
 
 export const isOptionType = (type: PropertyType) => type === "select" || type === "multiSelect" || type === "status";
 
-export function formatDate(value: string): string {
+export function formatDate(value: string, locale = getLocale()): string {
   const [y, m, d] = value.split("-").map(Number);
   if (!y || !m || !d) return value;
   const date = new Date(y, m - 1, d);
   const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
+  return date.toLocaleDateString(locale, { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
 }

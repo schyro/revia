@@ -19,8 +19,10 @@ import { usePageDoc } from "../lib/page-doc";
 import { windowControlsInset } from "../components/WindowControls";
 import { databaseScope, TREE_SCOPE, undoable, undoableTree } from "../lib/undo";
 import { ancestorsOf, usePage, usePages, workspaceDoc } from "../lib/workspace";
+import { useTranslation } from "../lib/i18n";
 
 export function PagePage() {
+  const t = useTranslation();
   const { pageId } = useParams({ from: "/p/$pageId" });
   const pages = usePages();
   const page = usePage(pageId);
@@ -29,9 +31,9 @@ export function PagePage() {
     return (
       <div className="grid flex-1 place-items-center text-sm text-muted">
         <div className="text-center">
-          <p>This page does not exist, was archived, or is in the Trash.</p>
+          <p>{t("pages.unavailable")}</p>
           <Link to="/" className="mt-2 inline-block text-accent hover:underline">
-            Back to Home
+            {t("navigation.backToHome")}
           </Link>
         </div>
       </div>
@@ -48,7 +50,7 @@ export function PagePage() {
         {page.meeting && (
           <span className="flex items-center gap-1">
             <Link to="/meetings" className="text-muted hover:text-fg">
-              Meetings
+              {t("navigation.meetings")}
             </Link>
             <ChevronRight className="size-3.5 text-faint" />
           </span>
@@ -56,22 +58,22 @@ export function PagePage() {
         {trail.map((ancestor) => (
           <span key={ancestor.id} className="flex items-center gap-1">
             <Link to="/p/$pageId" params={{ pageId: ancestor.id }} className="max-w-40 truncate text-muted hover:text-fg">
-              {ancestor.title || "Untitled"}
+              {ancestor.title || t("common.untitled")}
             </Link>
             <ChevronRight className="size-3.5 text-faint" />
           </span>
         ))}
-        <span data-tauri-drag-region className="max-w-60 truncate font-medium">{page.title || "Untitled"}</span>
+        <span data-tauri-drag-region className="max-w-60 truncate font-medium">{page.title || t("common.untitled")}</span>
         {page.isTemplate && (
           <>
-            <span className="ml-2 rounded-full border border-line-strong px-2 py-0.5 text-[11px] text-faint">Template</span>
+            <span className="ml-2 rounded-full border border-line-strong px-2 py-0.5 text-[11px] text-faint">{t("templates.template")}</span>
             {parent?.kind === "database" ? (
               <Link to="/p/$pageId" params={{ pageId: parent.id }} className="ml-2 max-w-48 truncate text-[12px] text-muted hover:text-fg">
-                Back to {parent.title || "Untitled"}
+                {t("navigation.backToPage", { name: parent.title || t("common.untitled") })}
               </Link>
             ) : (
               <Link to="/" className="ml-2 text-[12px] text-muted hover:text-fg">
-                Back to Home
+                {t("navigation.backToHome")}
               </Link>
             )}
           </>
@@ -103,6 +105,7 @@ export function PagePage() {
 
 /** `databaseId` is set for a row, whose title edits belong to its database's undo history. */
 function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?: string | null; onEnter?: () => void }) {
+  const t = useTranslation();
   const rename = (title: string) =>
     undoable(databaseId ? databaseScope(databaseId) : TREE_SCOPE, [workspaceDoc], () => updatePage(workspaceDoc, page.id, { title }), {
       mergeKey: `title:${page.id}`,
@@ -122,7 +125,7 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
                 {...props}
                 className={`flex items-center gap-1.5 rounded-control px-2 py-1 -ml-2 text-[13px] text-faint hover:bg-hover hover:text-fg group-hover/title:opacity-100 focus-visible:opacity-100 ${open ? "opacity-100" : "opacity-0"}`}
               >
-                <SmilePlus className="size-4" /> Add icon
+                <SmilePlus className="size-4" /> {t("icons.add")}
               </button>
             )}
           >
@@ -135,7 +138,7 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
           <Popover
             className="p-0"
             trigger={(props) => (
-              <button type="button" {...props} aria-label="Change icon" className="-ml-1 shrink-0 rounded-control p-1 hover:bg-hover">
+              <button type="button" {...props} aria-label={t("icons.change")} className="-ml-1 shrink-0 rounded-control p-1 hover:bg-hover">
                 <PageIcon page={page} size={36} />
               </button>
             )}
@@ -155,8 +158,8 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
               onEnter?.();
             }
           }}
-          placeholder="Untitled"
-          aria-label="Page title"
+          placeholder={t("common.untitled")}
+          aria-label={t("pages.pageTitle")}
           className="min-w-0 flex-1 bg-transparent text-(length:--page-title) leading-tight font-bold tracking-tight outline-none placeholder:text-faint"
         />
       </div>
@@ -199,6 +202,7 @@ function RowProperties({ databaseId, rowId }: { databaseId: string; rowId: strin
 
 /** A folder has no content of its own; its page lists what it holds. */
 function FolderBody({ page, pages }: { page: PageMeta; pages: PageMeta[] }) {
+  const t = useTranslation();
   const navigate = useNavigate();
   const children = childrenOf(pages, page.id);
 
@@ -219,18 +223,18 @@ function FolderBody({ page, pages }: { page: PageMeta; pages: PageMeta[] }) {
               className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[14px] text-muted hover:bg-hover hover:text-fg"
             >
               <PageIcon page={child} className="text-muted" />
-              <span className="min-w-0 flex-1 truncate">{child.title || "Untitled"}</span>
+              <span className="min-w-0 flex-1 truncate">{child.title || t("common.untitled")}</span>
             </Link>
           </li>
         ))}
       </ul>
-      {children.length === 0 && <p className="px-2.5 py-1.5 text-[14px] text-faint">This folder is empty.</p>}
+      {children.length === 0 && <p className="px-2.5 py-1.5 text-[14px] text-faint">{t("pages.emptyFolderDescription")}</p>}
       <button
         type="button"
         onClick={addPage}
         className="mt-2 flex items-center gap-2 rounded-control px-2.5 py-1.5 text-[13.5px] text-faint hover:bg-hover hover:text-fg"
       >
-        <Plus className="size-4" /> New page
+        <Plus className="size-4" /> {t("pages.newPage")}
       </button>
     </div>
   );

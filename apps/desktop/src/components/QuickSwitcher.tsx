@@ -10,6 +10,8 @@ import { ancestorsOf, usePages } from "../lib/workspace";
 import { PageIcon } from "./PageIcon";
 import { CheckBox } from "./ui/CheckBox";
 import { MOTION, usePresence, type PresenceState } from "../lib/motion";
+import { useTranslation } from "../lib/i18n";
+import { Trans } from "./ui/Trans";
 
 const OPEN_EVENT = "revia:open-quick-switcher";
 const RECENT_SHOWN = 8;
@@ -65,6 +67,7 @@ export function QuickSwitcher() {
 }
 
 function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pages: PageMeta[]; focusTick: number; onClose: () => void }) {
+  const t = useTranslation();
   const navigate = useNavigate();
   const { refs, context } = useFloating({ open: state === "open", onOpenChange: (next) => !next && onClose() });
   const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "mousedown" }), useRole(context, { role: "dialog" })]);
@@ -154,7 +157,7 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
           <div
             ref={refs.setFloating}
             {...getFloatingProps({ onKeyDown })}
-            aria-label="Search pages"
+            aria-label={t("search.pages")}
             data-state={state}
             className="m-switcher relative flex h-fit max-h-[70vh] w-[640px] max-w-full flex-col overflow-hidden rounded-[14px] border border-line-strong bg-panel text-fg shadow-[0_30px_80px_-30px_rgba(0,0,0,0.7)]"
           >
@@ -167,7 +170,7 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
                   setQuery(e.target.value);
                   setActive(0);
                 }}
-                placeholder="Search pages and content"
+                placeholder={t("search.placeholder")}
                 spellCheck={false}
                 className="min-w-0 flex-1 bg-transparent text-[15px] !outline-none placeholder:text-faint"
               />
@@ -175,10 +178,10 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
 
             <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-1.5" style={{ maxHeight: "60vh" }}>
               {!trimmed && rows.length > 0 && (
-                <div className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold tracking-wider text-faint uppercase">Recent</div>
+                <div className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold tracking-wider text-faint uppercase">{t("search.recent")}</div>
               )}
-              {!trimmed && rows.length === 0 && <Empty>No recent pages yet. Type to search.</Empty>}
-              {trimmed && !loading && rows.length === 0 && <Empty>No results</Empty>}
+              {!trimmed && rows.length === 0 && <Empty>{t("search.noRecentPages")}</Empty>}
+              {trimmed && !loading && rows.length === 0 && <Empty>{t("search.noResults")}</Empty>}
               {rows.map((row, i) => (
                 <ResultRow
                   key={row.page.id}
@@ -194,12 +197,15 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
 
             <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2 text-[12px] text-faint">
               <span>
-                <Kbd>{"↑↓"}</Kbd> to move <span className="mx-1.5">&middot;</span> <Kbd>Enter</Kbd> to open{" "}
-                <span className="mx-1.5">&middot;</span> <Kbd>Esc</Kbd> to close
+                <Trans messageKey="search.shortcut.move" values={{ key: <Kbd>↑↓</Kbd> }} />
+                <span className="mx-1.5">&middot;</span>
+                <Trans messageKey="search.shortcut.open" values={{ key: <Kbd>Enter</Kbd> }} />
+                <span className="mx-1.5">&middot;</span>
+                <Trans messageKey="search.shortcut.close" values={{ key: <Kbd>Esc</Kbd> }} />
               </span>
               <label className="flex cursor-pointer items-center gap-1.5 select-none hover:text-muted">
                 <CheckBox checked={includeArchived} onClick={() => setIncludeArchived(!includeArchived)} />
-                Include archived
+                {t("search.includeArchived")}
               </label>
             </div>
           </div>
@@ -232,13 +238,14 @@ function ResultRow({
   onHover: () => void;
   onOpen: () => void;
 }) {
+  const t = useTranslation();
   const { page, snippet } = row;
   const crumbs = useMemo(
     () =>
       ancestorsOf(all, page)
-        .map((p) => p.title || "Untitled")
+        .map((p) => p.title || t("common.untitled"))
         .join(" / "),
-    [all, page],
+    [all, page, t],
   );
 
   return (
@@ -255,9 +262,9 @@ function ResultRow({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="truncate text-[13.5px]">{page.title || "Untitled"}</span>
+          <span className="truncate text-[13.5px]">{page.title || t("common.untitled")}</span>
           {page.archived && (
-            <span className="shrink-0 rounded-sm border border-line px-1 text-[10.5px] text-faint uppercase">Archived</span>
+            <span className="shrink-0 rounded-sm border border-line px-1 text-[10.5px] text-faint uppercase">{t("search.archived")}</span>
           )}
           {crumbs && <span className="min-w-0 truncate text-[12px] text-faint">{crumbs}</span>}
         </div>

@@ -7,6 +7,7 @@ import { currentUserId, useSession } from "../../lib/session";
 import { useMembers } from "../../lib/members";
 import { usePages } from "../../lib/workspace";
 import type { editorSchema } from "./schema";
+import { useTranslation } from "../../lib/i18n";
 
 type MentionEditor = typeof editorSchema.BlockNoteEditor;
 
@@ -14,13 +15,14 @@ type MentionEditor = typeof editorSchema.BlockNoteEditor;
  * A suggestion item with its own React key. BlockNote's default menu keys items by
  * title, so two pages with the same title ("Untitled") collide and leave a stale row.
  */
-type MentionItem = { key: string; title: string; group: "People" | "Pages"; icon: ReactNode; onItemClick: () => void };
+type MentionItem = { key: string; title: string; group: "common.people" | "navigation.pages"; icon: ReactNode; onItemClick: () => void };
 
 const MAX_PEOPLE = 6;
 const MAX_PAGES = 8;
 
 /** The `@` suggestion menu: people of the active teamspace first, then pages. */
 export function MentionMenu({ editor }: { editor: MentionEditor }) {
+  const t = useTranslation();
   const inTeamspace = useSession((s) => s.activeRepoId !== null);
   const members = useMembers();
   const pages = usePages();
@@ -44,7 +46,7 @@ export function MentionMenu({ editor }: { editor: MentionEditor }) {
             .map(({ m }): MentionItem => ({
               key: `person:${m.id}`,
               title: m.login,
-              group: "People",
+              group: "common.people",
               icon: m.avatarUrl ? <img src={m.avatarUrl} alt="" className="size-4 rounded-full" /> : <User className="size-4" />,
               onItemClick: () => insert("person", String(m.id)),
             }))
@@ -59,15 +61,15 @@ export function MentionMenu({ editor }: { editor: MentionEditor }) {
         .slice(0, MAX_PAGES)
         .map(({ p }): MentionItem => ({
           key: `page:${p.id}`,
-          title: p.title.trim() ? p.title : "Untitled",
-          group: "Pages",
+          title: p.title.trim() ? p.title : t("common.untitled"),
+          group: "navigation.pages",
           icon: <PageIcon page={p} size={16} />,
           onItemClick: () => insert("page", p.id),
         }));
 
       return [...people, ...pageItems];
     },
-    [editor, inTeamspace, members, pages],
+    [editor, inTeamspace, members, pages, t],
   );
 
   return (
@@ -81,6 +83,7 @@ export function MentionMenu({ editor }: { editor: MentionEditor }) {
 }
 
 function MentionList({ items, selectedIndex, onItemClick }: SuggestionMenuProps<MentionItem>) {
+  const t = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -88,7 +91,7 @@ function MentionList({ items, selectedIndex, onItemClick }: SuggestionMenuProps<
   }, [selectedIndex]);
 
   if (items.length === 0) {
-    return <div className="rounded-[12px] border border-line-strong bg-panel px-3 py-2 text-[13px] text-muted shadow-lg">No matches</div>;
+    return <div className="rounded-[12px] border border-line-strong bg-panel px-3 py-2 text-[13px] text-muted shadow-lg">{t("common.noMatches")}</div>;
   }
 
   return (
@@ -100,7 +103,7 @@ function MentionList({ items, selectedIndex, onItemClick }: SuggestionMenuProps<
       {items.map((item, index) => (
         <div key={item.key}>
           {item.group !== items[index - 1]?.group && (
-            <div className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider text-faint uppercase">{item.group}</div>
+            <div className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider text-faint uppercase">{t(item.group)}</div>
           )}
           <div
             role="option"

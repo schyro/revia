@@ -13,25 +13,28 @@ import {
   type ThemePreference,
 } from "../../lib/appearance";
 import { Segmented, SettingRow, SettingsHeading } from "./controls";
+import { languages, setLanguage, useLanguage, useLocale, useTranslation, type MessageKey } from "../../lib/i18n";
 
 const textSizes = [
-  { value: "small", label: "Small" },
-  { value: "default", label: "Default" },
-  { value: "large", label: "Large" },
-] as const satisfies readonly { value: TextSize; label: string }[];
+  { value: "small", labelKey: "settings.textSize.small" },
+  { value: "default", labelKey: "common.default" },
+  { value: "large", labelKey: "settings.textSize.large" },
+] as const satisfies readonly { value: TextSize; labelKey: MessageKey }[];
 
 const pageWidths = [
-  { value: "default", label: "Default" },
-  { value: "full", label: "Full width" },
-] as const satisfies readonly { value: PageWidth; label: string }[];
+  { value: "default", labelKey: "common.default" },
+  { value: "full", labelKey: "settings.pageWidth.full" },
+] as const satisfies readonly { value: PageWidth; labelKey: MessageKey }[];
 
 const motions = [
-  { value: "system", label: "System" },
-  { value: "reduced", label: "Reduced" },
-  { value: "full", label: "Full" },
-] as const satisfies readonly { value: MotionPreference; label: string }[];
+  { value: "system", labelKey: "settings.motion.system" },
+  { value: "reduced", labelKey: "settings.motion.reduced" },
+  { value: "full", labelKey: "settings.motion.full" },
+] as const satisfies readonly { value: MotionPreference; labelKey: MessageKey }[];
 
 export function AppearanceSettings() {
+  const t = useTranslation();
+  const language = useLanguage((s) => s.language);
   const theme = useAppearance((s) => s.theme);
   const textSize = useAppearance((s) => s.textSize);
   const setTextSize = useAppearance((s) => s.setTextSize);
@@ -42,58 +45,62 @@ export function AppearanceSettings() {
 
   return (
     <div>
-      <SettingsHeading>Appearance</SettingsHeading>
-      <p className="mt-1 text-[13.5px] text-muted">These settings apply to this device only.</p>
+      <SettingsHeading>{t("settings.appearance.title")}</SettingsHeading>
+      <p className="mt-1 text-[13.5px] text-muted">{t("settings.deviceOnly")}</p>
 
-      <div className="mt-5 text-[14.5px] text-fg">Theme</div>
-      <div role="radiogroup" aria-label="Theme" className="mt-2 grid grid-cols-3 gap-3">
-        <ThemeTile value="system" label="System" selected={theme === "system"} onSelect={changeTheme} />
-        {themes.map((t) => (
-          <ThemeTile key={t.id} value={t.id} label={t.name} selected={theme === t.id} onSelect={changeTheme} />
+      <div className="mt-5 text-[14.5px] text-fg">{t("settings.appearance.theme")}</div>
+      <div role="radiogroup" aria-label={t("settings.appearance.theme")} className="mt-2 grid grid-cols-3 gap-3">
+        <ThemeTile value="system" label={t("settings.theme.system")} selected={theme === "system"} onSelect={changeTheme} />
+        {themes.map(({ id, labelKey }) => (
+          <ThemeTile key={id} value={id} label={t(labelKey)} selected={theme === id} onSelect={changeTheme} />
         ))}
       </div>
-      <p className="mt-2 text-[13px] text-faint">System switches between Daylight and Midnight with your OS setting.</p>
+      <p className="mt-2 text-[13px] text-faint">{t("settings.theme.systemDescription")}</p>
 
       <div className="mt-4 divide-y divide-line border-t border-line">
+        <SettingRow label={t("settings.appearance.language")}>
+          <Segmented label={t("settings.appearance.language")} value={language} options={languages} onChange={setLanguage} />
+        </SettingRow>
         {isTauri() && (
-          <SettingRow label="App scale" description="Size of the whole app. Ctrl + and Ctrl − change it too, Ctrl 0 resets it.">
+          <SettingRow label={t("settings.appearance.scale")} description={t("settings.appearance.scaleDescription")}>
             <ScaleSlider />
           </SettingRow>
         )}
-        <SettingRow label="Text size" description="Page titles and text in the editor, on top of the app scale.">
-          <Segmented label="Text size" value={textSize} options={textSizes} onChange={setTextSize} />
+        <SettingRow label={t("settings.appearance.textSize")} description={t("settings.appearance.textSizeDescription")}>
+          <Segmented label={t("settings.appearance.textSize")} value={textSize} options={textSizes.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))} onChange={setTextSize} />
         </SettingRow>
-        <SettingRow label="Page width" description="Document pages. Boards always use the full width.">
-          <Segmented label="Page width" value={pageWidth} options={pageWidths} onChange={setPageWidth} />
+        <SettingRow label={t("settings.appearance.pageWidth")} description={t("settings.appearance.pageWidthDescription")}>
+          <Segmented label={t("settings.appearance.pageWidth")} value={pageWidth} options={pageWidths.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))} onChange={setPageWidth} />
         </SettingRow>
-        <SettingRow label="Motion" description="Reduced keeps short fades and drops movement. System follows Windows' animation setting.">
-          <Segmented label="Motion" value={motion} options={motions} onChange={setMotion} />
+        <SettingRow label={t("settings.appearance.motion")} description={t("settings.appearance.motionDescription")}>
+          <Segmented label={t("settings.appearance.motion")} value={motion} options={motions.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))} onChange={setMotion} />
         </SettingRow>
       </div>
     </div>
   );
 }
 
-const percent = (scale: number) => `${Math.round(scale * 100)}%`;
-
 /**
  * Picks the app scale. The zoom is applied when the drag or key press ends, not while
  * dragging: zooming resizes the slider under the pointer, which would make it jump.
  */
 function ScaleSlider() {
+  const t = useTranslation();
+  const locale = useLocale();
   const scale = useAppearance((s) => s.scale);
   const setScale = useAppearance((s) => s.setScale);
   const [draft, setDraft] = useState<number>(appScales.indexOf(scale));
   // Follows changes made elsewhere (Ctrl + / Ctrl −).
   useEffect(() => setDraft(appScales.indexOf(scale)), [scale]);
   const commit = () => setScale(appScales[draft]);
+  const percent = appScales[draft].toLocaleString(locale, { style: "percent" });
 
   return (
     <div className="flex items-center gap-3">
       <input
         type="range"
-        aria-label="App scale"
-        aria-valuetext={percent(appScales[draft])}
+        aria-label={t("settings.appearance.scale")}
+        aria-valuetext={percent}
         min={0}
         max={appScales.length - 1}
         step={1}
@@ -104,7 +111,7 @@ function ScaleSlider() {
         onBlur={commit}
         className="w-36 accent-[var(--accent)]"
       />
-      <span className="w-10 text-right text-[13.5px] text-muted tabular-nums">{percent(appScales[draft])}</span>
+      <span className="w-10 text-right text-[13.5px] text-muted tabular-nums">{percent}</span>
     </div>
   );
 }

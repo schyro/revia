@@ -8,6 +8,7 @@ import { PageIcon } from "../PageIcon";
 import { Avatar } from "../SyncBadge";
 import { colorHex, formatDate } from "./meta";
 import { ValueView } from "./PropertyValue";
+import { useTranslation } from "../../lib/i18n";
 
 export function BoardCard({
   row,
@@ -26,6 +27,7 @@ export function BoardCard({
   titleEditor?: ReactNode;
   onTitleDoubleClick?: () => void;
 }) {
+  const t = useTranslation();
   const chips: ReactNode[] = [];
   const metadata: ReactNode[] = [];
   const people = new Set<string>();
@@ -60,7 +62,7 @@ export function BoardCard({
         <PageIcon page={row.page} size={16} fallback={false} className="mt-px" />
         {titleEditor ?? (
           <span className={`min-w-0 flex-1 wrap-anywhere ${row.page.title ? "" : "text-faint"}`} onDoubleClick={onTitleDoubleClick}>
-            {row.page.title || "Untitled"}
+            {row.page.title || t("common.untitled")}
           </span>
         )}
         {cardStyle === "compact" && !titleEditor && peopleView}
@@ -78,6 +80,7 @@ export function BoardCard({
 }
 
 function CardPeople({ ids, cardStyle }: { ids: string[]; cardStyle: BoardCardStyle }) {
+  const t = useTranslation();
   const members = useMembers();
   const people = ids.map((id) => ({ id, ...memberAvatar(members, id) }));
   const names = people.map((p) => p.login).join(", ");
@@ -89,7 +92,7 @@ function CardPeople({ ids, cardStyle }: { ids: string[]; cardStyle: BoardCardSty
   return (
     <span
       role="group"
-      aria-label={`Assigned to ${names}`}
+      aria-label={t("database.card.assignees", { people: names })}
       title={names}
       className={`inline-flex max-w-full min-w-0 items-center gap-1.5 ${
         compact ? "ml-auto shrink-0 self-center" : edge ? "rounded-full bg-accent/10 py-0.5 pr-2 pl-0.5 text-fg" : "text-muted"

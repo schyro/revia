@@ -45,8 +45,10 @@ import { RenameInput } from "../PageTree";
 import { Avatar } from "../SyncBadge";
 import { BoardCard } from "./BoardCard";
 import { CardMenu } from "./CardMenu";
+import { useDragAccessibility } from "./drag-accessibility";
 import { colorHex, isOptionType } from "./meta";
 import { OptionEditMenu } from "./OptionEditMenu";
+import { useTranslation } from "../../lib/i18n";
 
 const NONE = "__none";
 const columnKey = (optionId: string) => `col:${optionId}`;
@@ -109,6 +111,8 @@ export function BoardView({
   rows: Row[];
   onOpen: (rowId: string) => void;
 }) {
+  const t = useTranslation();
+  const dragAccessibility = useDragAccessibility();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -126,7 +130,7 @@ export function BoardView({
     return (
       <div className="grid place-items-center rounded-card border border-dashed border-line-strong p-10 text-center text-sm text-muted">
         <div>
-          <p>Choose a select or status property to group cards by.</p>
+          <p>{t("database.board.chooseGrouping")}</p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {candidates.map((p) => (
               <button
@@ -138,7 +142,7 @@ export function BoardView({
                 {p.name}
               </button>
             ))}
-            {candidates.length === 0 && <span className="text-faint">Add a Select or Status property first.</span>}
+            {candidates.length === 0 && <span className="text-faint">{t("database.board.groupingRequired")}</span>}
           </div>
         </div>
       </div>
@@ -150,7 +154,7 @@ export function BoardView({
   const noneRows = rows.filter((row) => valueOf(row) === undefined);
   const columns: Column[] = [
     ...(noneRows.length > 0 || options.length === 0
-      ? [{ key: columnKey(NONE), option: undefined, name: `No ${groupBy.name}`, color: "gray", rows: noneRows }]
+      ? [{ key: columnKey(NONE), option: undefined, name: t("database.property.noValue", { name: groupBy.name }), color: "gray", rows: noneRows }]
       : []),
     ...options.map((o) => ({ key: columnKey(o.id), option: o, name: o.name, color: o.color, rows: rows.filter((r) => valueOf(r) === o.id) })),
   ];
@@ -246,8 +250,9 @@ export function BoardView({
 
   return (
     <>
-      {view.sorts.length > 0 && <p className="mb-2 text-[12px] text-faint">Sorted: drag to reorder is off within columns.</p>}
+      {view.sorts.length > 0 && <p className="mb-2 text-[12px] text-faint">{t("database.board.sortedColumns")}</p>}
       <DndContext
+        accessibility={dragAccessibility}
         sensors={sensors}
         collisionDetection={(args) => {
           if (args.pointerCoordinates) pointer.current = args.pointerCoordinates;
@@ -395,10 +400,12 @@ function SortableColumn({
 }) {
   const menuHandle = useRef<PopoverHandle>(null);
   const reduced = useReducedMotion();
+  const t = useTranslation();
   const [renaming, setRenaming] = useState(false);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: column.key,
     data: { type: "column" },
+    attributes: { roleDescription: t("database.drag.sortable") },
     disabled: renaming,
     transition: reduced ? null : { duration: MOTION.slow, easing: MOTION.easeOut },
   });
@@ -465,6 +472,7 @@ function ColumnShell({
   onTitleDoubleClick?: () => void;
   children: ReactNode;
 }) {
+  const t = useTranslation();
   return (
     <section
       ref={nodeRef}
@@ -484,13 +492,13 @@ function ColumnShell({
         <span
           ref={handle?.ref}
           {...handle?.props}
-          title={handle ? "Drag to reorder" : undefined}
+          title={handle ? t("database.drag.instructions") : undefined}
           className={`flex min-w-0 flex-1 items-center gap-2 self-stretch ${handle ? "cursor-grab active:cursor-grabbing" : ""}`}
         >
           <span className="size-2 shrink-0 rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" />
           {titleEditor ?? (
             <span className="truncate" onDoubleClick={onTitleDoubleClick}>
-              {column.name || "Untitled"}
+              {column.name || t("common.untitled")}
             </span>
           )}
           <span className="text-xs font-medium text-faint">{count}</span>
@@ -500,8 +508,8 @@ function ColumnShell({
           <button
             type="button"
             onClick={onAdd}
-            title="New card"
-            aria-label={`New card in ${column.name}`}
+            title={t("database.card.new")}
+            aria-label={t("database.card.newInColumn", { name: column.name })}
             className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
           >
             <Plus className="size-4" />
@@ -514,7 +522,7 @@ function ColumnShell({
         onClick={onAdd}
         className="flex items-center gap-1.5 rounded-[10px] px-2 py-1.5 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
       >
-        <Plus className="size-3.5" /> New
+        <Plus className="size-3.5" /> {t("common.new")}
       </button>
     </section>
   );
@@ -534,6 +542,7 @@ function ColumnMenu({
   property: PropertyDefinition;
   option: SelectOption;
 }) {
+  const t = useTranslation();
   return (
     <Popover
       handleRef={handleRef}
@@ -541,8 +550,8 @@ function ColumnMenu({
         <button
           type="button"
           {...props}
-          title={`Edit ${property.type === "status" ? "status" : "option"}`}
-          aria-label={`Edit ${option.name || "Untitled"}`}
+          title={t(property.type === "status" ? "database.status.edit" : "database.option.edit")}
+          aria-label={t("common.editNamed", { name: option.name || t("common.untitled") })}
           className={`grid size-6 place-items-center rounded-md text-faint group-hover/column:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
             open ? "bg-hover text-fg opacity-100" : "opacity-0"
           }`}
@@ -577,10 +586,12 @@ function SortableCard({
 }) {
   const [renaming, setRenaming] = useState(false);
   const menuHandle = useRef<PopoverHandle>(null);
+  const t = useTranslation();
   const cardRef = useRef<HTMLDivElement | null>(null);
   useGrowIn(row.page.id, cardRef);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.page.id,
+    attributes: { roleDescription: t("database.drag.sortable") },
     disabled: renaming,
   });
 
@@ -643,10 +654,11 @@ function SortableCard({
 }
 
 function CardViewers({ cardId }: { cardId: string }) {
+  const t = useTranslation();
   const viewers = usePresenceUsers()?.filter((user) => user.cardIds.includes(cardId)) ?? [];
   const viewer = viewers[0];
   if (!viewer) return null;
-  const label = `Viewing this card: ${viewers.map((user) => user.login).join(", ")}`;
+  const label = t("database.card.viewers", { people: viewers.map((user) => user.login).join(", ") });
   const otherViewers = viewers.length - 1;
   return (
     <span

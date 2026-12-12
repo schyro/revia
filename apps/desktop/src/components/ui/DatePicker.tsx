@@ -1,17 +1,8 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Popover } from "./Popover";
-import { monthGrid, parseDateKey as parseKey, toDateKey as toKey, todayParts, WEEKDAYS } from "../../lib/dates";
-
-function formatValue(value: string): string {
-  const p = parseKey(value);
-  if (!p) return value;
-  return new Date(p.year, p.month, p.day).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
+import { formatDateKey, monthGrid, parseDateKey as parseKey, toDateKey as toKey, todayParts, weekdayLabelKeys } from "../../lib/dates";
+import { useLocale, useTranslation } from "../../lib/i18n";
 
 export function DatePicker({
   value,
@@ -20,6 +11,8 @@ export function DatePicker({
   value: string | undefined;
   onChange: (value: string | undefined) => void;
 }) {
+  const t = useTranslation();
+  const locale = useLocale();
   return (
     <Popover
       className="w-[264px] p-3"
@@ -29,7 +22,11 @@ export function DatePicker({
           {...props}
           className="flex min-h-7 w-full min-w-0 items-center rounded-[6px] px-1.5 py-1 text-left text-[13px] hover:bg-hover"
         >
-          {value ? <span className="truncate">{formatValue(value)}</span> : <span className="text-faint">Empty</span>}
+          {value ? (
+            <span className="truncate">{formatDateKey(value, locale, { month: "short", day: "numeric", year: "numeric" })}</span>
+          ) : (
+            <span className="text-faint">{t("common.empty")}</span>
+          )}
         </button>
       )}
     >
@@ -47,6 +44,8 @@ export function DatePicker({
 }
 
 export function Calendar({ value, onPick }: { value: string | undefined; onPick: (value: string | undefined) => void }) {
+  const t = useTranslation();
+  const locale = useLocale();
   const [view, setView] = useState(() => {
     const p = parseKey(value) ?? todayParts();
     return { year: p.year, month: p.month };
@@ -64,14 +63,14 @@ export function Calendar({ value, onPick }: { value: string | undefined; onPick:
 
   const cells = monthGrid(view.year, view.month);
 
-  const label = new Date(view.year, view.month, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const label = new Date(view.year, view.month, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
 
   return (
     <div className="text-fg">
       <div className="mb-2 flex items-center justify-between">
         <button
           type="button"
-          aria-label="Previous month"
+          aria-label={t("dates.previousMonth")}
           onClick={() => shift(-1)}
           className="grid size-7 place-items-center rounded-[8px] text-muted hover:bg-hover hover:text-fg"
         >
@@ -80,7 +79,7 @@ export function Calendar({ value, onPick }: { value: string | undefined; onPick:
         <div className="text-[13px] font-semibold">{label}</div>
         <button
           type="button"
-          aria-label="Next month"
+          aria-label={t("dates.nextMonth")}
           onClick={() => shift(1)}
           className="grid size-7 place-items-center rounded-[8px] text-muted hover:bg-hover hover:text-fg"
         >
@@ -88,9 +87,9 @@ export function Calendar({ value, onPick }: { value: string | undefined; onPick:
         </button>
       </div>
       <div className="grid grid-cols-7 gap-0.5">
-        {WEEKDAYS.map((w) => (
-          <div key={w} className="grid h-7 place-items-center text-[11px] font-semibold text-faint">
-            {w}
+        {weekdayLabelKeys.map((key) => (
+          <div key={key} className="grid h-7 place-items-center text-[11px] font-semibold text-faint">
+            {t(key)}
           </div>
         ))}
         {cells.map((c) => {
@@ -118,14 +117,14 @@ export function Calendar({ value, onPick }: { value: string | undefined; onPick:
           onClick={() => onPick(todayKey)}
           className="rounded-[8px] px-2 py-1 text-[12px] text-accent hover:bg-hover"
         >
-          Today
+          {t("dates.today")}
         </button>
         <button
           type="button"
           onClick={() => onPick(undefined)}
           className="rounded-[8px] px-2 py-1 text-[12px] text-muted hover:bg-hover hover:text-fg"
         >
-          Clear
+          {t("common.clear")}
         </button>
       </div>
     </div>

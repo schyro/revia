@@ -17,21 +17,23 @@ import { Collapse } from "./ui/Collapse";
 import { Tree } from "./ui/Tree";
 import { ExportDialog, useImportPicker } from "./TransferDialogs";
 import { exitThen, flash, markCreated, useFlashing, useGrowIn } from "../lib/motion";
+import { useTranslation } from "../lib/i18n";
 
 type DropPosition = "before" | "inside" | "after";
 
 const DRAG_TYPE = "application/x-revia-page";
 
 export function PageTree() {
+  const t = useTranslation();
   const pages = usePages();
   const roots = childrenOf(pages, null);
 
   if (roots.length === 0) {
-    return <p className="px-2.5 py-2 text-[13px] text-faint">No pages yet.</p>;
+    return <p className="px-2.5 py-2 text-[13px] text-faint">{t("pages.noPages")}</p>;
   }
 
   return (
-    <Tree label="Pages" className="flex flex-col gap-px">
+    <Tree label={t("navigation.pages")} className="flex flex-col gap-px">
       {roots.map((page) => (
         <TreeNode key={page.id} page={page} pages={pages} depth={0} />
       ))}
@@ -41,6 +43,7 @@ export function PageTree() {
 
 /** One page in the tree, with its sub-pages. Also used for the entries of the Templates section. */
 export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMeta[]; depth: number }) {
+  const t = useTranslation();
   const navigate = useNavigate();
   const params = useParams({ strict: false });
   const expanded = useExpanded(page.id);
@@ -73,7 +76,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const addFolder = () => {
     markCreated(
       undoableTree(() =>
-        createPage(workspaceDoc, { title: "New folder", parentId: page.id, kind: "page", folder: true, createdBy: currentUserId() }),
+        createPage(workspaceDoc, { title: t("pages.newFolder"), parentId: page.id, kind: "page", folder: true, createdBy: currentUserId() }),
       ),
     );
     expand(true);
@@ -145,7 +148,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
       <div
         role="treeitem"
         data-tree-id={page.id}
-        aria-label={page.title || (isFolder ? "Untitled folder" : "Untitled")}
+        aria-label={page.title || (isFolder ? t("pages.untitledFolder") : t("common.untitled"))}
         aria-level={depth + 1}
         aria-expanded={children.length > 0 ? expanded : undefined}
         aria-selected={active}
@@ -181,7 +184,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         <button
           type="button"
           disabled={isDatabase}
-          aria-label={expanded ? "Collapse" : "Expand"}
+          aria-label={expanded ? t("common.collapse") : t("common.expand")}
           onClick={(event) => {
             event.stopPropagation();
             expand(!expanded);
@@ -197,8 +200,8 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
             <button
               type="button"
               {...props}
-              title="Change icon"
-              aria-label="Change icon"
+              title={t("icons.change")}
+              aria-label={t("icons.change")}
               onClick={(event: MouseEvent) => {
                 event.stopPropagation();
                 (props.onClick as ((e: MouseEvent) => void) | undefined)?.(event);
@@ -221,7 +224,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           <RenameInput initial={page.title} onDone={rename} onCancel={() => setRenaming(false)} />
         ) : (
           <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>
-            {page.title || (isFolder ? "Untitled folder" : "Untitled")}
+            {page.title || (isFolder ? t("pages.untitledFolder") : t("common.untitled"))}
           </span>
         )}
 
@@ -234,8 +237,8 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                 <button
                   type="button"
                   {...props}
-                  title="More"
-                  aria-label="More actions"
+                  title={t("common.more")}
+                  aria-label={t("common.moreActions")}
                   onClick={(event: MouseEvent) => {
                     event.stopPropagation();
                     (props.onClick as ((e: MouseEvent) => void) | undefined)?.(event);
@@ -254,7 +257,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                       setRenaming(true);
                     }}
                   >
-                    <Pencil className="size-3.5 text-muted" /> Rename
+                    <Pencil className="size-3.5 text-muted" /> {t("common.rename")}
                   </MenuItem>
                   {!isDatabase && (
                     <MenuItem
@@ -263,7 +266,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                         addFolder();
                       }}
                     >
-                      <FolderPlus className="size-3.5 text-muted" /> New folder inside
+                      <FolderPlus className="size-3.5 text-muted" /> {t("pages.newFolderInside")}
                     </MenuItem>
                   )}
                   <MenuItem
@@ -272,7 +275,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                       startDuplicate();
                     }}
                   >
-                    <Copy className="size-3.5 text-muted" /> Duplicate
+                    <Copy className="size-3.5 text-muted" /> {t("common.duplicate")}
                   </MenuItem>
                   {!page.isTemplate && !isFolder && (
                     <MenuItem
@@ -282,7 +285,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                       }}
                     >
                       <Star className={`size-3.5 ${favorite ? "fill-current" : ""} text-muted`} />{" "}
-                      {favorite ? "Remove from Favorites" : "Add to Favorites"}
+                      {favorite ? t("pages.removeFavorite") : t("pages.addFavorite")}
                     </MenuItem>
                   )}
                   {!page.isTemplate && !isFolder && (
@@ -292,7 +295,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                         saveTemplate();
                       }}
                     >
-                      <LayoutTemplate className="size-3.5 text-muted" /> Save as template
+                      <LayoutTemplate className="size-3.5 text-muted" /> {t("templates.save")}
                     </MenuItem>
                   )}
                   <MenuSeparator />
@@ -302,7 +305,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                       setExporting(true);
                     }}
                   >
-                    <FileDown className="size-3.5 text-muted" /> Export…
+                    <FileDown className="size-3.5 text-muted" /> {t("transfer.exportMenu")}
                   </MenuItem>
                   {!isDatabase && (
                     <MenuItem
@@ -311,7 +314,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                         importPicker.pick(page.id);
                       }}
                     >
-                      <FileUp className="size-3.5 text-muted" /> Import into…
+                      <FileUp className="size-3.5 text-muted" /> {t("transfer.importInto")}
                     </MenuItem>
                   )}
                   <MenuSeparator />
@@ -321,7 +324,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                       archive();
                     }}
                   >
-                    <Archive className="size-3.5 text-muted" /> Archive
+                    <Archive className="size-3.5 text-muted" /> {t("pages.archive")}
                   </MenuItem>
                   <MenuItem
                     danger
@@ -330,13 +333,13 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                       trash();
                     }}
                   >
-                    <Trash2 className="size-3.5" /> Move to Trash
+                    <Trash2 className="size-3.5" /> {t("trash.move")}
                   </MenuItem>
                 </>
               )}
             </Popover>
             {!isDatabase && (
-              <RowAction label={isFolder ? "Add page to folder" : "Add sub-page"} onClick={addChild}>
+              <RowAction label={isFolder ? t("pages.addToFolder") : t("pages.addSubpage")} onClick={addChild}>
                 <Plus className="size-3.5" />
               </RowAction>
             )}
@@ -344,14 +347,14 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         )}
       </div>
 
-      <Dialog open={askDuplicate} onClose={() => setAskDuplicate(false)} title="Duplicate page">
+      <Dialog open={askDuplicate} onClose={() => setAskDuplicate(false)} title={t("pages.duplicate")}>
         <p className="text-[13.5px] text-muted">
-          {page.title || (isFolder ? "Untitled folder" : "Untitled")} has pages inside. Copy them too?
+          {t("pages.duplicateChildrenPrompt", { name: page.title || t(isFolder ? "pages.untitledFolder" : "common.untitled") })}
         </p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <SecondaryButton onClick={() => setAskDuplicate(false)}>Cancel</SecondaryButton>
-          <SecondaryButton onClick={() => duplicate(false)}>Only this page</SecondaryButton>
-          <PrimaryButton onClick={() => duplicate(true)}>Duplicate with subpages</PrimaryButton>
+          <SecondaryButton onClick={() => setAskDuplicate(false)}>{t("common.cancel")}</SecondaryButton>
+          <SecondaryButton onClick={() => duplicate(false)}>{t("pages.duplicateOnlyPage")}</SecondaryButton>
+          <PrimaryButton onClick={() => duplicate(true)}>{t("pages.duplicateWithSubpages")}</PrimaryButton>
         </div>
       </Dialog>
 
@@ -367,7 +370,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           </ul>
         ) : (
           <p className="py-1 text-[12.5px] text-faint" style={{ paddingLeft: 34 + depth * 14 }}>
-            {isFolder ? "Empty folder" : "No pages inside"}
+            {isFolder ? t("pages.emptyFolder") : t("pages.noChildren")}
           </p>
         )}
       </Collapse>
@@ -394,6 +397,7 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
 
 /** Inline title editor for a tree item or board card; Enter or blur saves, Escape cancels. */
 export function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone: (title: string) => void; onCancel: () => void }) {
+  const t = useTranslation();
   const [value, setValue] = useState(initial);
   const [done, setDone] = useState(false);
   const finish = (save: boolean) => {
@@ -406,7 +410,7 @@ export function RenameInput({ initial, onDone, onCancel }: { initial: string; on
     <input
       autoFocus
       value={value}
-      aria-label="Name"
+      aria-label={t("common.name")}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => setValue(event.target.value)}
       onClick={(event) => event.stopPropagation()}

@@ -12,7 +12,8 @@ fn header<'a>(request: &'a Request<'_>, name: &str) -> Result<&'a str, String> {
 
 /// Asks where to save an export and writes the request body there. The webview never
 /// names a path. Headers: `x-file-name` (suggested name, percent-encoded),
-/// `x-filter-name` and `x-filter-ext` (file type filter). Returns false when cancelled.
+/// `x-filter-name` (percent-encoded) and `x-filter-ext` (file type filter). Returns false
+/// when cancelled.
 #[tauri::command]
 pub async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, String> {
     let bytes = match request.body() {
@@ -20,7 +21,7 @@ pub async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bo
         InvokeBody::Json(_) => return Err("expected a raw binary body".into()),
     };
     let file_name = percent_decode(header(&request, "x-file-name")?);
-    let filter_name = header(&request, "x-filter-name")?.to_string();
+    let filter_name = percent_decode(header(&request, "x-filter-name")?);
     let filter_ext = header(&request, "x-filter-ext")?.to_string();
     let Some(path) = app
         .dialog()
@@ -36,7 +37,7 @@ pub async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bo
     Ok(true)
 }
 
-/// Decodes `%XX` escapes (header values are ASCII; file names may not be).
+/// Decodes `%XX` escapes in ASCII headers that carry display names.
 fn percent_decode(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());

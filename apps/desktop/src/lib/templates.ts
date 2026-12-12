@@ -18,6 +18,7 @@ import { createRow } from "./database";
 import { currentUserId } from "./session";
 import { undoableTree } from "./undo";
 import { usePages, workspaceDoc } from "./workspace";
+import { translate } from "./i18n";
 
 // Templates are ordinary pages flagged `isTemplate` in the workspace doc; their content lives
 // in their own page doc. Page templates have no database parent. Row templates are children
@@ -101,7 +102,7 @@ async function copyDocs(
 async function copyTree(sourceId: string, parentId: string | null, opts: { isTemplate?: boolean }): Promise<string> {
   const pages = readPages(workspaceDoc);
   const source = pages.find((p) => p.id === sourceId);
-  if (!source) throw new Error(`Page not found: ${sourceId}`);
+  if (!source) throw new Error(translate("pages.notFound", { id: sourceId }));
   const copies: Copy[] = [];
   let newId = "";
   workspaceDoc.transact(() => {
@@ -131,7 +132,7 @@ export async function instantiate(templateId: string, target: InstantiateTarget)
   if (target.kind === "page") return copyTree(templateId, target.parentId ?? null, {});
 
   const template = readPages(workspaceDoc).find((p) => p.id === templateId);
-  if (!template) throw new Error(`Template not found: ${templateId}`);
+  if (!template) throw new Error(translate("templates.notFound", { id: templateId }));
   const values = readRows(target.doc).get(templateId)?.values ?? {};
   const id = createRow(target.databaseId, target.doc, {
     afterId: target.afterId ?? null,

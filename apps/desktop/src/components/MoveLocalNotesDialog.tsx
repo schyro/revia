@@ -4,9 +4,11 @@ import { countLocalPages, moveLocalNotes } from "../lib/local-notes";
 import { useSession } from "../lib/session";
 import { docName } from "@revia/core";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
+import { useTranslation } from "../lib/i18n";
 
 /** Lets the user move notes created before sign-in into one of their teamspaces. */
 export function MoveLocalNotesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useTranslation();
   const teamspaces = useSession((s) => s.teamspaces);
   const activeRepoId = useSession((s) => s.activeRepoId);
   const setLocalMoveOffered = useSession((s) => s.setLocalMoveOffered);
@@ -41,11 +43,16 @@ export function MoveLocalNotesDialog({ open, onClose }: { open: boolean; onClose
   };
 
   return (
-    <Dialog open={open} onClose={close} title="Move your local notes?">
+    <Dialog open={open} onClose={close} title={t("workspace.moveNotes.title")}>
       <p className="text-sm text-muted">
         {count === null
-          ? "Checking local notes…"
-          : `You have ${count} ${count === 1 ? "page" : "pages"} on this device from before you signed in. Move them into a teamspace to share and sync them, or keep them local.`}
+          ? t("workspace.moveNotes.checking")
+          : t(
+              count === 1
+                ? "workspace.moveNotes.prompt.one"
+                : "workspace.moveNotes.prompt.other",
+              { count },
+            )}
       </p>
       <div className="mt-4 flex flex-col gap-1.5">
         {teamspaces.map((t) => (
@@ -61,9 +68,9 @@ export function MoveLocalNotesDialog({ open, onClose }: { open: boolean; onClose
         ))}
       </div>
       <div className="mt-5 flex justify-end gap-2">
-        <SecondaryButton onClick={close}>Keep local</SecondaryButton>
+        <SecondaryButton onClick={close}>{t("workspace.moveNotes.keepLocal")}</SecondaryButton>
         <PrimaryButton onClick={() => void move()} disabled={busy || targetId === null || !count}>
-          Move notes
+          {t("workspace.moveNotes.move")}
         </PrimaryButton>
       </div>
     </Dialog>

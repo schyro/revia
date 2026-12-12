@@ -3,6 +3,7 @@ import type { PropertyDefinition } from "@revia/core";
 import { propertyTypeMeta } from "./meta";
 import { AddPropertyButton, PropertyMenu } from "./PropertyMenu";
 import { ValueEditor } from "./PropertyValue";
+import { useTranslation } from "../../lib/i18n";
 
 /** Vertical list of a row's properties, used in the side peek and on full row pages. */
 export function PropertyList({
@@ -16,6 +17,7 @@ export function PropertyList({
   rowId: string;
   values: Record<string, unknown>;
 }) {
+  const t = useTranslation();
   return (
     <div className="flex flex-col gap-0.5">
       {properties.map((property) => {
@@ -32,7 +34,7 @@ export function PropertyList({
                   className="flex min-w-0 items-center gap-2 rounded-[6px] px-1.5 py-1 text-left text-[13px] text-muted hover:bg-hover"
                 >
                   <Icon className="size-3.5 shrink-0" />
-                  <span className="truncate">{property.name || "Untitled"}</span>
+                  <span className="truncate">{property.name || t("common.untitled")}</span>
                 </button>
               )}
             />
@@ -42,7 +44,7 @@ export function PropertyList({
       })}
       <div className="mt-1 flex items-center gap-2 text-[13px] text-faint">
         <AddPropertyButton doc={doc} className="grid size-7 place-items-center rounded-[6px] hover:bg-hover hover:text-fg" />
-        Add a property
+        {t("database.addPropertyHint")}
       </div>
     </div>
   );

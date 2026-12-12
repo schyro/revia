@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
+import { useTranslation } from "../lib/i18n";
 
 /** True inside the Tauri window, where the native title bar is replaced by the app-drawn one. */
 export const hasCustomTitleBar = isTauri();
@@ -16,6 +17,7 @@ const button = "grid h-full w-[46px] place-items-center text-muted hover:bg-hove
  * top-right corner of the main area. Renders nothing in a plain browser.
  */
 export function WindowControls() {
+  const t = useTranslation();
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -45,12 +47,12 @@ export function WindowControls() {
   return (
     // Above the row side panel (z-40), which also reaches the top-right corner.
     <div data-window-controls className="absolute top-0 right-0 z-50 flex h-12">
-      <button type="button" aria-label="Minimize" onClick={() => void run(win.minimize())} className={button}>
+      <button type="button" aria-label={t("window.minimize")} onClick={() => void run(win.minimize())} className={button}>
         <Minus className="size-4" />
       </button>
       <button
         type="button"
-        aria-label={maximized ? "Restore" : "Maximize"}
+        aria-label={maximized ? t("common.restore") : t("window.maximize")}
         onClick={() => void run(win.toggleMaximize())}
         className={button}
       >
@@ -59,7 +61,7 @@ export function WindowControls() {
       {/* Raw red is the Windows close-button convention, intentionally outside the theme tokens. */}
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t("common.close")}
         onClick={() => void run(win.close())}
         className={`${button} hover:!bg-[#e81123] hover:!text-white`}
       >

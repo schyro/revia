@@ -6,6 +6,7 @@ import { PageIcon } from "../PageIcon";
 import { memberAvatar, useMembers } from "../../lib/members";
 import { trashedTreeIds } from "@revia/core";
 import { usePage, usePages } from "../../lib/workspace";
+import { useTranslation } from "../../lib/i18n";
 
 const chip = "mx-px inline-flex max-w-full items-center gap-1 rounded px-1 align-baseline leading-[inherit]";
 
@@ -16,17 +17,18 @@ function PersonMention({ id }: { id: string }) {
 }
 
 function PageMention({ id }: { id: string }) {
+  const t = useTranslation();
   const page = usePage(id);
   const pages = usePages();
   const navigate = useNavigate();
   const available = page !== undefined && !page.archived && !trashedTreeIds(pages).has(page.id);
-  const title = page?.title.trim() ? page.title : "Untitled";
+  const title = page?.title.trim() ? page.title : t("common.untitled");
 
   if (!available) {
     return (
       <span className={`${chip} text-muted line-through`}>
         <FileText className="size-[0.9em] shrink-0" />
-        <span className="truncate">{page ? title : "Unknown page"}</span>
+        <span className="truncate">{page ? title : t("pages.unknown")}</span>
       </span>
     );
   }

@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { SettingsHeading } from "./controls";
+import { useTranslation, type MessageKey } from "../../lib/i18n";
 
 const isMac = /mac/i.test(navigator.platform);
 const MOD = isMac ? "⌘" : "Ctrl";
@@ -8,65 +9,65 @@ const ALT = isMac ? "⌥" : "Alt";
 const SHIFT = isMac ? "⇧" : "Shift";
 
 /** One action; each entry of `keys` is an alternative combination, shown separated by "or". */
-type Shortcut = { action: string; keys: string[][] };
+type Shortcut = { actionKey: MessageKey; keys: string[][] };
 
-const GROUPS: { title: string; shortcuts: Shortcut[] }[] = [
+const GROUPS: { titleKey: MessageKey; shortcuts: Shortcut[] }[] = [
   {
-    title: "General",
+    titleKey: "shortcuts.group.general",
     shortcuts: [
-      { action: "Search pages", keys: [[MOD, "K"], [MOD, "P"]] },
-      { action: "Open settings", keys: [[MOD, ","]] },
-      { action: "Hide or show the sidebar", keys: [[MOD, "\\"]] },
-      { action: "New page", keys: [[MOD, "N"]] },
-      { action: "New subpage in the open page", keys: [[MOD, SHIFT, "N"]] },
-      { action: "Open or close the Inbox", keys: [[MOD, SHIFT, "I"]] },
-      { action: "Open My tasks", keys: [[MOD, SHIFT, "M"]] },
-      { action: "Add or remove the open page from Favorites", keys: [[MOD, SHIFT, "F"]] },
-      { action: "Undo", keys: [[MOD, "Z"]] },
-      { action: "Redo", keys: [[MOD, "Y"], [MOD, SHIFT, "Z"]] },
+      { actionKey: "search.pages", keys: [[MOD, "K"], [MOD, "P"]] },
+      { actionKey: "shortcuts.openSettings", keys: [[MOD, ","]] },
+      { actionKey: "shortcuts.toggleSidebar", keys: [[MOD, "\\"]] },
+      { actionKey: "pages.newPage", keys: [[MOD, "N"]] },
+      { actionKey: "shortcuts.createSubpage", keys: [[MOD, SHIFT, "N"]] },
+      { actionKey: "shortcuts.toggleInbox", keys: [[MOD, SHIFT, "I"]] },
+      { actionKey: "shortcuts.openMyTasks", keys: [[MOD, SHIFT, "M"]] },
+      { actionKey: "shortcuts.toggleFavorite", keys: [[MOD, SHIFT, "F"]] },
+      { actionKey: "shortcuts.undo", keys: [[MOD, "Z"]] },
+      { actionKey: "shortcuts.redo", keys: [[MOD, "Y"], [MOD, SHIFT, "Z"]] },
       // The app scale is the webview's zoom, which only the desktop app can set.
       ...(isTauri()
         ? [
-            { action: "Make the app larger or smaller", keys: [[MOD, "+"], [MOD, "−"]] },
-            { action: "Reset the app scale", keys: [[MOD, "0"]] },
-          ]
+            { actionKey: "shortcuts.changeAppScale", keys: [[MOD, "+"], [MOD, "−"]] },
+            { actionKey: "shortcuts.resetAppScale", keys: [[MOD, "0"]] },
+          ] satisfies Shortcut[]
         : []),
     ],
   },
   {
-    title: "Sidebar",
+    titleKey: "shortcuts.group.sidebar",
     shortcuts: [
-      { action: "Previous or next page", keys: [["↑"], ["↓"]] },
-      { action: "Expand, or go to the first subpage", keys: [["→"]] },
-      { action: "Collapse, or go to the parent", keys: [["←"]] },
-      { action: "First or last page", keys: [["Home"], ["End"]] },
-      { action: "Open the page", keys: [["Enter"]] },
+      { actionKey: "shortcuts.previousOrNextPage", keys: [["↑"], ["↓"]] },
+      { actionKey: "shortcuts.expandOrFirstSubpage", keys: [["→"]] },
+      { actionKey: "shortcuts.collapseOrParent", keys: [["←"]] },
+      { actionKey: "shortcuts.firstOrLastPage", keys: [["Home"], ["End"]] },
+      { actionKey: "shortcuts.openPage", keys: [["Enter"]] },
     ],
   },
   {
-    title: "Editor",
+    titleKey: "shortcuts.group.editor",
     shortcuts: [
-      { action: "Insert a block", keys: [["/"]] },
-      { action: "Mention a page or person", keys: [["@"]] },
-      { action: "Bold", keys: [[MOD, "B"]] },
-      { action: "Italic", keys: [[MOD, "I"]] },
-      { action: "Underline", keys: [[MOD, "U"]] },
-      { action: "Strikethrough", keys: [[MOD, SHIFT, "S"]] },
-      { action: "Inline code", keys: [[MOD, "E"]] },
-      { action: "Heading 1", keys: [[MOD, ALT, "1"]] },
-      { action: "Heading 2", keys: [[MOD, ALT, "2"]] },
-      { action: "Heading 3", keys: [[MOD, ALT, "3"]] },
-      { action: "Bulleted list", keys: [[MOD, SHIFT, "8"]] },
-      { action: "Numbered list", keys: [[MOD, SHIFT, "7"]] },
-      { action: "Checklist", keys: [[MOD, SHIFT, "9"]] },
-      { action: "Toggle list", keys: [[MOD, SHIFT, "6"]] },
-      { action: "Code block", keys: [[MOD, ALT, "C"]] },
-      { action: "Plain text", keys: [[MOD, ALT, "0"]] },
+      { actionKey: "shortcuts.insertBlock", keys: [["/"]] },
+      { actionKey: "shortcuts.mention", keys: [["@"]] },
+      { actionKey: "editor.format.bold", keys: [[MOD, "B"]] },
+      { actionKey: "editor.format.italic", keys: [[MOD, "I"]] },
+      { actionKey: "editor.format.underline", keys: [[MOD, "U"]] },
+      { actionKey: "editor.format.strikethrough", keys: [[MOD, SHIFT, "S"]] },
+      { actionKey: "editor.format.inlineCode", keys: [[MOD, "E"]] },
+      { actionKey: "editor.format.heading1", keys: [[MOD, ALT, "1"]] },
+      { actionKey: "editor.format.heading2", keys: [[MOD, ALT, "2"]] },
+      { actionKey: "editor.format.heading3", keys: [[MOD, ALT, "3"]] },
+      { actionKey: "editor.format.bulletedList", keys: [[MOD, SHIFT, "8"]] },
+      { actionKey: "editor.format.numberedList", keys: [[MOD, SHIFT, "7"]] },
+      { actionKey: "editor.format.checklist", keys: [[MOD, SHIFT, "9"]] },
+      { actionKey: "editor.format.toggleList", keys: [[MOD, SHIFT, "6"]] },
+      { actionKey: "editor.format.codeBlock", keys: [[MOD, ALT, "C"]] },
+      { actionKey: "editor.format.plainText", keys: [[MOD, ALT, "0"]] },
     ],
   },
   {
-    title: "Panels",
-    shortcuts: [{ action: "Close a dialog, menu or side panel", keys: [["Esc"]] }],
+    titleKey: "shortcuts.group.panels",
+    shortcuts: [{ actionKey: "shortcuts.closePanel", keys: [["Esc"]] }],
   },
 ];
 
@@ -80,20 +81,21 @@ function Key({ children }: { children: string }) {
 
 /** Read-only reference of the app's keyboard shortcuts. */
 export function ShortcutsSettings() {
+  const t = useTranslation();
   return (
     <div>
-      <SettingsHeading>Keyboard shortcuts</SettingsHeading>
+      <SettingsHeading>{t("settings.shortcuts.heading")}</SettingsHeading>
       {GROUPS.map((group) => (
-        <section key={group.title} className="mt-5">
-          <h3 className="text-[12px] font-semibold tracking-wider text-faint uppercase">{group.title}</h3>
+        <section key={group.titleKey} className="mt-5">
+          <h3 className="text-[12px] font-semibold tracking-wider text-faint uppercase">{t(group.titleKey)}</h3>
           <div className="mt-1 divide-y divide-line">
             {group.shortcuts.map((shortcut) => (
-              <div key={shortcut.action} className="flex items-center justify-between gap-6 py-2">
-                <span className="text-[14px] text-fg">{shortcut.action}</span>
+              <div key={shortcut.actionKey} className="flex items-center justify-between gap-6 py-2">
+                <span className="text-[14px] text-fg">{t(shortcut.actionKey)}</span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   {shortcut.keys.map((combo, index) => (
                     <Fragment key={index}>
-                      {index > 0 && <span className="text-[12.5px] text-faint">or</span>}
+                      {index > 0 && <span className="text-[12.5px] text-faint">{t("common.or")}</span>}
                       <span className="flex gap-1">
                         {combo.map((key) => (
                           <Key key={key}>{key}</Key>

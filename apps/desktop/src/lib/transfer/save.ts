@@ -1,7 +1,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { ExportFile } from "./export";
+import { translate } from "../i18n";
 
-const FILTERS: Record<string, string> = { md: "Markdown", html: "HTML", zip: "Zip archive", pdf: "PDF" };
+const FILTERS: Record<string, string> = { md: "Markdown", html: "HTML", pdf: "PDF" };
 
 /**
  * Saves an export: in the desktop app through the native save dialog (the Rust side picks
@@ -10,10 +11,11 @@ const FILTERS: Record<string, string> = { md: "Markdown", html: "HTML", zip: "Zi
 export async function saveExport(file: ExportFile): Promise<boolean> {
   const ext = file.fileName.split(".").pop()?.toLowerCase() ?? "";
   if (isTauri()) {
+    const filter = ext === "zip" ? translate("transfer.zipArchive") : FILTERS[ext] ?? translate("transfer.file");
     return invoke<boolean>("save_file", file.data, {
       headers: {
         "x-file-name": encodeURIComponent(file.fileName),
-        "x-filter-name": FILTERS[ext] ?? "File",
+        "x-filter-name": encodeURIComponent(filter),
         "x-filter-ext": ext,
       },
     });

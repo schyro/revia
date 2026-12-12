@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
 import { X } from "lucide-react";
 import { MOTION, usePresence } from "../../lib/motion";
+import { useTranslation } from "../../lib/i18n";
 
 /**
  * Centered modal frame with a close button and no layout of its own. Escape and a
@@ -22,6 +23,7 @@ export function Modal({
   width?: number;
   className?: string;
 }) {
+  const t = useTranslation();
   const { refs, context } = useFloating({ open, onOpenChange: (next) => !next && onClose() });
   const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "mousedown" }), useRole(context, { role: "dialog" })]);
   const state = usePresence(open, MOTION.fast);
@@ -48,7 +50,7 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close"
+              aria-label={t("common.close")}
               className="absolute top-3 right-3 z-10 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
             >
               <X className="size-4" />

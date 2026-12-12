@@ -21,10 +21,11 @@ import { CheckBox } from "../ui/CheckBox";
 import { DatePicker } from "../ui/DatePicker";
 import { Dialog, PrimaryButton, SecondaryButton } from "../ui/Dialog";
 import { Popover } from "../ui/Popover";
+import { translate, useTranslation } from "../../lib/i18n";
 
 /** "All day", "14:00" or "14:00 – 15:00". */
 export function formatMeetingTime(meeting: Pick<MeetingInfo, "start" | "end">): string {
-  if (!meeting.start) return "All day";
+  if (!meeting.start) return translate("meetings.allDay");
   return meeting.end ? `${meeting.start} – ${meeting.end}` : meeting.start;
 }
 
@@ -46,6 +47,7 @@ function TimeRange({
   end: string | undefined;
   onChange: (patch: { start?: string | null; end?: string | null }) => void;
 }) {
+  const t = useTranslation();
   const allDay = !start;
   return (
     // Fixed height, so switching between all-day and timed does not resize the row.
@@ -55,13 +57,13 @@ function TimeRange({
           checked={allDay}
           onClick={() => onChange(allDay ? { start: "09:00", end: "10:00" } : { start: null, end: null })}
         />
-        All day
+        {t("meetings.allDay")}
       </label>
       {!allDay && (
         <>
           <input
             type="time"
-            aria-label="Start time"
+            aria-label={t("meetings.startTime")}
             value={start ?? ""}
             onChange={(e) => e.target.value && onChange(moveStart({ start, end }, e.target.value))}
             className={timeInputClass}
@@ -69,13 +71,13 @@ function TimeRange({
           <span className="text-faint">–</span>
           <input
             type="time"
-            aria-label="End time"
+            aria-label={t("meetings.endTime")}
             value={end ?? ""}
             min={start}
             onChange={(e) => onChange({ end: e.target.value || null })}
             className={timeInputClass}
           />
-          {end !== undefined && start !== undefined && end <= start && <span className="text-[12px] text-danger">Ends before it starts</span>}
+          {end !== undefined && start !== undefined && end <= start && <span className="text-[12px] text-danger">{t("meetings.invalidTimeRange")}</span>}
         </>
       )}
     </div>
@@ -84,11 +86,12 @@ function TimeRange({
 
 /** Participant avatars with a member picker that adds and removes people. */
 function ParticipantsEditor({ ids, onToggle }: { ids: string[]; onToggle: (id: string) => void }) {
+  const t = useTranslation();
   return (
     <Popover
       trigger={(props) => (
         <button type="button" {...props} className="flex min-h-7 w-full min-w-0 items-center rounded-[6px] px-1.5 py-1 text-left hover:bg-hover">
-          {ids.length ? <PersonView ids={ids} /> : <span className="text-[13px] text-faint">Add people</span>}
+          {ids.length ? <PersonView ids={ids} /> : <span className="text-[13px] text-faint">{t("meetings.addParticipants")}</span>}
         </button>
       )}
     >
@@ -111,6 +114,7 @@ function Field({ icon, label, children }: { icon: React.ReactNode; label: string
 
 /** Date, time, participants and description of a meeting page, above its notes. */
 export function MeetingDetails({ page, meeting }: { page: PageMeta; meeting: MeetingInfo }) {
+  const t = useTranslation();
   const navigate = useNavigate();
   const canInvite = useCanInvite();
   const ids = participantIds(meeting);
@@ -126,24 +130,24 @@ export function MeetingDetails({ page, meeting }: { page: PageMeta; meeting: Mee
 
   return (
     <div className="mt-5 flex flex-col gap-0.5 border-b border-line pb-4">
-      <Field icon={<CalendarDays className="size-4" />} label="Date">
+      <Field icon={<CalendarDays className="size-4" />} label={t("common.date")}>
         <DatePicker value={meeting.date} onChange={(date) => date && update({ date })} />
       </Field>
-      <Field icon={<Clock className="size-4" />} label="Time">
+      <Field icon={<Clock className="size-4" />} label={t("common.time")}>
         <TimeRange start={meeting.start} end={meeting.end} onChange={(patch) => update(patch, "meeting-time")} />
       </Field>
       {(canInvite || ids.length > 1) && (
-        <Field icon={<Users className="size-4" />} label="Participants">
+        <Field icon={<Users className="size-4" />} label={t("meetings.participants")}>
           {canInvite ? <ParticipantsEditor ids={ids} onToggle={toggle} /> : <PersonView ids={ids} />}
         </Field>
       )}
-      <Field icon={<AlignLeft className="size-4" />} label="Description">
+      <Field icon={<AlignLeft className="size-4" />} label={t("common.description")}>
         <input
           data-app-undo
           value={meeting.description ?? ""}
           onChange={(e) => update({ description: e.target.value }, "meeting-description")}
-          placeholder="Empty"
-          aria-label="Description"
+          placeholder={t("common.empty")}
+          aria-label={t("common.description")}
           className="w-full rounded-[6px] bg-transparent px-1.5 py-1 text-[13px] outline-none placeholder:text-faint hover:bg-hover focus:bg-hover"
         />
       </Field>
@@ -156,7 +160,7 @@ export function MeetingDetails({ page, meeting }: { page: PageMeta; meeting: Mee
           }}
           className="flex items-center gap-1.5 rounded-control px-1.5 py-1 text-[12.5px] text-faint hover:bg-hover hover:text-danger"
         >
-          <Trash2 className="size-3.5" /> Move to Trash
+          <Trash2 className="size-3.5" /> {t("trash.move")}
         </button>
       </div>
     </div>
@@ -165,14 +169,16 @@ export function MeetingDetails({ page, meeting }: { page: PageMeta; meeting: Mee
 
 /** Creates a meeting on `date` once the form is saved; cancelling writes nothing. */
 export function NewMeetingDialog({ date, onClose }: { date: string | null; onClose: () => void }) {
+  const t = useTranslation();
   return (
-    <Dialog open={date !== null} onClose={onClose} title="New meeting" width={480}>
+    <Dialog open={date !== null} onClose={onClose} title={t("meetings.new")} width={480}>
       {date !== null && <NewMeetingForm key={date} initialDate={date} onClose={onClose} />}
     </Dialog>
   );
 }
 
 function NewMeetingForm({ initialDate, onClose }: { initialDate: string; onClose: () => void }) {
+  const t = useTranslation();
   const canInvite = useCanInvite();
   const me = currentUserId();
   const [title, setTitle] = useState("");
@@ -221,18 +227,18 @@ function NewMeetingForm({ initialDate, onClose }: { initialDate: string; onClose
             save();
           }
         }}
-        placeholder="Meeting subject"
-        aria-label="Meeting subject"
+        placeholder={t("meetings.subject")}
+        aria-label={t("meetings.subject")}
         className="mb-2 w-full rounded-[10px] border border-line bg-panel px-3 py-2 text-[14px] outline-none placeholder:text-faint focus:border-accent"
       />
-      <Field icon={<CalendarDays className="size-4" />} label="Date">
+      <Field icon={<CalendarDays className="size-4" />} label={t("common.date")}>
         <DatePicker value={date} onChange={(value) => value && setDate(value)} />
       </Field>
-      <Field icon={<Clock className="size-4" />} label="Time">
+      <Field icon={<Clock className="size-4" />} label={t("common.time")}>
         <TimeRange start={time.start} end={time.end} onChange={patchTime} />
       </Field>
       {canInvite && (
-        <Field icon={<Users className="size-4" />} label="Participants">
+        <Field icon={<Users className="size-4" />} label={t("meetings.participants")}>
           <ParticipantsEditor
             ids={people}
             // The creator always takes part.
@@ -240,20 +246,20 @@ function NewMeetingForm({ initialDate, onClose }: { initialDate: string; onClose
           />
         </Field>
       )}
-      <Field icon={<AlignLeft className="size-4" />} label="Description">
+      <Field icon={<AlignLeft className="size-4" />} label={t("common.description")}>
         <input
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Empty"
-          aria-label="Description"
+          placeholder={t("common.empty")}
+          aria-label={t("common.description")}
           className="w-full rounded-[6px] bg-transparent px-1.5 py-1 text-[13px] outline-none placeholder:text-faint hover:bg-hover focus:bg-hover"
         />
       </Field>
-      <p className="mt-1 text-[12px] text-faint">The agenda and notes go on the meeting's page.</p>
+      <p className="mt-1 text-[12px] text-faint">{t("meetings.notesHint")}</p>
       <div className="mt-4 flex justify-end gap-2">
-        <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
+        <SecondaryButton onClick={onClose}>{t("common.cancel")}</SecondaryButton>
         <PrimaryButton onClick={save} disabled={invalid}>
-          Create meeting
+          {t("meetings.create")}
         </PrimaryButton>
       </div>
     </div>

@@ -22,6 +22,7 @@ import {
 } from "@revia/core";
 import { headlessEditor, type HeadlessBlock } from "./headless";
 import { blocksToHtml, blocksToMarkdown, escapeHtml, htmlDocument, type SerializeContext } from "./serialize";
+import { translate } from "../i18n";
 
 export type ExportFormat = "markdown" | "html" | "pdf";
 
@@ -52,10 +53,8 @@ type Node = {
   } | null;
 };
 
-const UNTITLED = "Untitled";
-
 function titleOf(page: PageMeta): string {
-  return page.title.trim() || UNTITLED;
+  return page.title.trim() || translate("common.untitled");
 }
 
 /** Rows of a database page in row rank order (rows without an entry last), templates and archived rows left out. */
@@ -166,7 +165,7 @@ function context(source: ExportSource, href: (pageId: string) => string | null):
     pageHref: href,
     pageTitle: (id) => {
       const page = byId.get(id);
-      return page ? titleOf(page) : UNTITLED;
+      return page ? titleOf(page) : translate("common.untitled");
     },
     personName: source.personName,
   };
@@ -176,7 +175,7 @@ function context(source: ExportSource, href: (pageId: string) => string | null):
 function tableOf(node: Node, personName: (id: string) => string): { header: string[]; rows: { node: Node; cells: string[] }[] } {
   const database = node.database!;
   return {
-    header: ["Title", ...database.properties.map((p) => p.name)],
+    header: [translate("common.title"), ...database.properties.map((p) => p.name)],
     rows: node.children.map((row) => ({
       node: row,
       cells: [
@@ -298,7 +297,7 @@ export async function buildExport(
   opts: { format: ExportFormat; includeSubpages: boolean },
 ): Promise<ExportFile> {
   const page = source.pages.find((p) => p.id === pageId);
-  if (!page) throw new Error(`Page not found: ${pageId}`);
+  if (!page) throw new Error(translate("pages.notFound", { id: pageId }));
   const ext = opts.format === "markdown" ? ".md" : ".html";
   source = { ...source, openDoc: capped(source.openDoc, 8) };
   const root = await load(source, page, "", new Set(), ext, opts.includeSubpages);

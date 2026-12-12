@@ -9,6 +9,7 @@ import { exitItem, markCreated } from "../../lib/motion";
 import { undoableRows } from "../../lib/undo";
 import { MenuItem, MenuSeparator, Popover, Submenu, type PopoverHandle } from "../ui/Popover";
 import { colorHex } from "./meta";
+import { useTranslation } from "../../lib/i18n";
 
 type CardMenuProps = {
   databaseId: string;
@@ -22,6 +23,7 @@ type CardMenuProps = {
 
 /** The "⋯" button in a board card's corner, shown on hover. */
 export function CardMenu({ handleRef, ...props }: CardMenuProps & { handleRef?: Ref<PopoverHandle> }) {
+  const t = useTranslation();
   return (
     <Popover
       placement="bottom-end"
@@ -34,8 +36,8 @@ export function CardMenu({ handleRef, ...props }: CardMenuProps & { handleRef?: 
           {...triggerProps}
           // Keeps an open row peek from closing before the menu is used.
           data-peek-opener
-          title="Card actions"
-          aria-label={`Actions for ${props.row.page.title || "Untitled"}`}
+          title={t("database.card.actions")}
+          aria-label={t("common.actionsFor", { name: props.row.page.title || t("common.untitled") })}
           className={`absolute top-2 right-2 grid size-6 place-items-center rounded-md text-muted group-hover/card:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
             open ? "bg-hover text-fg opacity-100" : "opacity-0"
           }`}
@@ -50,9 +52,10 @@ export function CardMenu({ handleRef, ...props }: CardMenuProps & { handleRef?: 
 }
 
 function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close }: CardMenuProps & { close: () => void }) {
+  const t = useTranslation();
   const rowId = row.page.id;
   const current = readValue(groupBy, row.values[groupBy.id]);
-  const options = [...(groupBy.options ?? []), { id: undefined, name: `No ${groupBy.name}`, color: "gray" }];
+  const options = [...(groupBy.options ?? []), { id: undefined, name: t("database.property.noValue", { name: groupBy.name }), color: "gray" }];
 
   const run = (action: () => void) => () => {
     close();
@@ -68,16 +71,16 @@ function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close 
   return (
     <div className="w-52">
       <MenuItem onClick={run(() => onOpen(rowId))}>
-        <PanelRight className="size-3.5 text-muted" /> Open in side peek
+        <PanelRight className="size-3.5 text-muted" /> {t("database.row.openSidePeek")}
       </MenuItem>
       <MenuItem onClick={run(onRename)}>
-        <Pencil className="size-3.5 text-muted" /> Rename
+        <Pencil className="size-3.5 text-muted" /> {t("common.rename")}
       </MenuItem>
       <Submenu
         label={
           <>
             <CircleDot className="size-3.5 text-muted" />
-            <span className="min-w-0 flex-1 truncate">Change {groupBy.name.toLowerCase()}</span>
+            <span className="min-w-0 flex-1 truncate">{t("database.property.changeValue", { name: groupBy.name || t("common.untitled") })}</span>
           </>
         }
       >
@@ -90,20 +93,20 @@ function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close 
             })}
           >
             <span style={{ "--c": colorHex(option.color) } as CSSProperties} className="size-2 shrink-0 rounded-full bg-(--c)" />
-            <span className="min-w-0 flex-1 truncate">{option.name || "Untitled"}</span>
+            <span className="min-w-0 flex-1 truncate">{option.name || t("common.untitled")}</span>
             {option.id === current && <Check className="size-3.5 text-muted" />}
           </MenuItem>
         ))}
       </Submenu>
       <MenuItem onClick={run(duplicate)}>
-        <Copy className="size-3.5 text-muted" /> Duplicate
+        <Copy className="size-3.5 text-muted" /> {t("common.duplicate")}
       </MenuItem>
       <MenuSeparator />
       <MenuItem onClick={run(() => exitItem(rowId, () => archiveRow(databaseId, doc, rowId)))}>
-        <Archive className="size-3.5 text-muted" /> Archive
+        <Archive className="size-3.5 text-muted" /> {t("database.row.archive")}
       </MenuItem>
       <MenuItem danger onClick={run(() => exitItem(rowId, () => moveToTrash(rowId)))}>
-        <Trash2 className="size-3.5" /> Delete
+        <Trash2 className="size-3.5" /> {t("common.delete")}
       </MenuItem>
     </div>
   );

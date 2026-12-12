@@ -1,12 +1,14 @@
 import type * as Y from "yjs";
 import type { DatabaseSettings, PropertyDefinition } from "./schema";
 import { readDatabaseSettings, readProperties, readRows, readValue } from "./database";
+import { foldText } from "./page-text";
 
 /**
  * The date property used for due-date reminders, or null when there is none or
  * reminders are off (`dueProperty: null`). An explicit id that no longer exists or is not
- * a date property falls back to the default rule: a date property named "Due"
- * (case-insensitive), else the first date property. `properties` must be in rank order.
+ * a date property falls back to the first date with a stock due-date label, else the
+ * first date property. Older English and Turkish boards may have no explicit id.
+ * `properties` must be in rank order.
  */
 export function resolveDueProperty(
   properties: PropertyDefinition[],
@@ -18,7 +20,10 @@ export function resolveDueProperty(
     const explicit = dates.find((p) => p.id === settings.dueProperty);
     if (explicit) return explicit;
   }
-  return dates.find((p) => p.name.trim().toLowerCase() === "due") ?? dates[0] ?? null;
+  return dates.find((p) => {
+    const name = foldText(p.name.trim());
+    return name === "due" || name === "son tarih";
+  }) ?? dates[0] ?? null;
 }
 
 /** True when any status property of the row holds an option marked `complete`. */

@@ -25,6 +25,7 @@ import { observeLoadedDocs, syncTarget } from "./docs";
 import { notify } from "./notify";
 import { indexScope, onPageMentions } from "./search-index";
 import { usePages, workspaceDoc } from "./workspace";
+import { translate, useTranslation } from "./i18n";
 
 /**
  * Personal inbox: @mentions of the signed-in user, rows someone assigned to them (person
@@ -109,12 +110,12 @@ export function localDate(date = new Date()): string {
 }
 
 function pageTitle(pageId: string): string {
-  return readPages(workspaceDoc).find((p) => p.id === pageId)?.title || "Untitled";
+  return readPages(workspaceDoc).find((p) => p.id === pageId)?.title || translate("common.untitled");
 }
 
 function personName(id: string): string {
   const entry = workspaceDoc.getMap<{ login?: string }>("members").get(id);
-  return entry?.login ?? "Someone";
+  return entry?.login ?? translate("common.someone");
 }
 
 // ---------------------------------------------------------------------------
@@ -147,7 +148,7 @@ function recordMentions(pageId: string, mentions: PageMention[]) {
     return { ...box, mentions: { ...box.mentions, [pageId]: mine }, read, notified };
   });
   for (const mention of fresh) {
-    void notify(`${personName(mention.by)} mentioned you`, pageTitle(mention.pageId));
+    void notify(translate("inbox.notification.mention", { name: personName(mention.by) }), pageTitle(mention.pageId));
   }
 }
 
@@ -248,7 +249,7 @@ export function checkReminders(now = new Date()) {
     return { ...b, notified };
   });
   for (const entry of due) {
-    void notify(entry.date === today ? "Due today" : "Overdue", pageTitle(entry.rowId));
+    void notify(entry.date === today ? translate("tasks.dueToday") : translate("tasks.bucket.overdue"), pageTitle(entry.rowId));
   }
 }
 
@@ -282,7 +283,7 @@ export function checkAssignments() {
     return { ...b, read, notified };
   });
   for (const entry of fresh) {
-    void notify(`${personName(entry.by)} assigned you`, pageTitle(entry.rowId));
+    void notify(translate("inbox.notification.assignment", { name: personName(entry.by) }), pageTitle(entry.rowId));
   }
 }
 
@@ -329,10 +330,10 @@ export function checkMeetings(now = new Date()) {
     return { ...b, read, notified };
   });
   for (const invite of invited) {
-    void notify(`${personName(invite.by)} invited you to a meeting`, pageTitle(invite.pageId));
+    void notify(translate("inbox.notification.invitation", { name: personName(invite.by) }), pageTitle(invite.pageId));
   }
   for (const { pageId, meeting } of reminders) {
-    void notify(meeting.start ? `Meeting at ${meeting.start}` : "Meeting today", pageTitle(pageId));
+    void notify(meeting.start ? translate("inbox.notification.meetingAt", { time: meeting.start }) : translate("inbox.notification.meetingToday"), pageTitle(pageId));
   }
 }
 
@@ -459,6 +460,7 @@ export type Task = { page: PageMeta; databaseId: string; title: string; date: st
  * through a parent) are left out.
  */
 export function useMyTasks(): { tasks: Task[]; today: string } {
+  const t = useTranslation();
   const pages = usePages();
   const key = useBoxKey();
   const stored = useInboxStore((s) => (key ? s.boxes[key] : undefined));
@@ -471,7 +473,7 @@ export function useMyTasks(): { tasks: Task[]; today: string } {
     .flat()
     .flatMap(({ rowId, databaseId, date }) => {
       const page = byId.get(rowId);
-      return page && !hidden.has(rowId) ? [{ page, databaseId, title: page.title || "Untitled", date }] : [];
+      return page && !hidden.has(rowId) ? [{ page, databaseId, title: page.title || t("common.untitled"), date }] : [];
     });
   return { tasks, today };
 }

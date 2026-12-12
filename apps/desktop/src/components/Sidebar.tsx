@@ -23,8 +23,10 @@ import { Collapse } from "./ui/Collapse";
 import { Tree } from "./ui/Tree";
 import { markCreated } from "../lib/motion";
 import { useCreateActions } from "../lib/create-actions";
+import { useTranslation } from "../lib/i18n";
 
 export function Sidebar() {
+  const t = useTranslation();
   const width = useSidebarPrefs((s) => s.width);
   const pagesCollapsed = useSidebarPrefs((s) => s.collapsed.pages);
   const toggleCollapsed = useSidebarPrefs((s) => s.toggleCollapsed);
@@ -45,8 +47,8 @@ export function Sidebar() {
         <button
           type="button"
           onClick={toggleHidden}
-          title={`Hide sidebar (${sidebarToggleHint})`}
-          aria-label="Hide sidebar"
+          title={t("navigation.hideSidebarWithShortcut", { shortcut: sidebarToggleHint })}
+          aria-label={t("navigation.hideSidebar")}
           className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
         >
           <PanelLeftClose className="size-4" />
@@ -61,7 +63,7 @@ export function Sidebar() {
           activeOptions={{ exact: true }}
         >
           <House className="size-4" />
-          Home
+          {t("navigation.home")}
         </Link>
         <button
           type="button"
@@ -69,7 +71,7 @@ export function Sidebar() {
           className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13.5px] text-muted hover:bg-hover hover:text-fg"
         >
           <Search className="size-4" />
-          <span className="flex-1">Search</span>
+          <span className="flex-1">{t("search.title")}</span>
           <span className="text-[11px] text-faint">{quickSwitcherHint}</span>
         </button>
         <Link
@@ -78,7 +80,7 @@ export function Sidebar() {
           activeProps={{ className: "bg-panel-2 !text-fg" }}
         >
           <CalendarDays className="size-4" />
-          Meetings
+          {t("navigation.meetings")}
         </Link>
         <InboxLink />
         <MyTasksLink />
@@ -94,7 +96,7 @@ export function Sidebar() {
           className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
         >
           <ChevronRight data-open={!pagesCollapsed || undefined} className={`m-chevron size-3 ${pagesCollapsed ? "" : "rotate-90"}`} />
-          Pages
+          {t("navigation.pages")}
         </button>
         <Popover
           placement="bottom-end"
@@ -102,8 +104,8 @@ export function Sidebar() {
             <button
               type="button"
               {...props}
-              title="New"
-              aria-label="New page, board or folder"
+              title={t("common.new")}
+              aria-label={t("navigation.createPageBoardOrFolder")}
               className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
             >
               <Plus className="size-4" />
@@ -118,7 +120,7 @@ export function Sidebar() {
                   addPage();
                 }}
               >
-                <FileText className="size-3.5 text-muted" /> Page
+                <FileText className="size-3.5 text-muted" /> {t("pages.page")}
               </MenuItem>
               <MenuItem
                 onClick={() => {
@@ -126,7 +128,7 @@ export function Sidebar() {
                   addBoard();
                 }}
               >
-                <SquareKanban className="size-3.5 text-muted" /> Board
+                <SquareKanban className="size-3.5 text-muted" /> {t("database.board.title")}
               </MenuItem>
               <MenuItem
                 onClick={() => {
@@ -134,12 +136,12 @@ export function Sidebar() {
                   addFolder();
                 }}
               >
-                <Folder className="size-3.5 text-muted" /> Folder
+                <Folder className="size-3.5 text-muted" /> {t("pages.folder")}
               </MenuItem>
               {templates.length > 0 && (
                 <>
                   <MenuSeparator />
-                  <MenuLabel>From template</MenuLabel>
+                  <MenuLabel>{t("templates.fromTemplate")}</MenuLabel>
                   {templates.map((template) => (
                     <MenuItem
                       key={template.id}
@@ -153,7 +155,7 @@ export function Sidebar() {
                       ) : (
                         <LayoutTemplate className="size-3.5 text-muted" />
                       )}
-                      <span className="min-w-0 flex-1 truncate">{template.title || "Untitled"}</span>
+                      <span className="min-w-0 flex-1 truncate">{template.title || t("common.untitled")}</span>
                     </MenuItem>
                   ))}
                 </>
@@ -171,8 +173,8 @@ export function Sidebar() {
       </div>
 
       <nav className="flex flex-col gap-0.5 border-t border-line px-2 py-1.5">
-        <BinLink to="/archive" label="Archive" icon={<Archive className="size-4" />} />
-        <BinLink to="/trash" label="Trash" icon={<Trash2 className="size-4" />} />
+        <BinLink to="/archive" label={t("navigation.archive")} icon={<Archive className="size-4" />} />
+        <BinLink to="/trash" label={t("navigation.trash")} icon={<Trash2 className="size-4" />} />
       </nav>
 
       <div className="flex flex-col gap-2 border-t border-line p-3">
@@ -184,8 +186,8 @@ export function Sidebar() {
           <button
             type="button"
             onClick={() => openAppSettings()}
-            title={`Settings (${appSettingsHint})`}
-            aria-label="Settings"
+            title={t("settings.withShortcut", { shortcut: appSettingsHint })}
+            aria-label={t("settings.title")}
             className="grid size-8 shrink-0 place-items-center rounded-control text-muted hover:bg-hover hover:text-fg"
           >
             <Settings className="size-4" />
@@ -199,6 +201,7 @@ export function Sidebar() {
 
 /** Thin drag strip on the sidebar's right edge; double-click restores the default width. */
 function ResizeHandle() {
+  const t = useTranslation();
   const width = useSidebarPrefs((s) => s.width);
   const setWidth = useSidebarPrefs((s) => s.setWidth);
   const resetWidth = useSidebarPrefs((s) => s.resetWidth);
@@ -217,7 +220,7 @@ function ResizeHandle() {
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize sidebar"
+      aria-label={t("navigation.resizeSidebar")}
       aria-valuemin={SIDEBAR_MIN_WIDTH}
       aria-valuemax={SIDEBAR_MAX_WIDTH}
       aria-valuenow={width}
@@ -245,6 +248,7 @@ function ResizeHandle() {
 
 /** Collapsible list of the user's favorite pages; not rendered while there are none. */
 function FavoritesSection() {
+  const t = useTranslation();
   const favorites = useFavoritePages();
   const expanded = useSidebarPrefs((s) => !s.collapsed.favorites);
   const setCollapsed = useSidebarPrefs((s) => s.setCollapsed);
@@ -260,11 +264,11 @@ function FavoritesSection() {
           className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
         >
           <ChevronRight data-open={expanded || undefined} className={`m-chevron size-3 ${expanded ? "rotate-90" : ""}`} />
-          Favorites
+          {t("navigation.favorites")}
         </button>
       </div>
       <Collapse open={expanded}>
-        <Tree label="Favorites" className="mt-1 flex max-h-[30vh] flex-col gap-px overflow-y-auto">
+        <Tree label={t("navigation.favorites")} className="mt-1 flex max-h-[30vh] flex-col gap-px overflow-y-auto">
           {favorites.map((page) => (
             <FavoriteRow key={page.id} page={page} />
           ))}
@@ -275,6 +279,7 @@ function FavoritesSection() {
 }
 
 function FavoriteRow({ page }: { page: PageMeta }) {
+  const t = useTranslation();
   const navigate = useNavigate();
   const params = useParams({ strict: false });
   const [, toggleFavorite] = useFavorite(page.id);
@@ -291,7 +296,7 @@ function FavoriteRow({ page }: { page: PageMeta }) {
     <li role="none">
       <div
         role="treeitem"
-        aria-label={page.title || "Untitled"}
+        aria-label={page.title || t("common.untitled")}
         aria-level={1}
         aria-selected={active}
         onClick={() => {
@@ -310,14 +315,14 @@ function FavoriteRow({ page }: { page: PageMeta }) {
           <RenameInput initial={page.title} onDone={rename} onCancel={() => setRenaming(false)} />
         ) : (
           <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>
-            {page.title || "Untitled"}
+            {page.title || t("common.untitled")}
           </span>
         )}
         {!renaming && (
           <button
             type="button"
-            title="Remove from Favorites"
-            aria-label="Remove from Favorites"
+            title={t("pages.removeFavorite")}
+            aria-label={t("pages.removeFavorite")}
             onClick={(event) => {
               event.stopPropagation();
               toggleFavorite();
@@ -334,6 +339,7 @@ function FavoriteRow({ page }: { page: PageMeta }) {
 
 /** Collapsible list of page templates with a button that creates an empty one. */
 function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemplatesOf> }) {
+  const t = useTranslation();
   const navigate = useNavigate();
   const pages = usePages();
   const expanded = useSidebarPrefs((s) => !s.collapsed.templates);
@@ -355,12 +361,12 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
           className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
         >
           <ChevronRight data-open={expanded || undefined} className={`m-chevron size-3 ${expanded ? "rotate-90" : ""}`} />
-          Templates
+          {t("templates.list")}
         </button>
         <button
           type="button"
-          title="New template"
-          aria-label="New page template"
+          title={t("templates.new")}
+          aria-label={t("templates.newPage")}
           onClick={addTemplate}
           className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
         >
@@ -369,13 +375,13 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
       </div>
       <Collapse open={expanded}>
         {templates.length > 0 ? (
-          <Tree label="Templates" className="flex flex-col gap-px">
+          <Tree label={t("templates.list")} className="flex flex-col gap-px">
             {templates.map((template) => (
               <TreeNode key={template.id} page={template} pages={pages} depth={0} />
             ))}
           </Tree>
         ) : (
-          <p className="px-2.5 py-1 text-[12.5px] text-faint">No templates yet.</p>
+          <p className="px-2.5 py-1 text-[12.5px] text-faint">{t("templates.empty")}</p>
         )}
       </Collapse>
     </div>
@@ -398,6 +404,7 @@ function BinLink({ to, label, icon }: { to: "/archive" | "/trash"; label: string
 
 /** Inbox nav item with the unread count; only in a teamspace while signed in. */
 function InboxLink() {
+  const t = useTranslation();
   const visible = useSession((s) => s.activeRepoId !== null && s.user !== null);
   const { unread } = useInbox();
   if (!visible) return null;
@@ -415,7 +422,7 @@ function InboxLink() {
           }`}
         >
           <InboxIcon className="size-4" />
-          <span className="flex-1">Inbox</span>
+          <span className="flex-1">{t("navigation.inbox")}</span>
           {unread > 0 && (
             <span className="rounded-full bg-accent px-1.5 text-[11px] leading-4.5 font-medium text-on-accent">{unread > 99 ? "99+" : unread}</span>
           )}
@@ -429,6 +436,7 @@ function InboxLink() {
 
 /** Link to the assigned open cards; like the Inbox, only in a teamspace while signed in. */
 function MyTasksLink() {
+  const t = useTranslation();
   const visible = useSession((s) => s.activeRepoId !== null && s.user !== null);
   if (!visible) return null;
   return (
@@ -438,13 +446,14 @@ function MyTasksLink() {
       activeProps={{ className: "bg-panel-2 !text-fg" }}
     >
       <ListTodo className="size-4" />
-      My tasks
+      {t("navigation.myTasks")}
     </Link>
   );
 }
 
 /** Signed-in GitHub account with sign-out, or a sign-in button. */
 function AccountRow() {
+  const t = useTranslation();
   const user = useSession((s) => s.user);
   const [signingIn, setSigningIn] = useState(false);
 
@@ -456,7 +465,7 @@ function AccountRow() {
           onClick={() => setSigningIn(true)}
           className="flex items-center gap-2 rounded-control border border-line bg-panel px-2.5 py-1.5 text-[13px] text-muted hover:text-fg"
         >
-          <LogIn className="size-3.5" /> Sign in with GitHub
+          <LogIn className="size-3.5" /> {t("auth.signIn.withGitHub")}
         </button>
         <SignInDialog open={signingIn} onClose={() => setSigningIn(false)} />
       </>
@@ -481,7 +490,7 @@ function AccountRow() {
             signOut().catch((error: unknown) => console.error("Sign-out failed", error));
           }}
         >
-          <LogOut className="size-3.5" /> Sign out
+          <LogOut className="size-3.5" /> {t("auth.signOut.title")}
         </MenuItem>
       )}
     </Popover>

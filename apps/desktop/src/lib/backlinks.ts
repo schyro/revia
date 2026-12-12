@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { hiddenTreeIds, trashedTreeIds, type PageMention, type PageMeta } from "@revia/core";
 import { indexScope, onPageMentions } from "./search-index";
 import { usePages } from "./workspace";
+import { useTranslation } from "./i18n";
 
 /**
  * Backlinks: which pages mention which pages. A rebuildable derived cache like the search
@@ -69,6 +70,7 @@ const EMPTY: Links = {};
 
 /** Live pages that link to `pageId`, sorted by title. */
 export function useBacklinks(pageId: string): PageMeta[] {
+  const t = useTranslation();
   const pages = usePages();
   const links = useBacklinkStore((s) => s.scopes[indexScope()] ?? EMPTY);
   const sources = sourcesLinkingTo(links, pageId);
@@ -78,5 +80,5 @@ export function useBacklinks(pageId: string): PageMeta[] {
   const live = new Map(pages.filter((p) => !p.archived && !hidden.has(p.id) && !trashed.has(p.id)).map((p) => [p.id, p]));
   return sources
     .flatMap((id) => live.get(id) ?? [])
-    .sort((a, b) => (a.title || "Untitled").localeCompare(b.title || "Untitled", undefined, { sensitivity: "base" }));
+    .sort((a, b) => (a.title || t("common.untitled")).localeCompare(b.title || t("common.untitled"), undefined, { sensitivity: "base" }));
 }

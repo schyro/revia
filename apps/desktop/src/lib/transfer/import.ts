@@ -13,6 +13,7 @@ import {
 } from "@revia/core";
 import { headlessEditor, type HeadlessBlock } from "./headless";
 import { safeUrl } from "./serialize";
+import { translate } from "../i18n";
 
 /** A file the user picked. */
 export type ImportFile = { name: string; data: Uint8Array };
@@ -161,7 +162,7 @@ function unzip(data: Uint8Array): Map<string, Uint8Array> {
   const entries = unzipSync(data, {
     filter: (file) => {
       total += file.originalSize;
-      if (total > MAX_IMPORT_BYTES) throw new ImportError("The zip is too large to import.");
+      if (total > MAX_IMPORT_BYTES) throw new ImportError(translate("transfer.zipTooLarge"));
       return !file.name.endsWith("/");
     },
   });
@@ -183,14 +184,14 @@ export function planImport(picked: readonly ImportFile[]): ImportPlan[] {
   const plans: ImportPlan[] = [];
   const loose = new Map<string, Uint8Array>();
   for (const file of picked) {
-    if (file.data.byteLength > MAX_IMPORT_BYTES) throw new ImportError(`${file.name} is too large to import.`);
+    if (file.data.byteLength > MAX_IMPORT_BYTES) throw new ImportError(translate("transfer.importFileTooLarge", { file: file.name }));
     if (/\.zip$/i.test(file.name)) {
       let files: Map<string, Uint8Array>;
       try {
         files = unzip(file.data);
       } catch (error) {
         if (error instanceof ImportError) throw error;
-        throw new ImportError(`${file.name} is not a valid zip file.`);
+        throw new ImportError(translate("transfer.invalidZip", { file: file.name }));
       }
       const manifestData = files.get(MANIFEST_FILE);
       let manifest: ExportManifest | null = null;
@@ -207,12 +208,12 @@ export function planImport(picked: readonly ImportFile[]): ImportPlan[] {
       // Loose files of one pick share a namespace, so they can link to each other.
       loose.set(uniqueKey(loose, file.name), file.data);
     } else {
-      throw new ImportError(`${file.name} is not a Markdown or zip file.`);
+      throw new ImportError(translate("transfer.unsupportedImportFormat", { file: file.name }));
     }
   }
   if (loose.size > 0) plans.push(planFromMarkdown(loose));
   const nonEmpty = plans.filter((plan) => plan.roots.length > 0);
-  if (nonEmpty.length === 0) throw new ImportError("There is nothing to import in the chosen files.");
+  if (nonEmpty.length === 0) throw new ImportError(translate("transfer.noImportableFiles"));
   return nonEmpty;
 }
 
