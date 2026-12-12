@@ -152,14 +152,20 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
             <Eye className="size-3.5" /> {t("database.settings.showHidden", { count: view.hiddenProperties.length })}
           </button>
         )}
-        <div className="bg-accent-gradient m-press mb-1.5 ml-1 flex items-stretch rounded-[9px] text-[13px] font-semibold text-on-accent shadow-[0_8px_20px_-10px_var(--accent)]">
-          <button type="button" onClick={newRow} className="flex items-center gap-1 rounded-l-[9px] py-1.5 pr-2 pl-3">
+        <div className="bg-accent-gradient mb-1.5 ml-1 flex items-stretch rounded-[9px] text-[13px] font-semibold text-on-accent">
+          <button type="button" onClick={newRow} className="m-press flex items-center gap-1 rounded-l-[9px] py-1.5 pr-2 pl-3 hover:bg-black/15 active:bg-black/20">
             <Plus className="size-3.5" /> {t("common.new")}
           </button>
           <Popover
             placement="bottom-end"
             trigger={(props) => (
-              <button type="button" {...props} title={t("templates.list")} aria-label={t("templates.rowList")} className="flex items-center rounded-r-[9px] border-l border-white/25 px-1.5">
+              <button
+                type="button"
+                {...props}
+                title={t("templates.list")}
+                aria-label={t("templates.rowList")}
+                className="m-press flex items-center rounded-r-[9px] border-l border-on-accent/20 px-1.5 hover:bg-black/15 active:bg-black/20 aria-expanded:bg-black/15"
+              >
                 <ChevronDown className="size-3.5" />
               </button>
             )}

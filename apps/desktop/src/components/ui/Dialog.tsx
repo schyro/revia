@@ -91,7 +91,7 @@ export function PrimaryButton({ children, onClick, disabled }: { children: React
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="bg-accent-gradient m-press inline-flex items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-on-accent shadow-[0_8px_20px_-10px_var(--accent)] disabled:opacity-50"
+      className="bg-accent-gradient m-press inline-flex items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-on-accent disabled:opacity-50"
     >
       {children}
     </button>
