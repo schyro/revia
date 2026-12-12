@@ -79,7 +79,8 @@ export function HomePage() {
   return (
     <div className="flex-1 overflow-y-auto">
       <header data-tauri-drag-region className={`sticky top-0 z-10 flex h-12 items-center border-b border-line bg-bg px-8 text-[13px] font-medium ${windowControlsInset}`}>
-        <span className="flex-1">Home</span>
+        <span data-tauri-drag-region>Home</span>
+        <span data-tauri-drag-region className="flex-1 self-stretch" />
         <div className="flex items-center gap-3">
           <OnlineAvatars />
           <SyncBadge />

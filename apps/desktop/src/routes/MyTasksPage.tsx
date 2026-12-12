@@ -29,7 +29,7 @@ export function MyTasksPage() {
         data-tauri-drag-region
         className={`flex h-12 shrink-0 items-center gap-2 border-b border-line px-8 text-[13px] ${windowControlsInset}`}
       >
-        <span className="font-medium">My tasks</span>
+        <span data-tauri-drag-region className="font-medium">My tasks</span>
         <span data-tauri-drag-region className="flex-1 self-stretch" />
         <OnlineAvatars />
       </header>
