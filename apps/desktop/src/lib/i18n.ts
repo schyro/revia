@@ -18,10 +18,21 @@ const STORAGE_KEY = "revia-language";
 function readLanguage(): Language {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return languages.find(({ value }) => value === stored)?.value ?? fallbackLanguage;
+    const saved = languages.find(({ value }) => value === stored);
+    if (saved) return saved.value;
   } catch {
-    return fallbackLanguage;
+    // A device language is still available when browser storage is blocked.
   }
+
+  const preferred = typeof window === "undefined" ? "" : window.__REVIA_SYSTEM_LOCALE__ ?? window.navigator.language;
+  const subtags = preferred.toLowerCase().split("-");
+  while (subtags.length > 0) {
+    const tag = subtags.join("-");
+    const supported = languages.find(({ value }) => value.toLowerCase() === tag);
+    if (supported) return supported.value;
+    subtags.pop();
+  }
+  return fallbackLanguage;
 }
 
 export const useLanguage = create<{ language: Language }>(() => ({ language: readLanguage() }));

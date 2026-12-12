@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { en, type MessageKey } from "./i18n/en";
 import { tr } from "./i18n/tr";
 
@@ -12,10 +12,37 @@ describe("desktop language", () => {
     vi.resetModules();
   });
 
-  test("defaults to English for unknown saved preferences", async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  test.each([
+    ["tr-TR", "tr", "Ayarlar"],
+    ["en-GB", "en", "Settings"],
+    ["de-DE", "en", "Settings"],
+  ])("selects the first-launch language for system locale %s", async (systemLocale, language, title) => {
+    vi.stubGlobal("__REVIA_SYSTEM_LOCALE__", systemLocale);
+    vi.spyOn(window.navigator, "language", "get").mockReturnValue("tr-TR");
+    const { translate } = await import("./i18n");
+    expect(translate("settings.title")).toBe(title);
+    expect(document.documentElement.lang).toBe(language);
+    expect(localStorage.getItem("revia-language")).toBeNull();
+  });
+
+  test("uses the browser's language when a saved preference is invalid and no system locale was supplied", async () => {
     localStorage.setItem("revia-language", "unsupported");
+    vi.spyOn(window.navigator, "language", "get").mockReturnValue("tr-TR");
     const { getLocale, translate } = await import("./i18n");
-    expect(getLocale()).toBe("en-US");
+    expect(getLocale()).toBe("tr-TR");
+    expect(translate("settings.title")).toBe("Ayarlar");
+    expect(document.documentElement.lang).toBe("tr");
+  });
+
+  test("keeps a saved language when the system language differs", async () => {
+    localStorage.setItem("revia-language", "en");
+    vi.stubGlobal("__REVIA_SYSTEM_LOCALE__", "tr-TR");
+    const { translate } = await import("./i18n");
     expect(translate("settings.title")).toBe("Settings");
     expect(document.documentElement.lang).toBe("en");
   });

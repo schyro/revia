@@ -111,10 +111,15 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let system_locale = serde_json::to_string(&sys_locale::get_locale())
+        .unwrap_or_else(|_| "null".to_owned());
     tauri::Builder::default()
         // Must be registered first. Two processes sharing revia.db could lose data
         // when one compacts, so a second launch focuses the running window instead.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .append_invoke_initialization_script(format!(
+            "\nwindow.__REVIA_SYSTEM_LOCALE__ = {system_locale};"
+        ))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())

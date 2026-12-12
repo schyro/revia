@@ -19,3 +19,8 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+interface Window {
+  /** Set by the desktop shell before the webview loads the app. */
+  readonly __REVIA_SYSTEM_LOCALE__?: string | null;
+}
