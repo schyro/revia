@@ -183,3 +183,88 @@ describe("folders", () => {
     expect(page?.icon).toBe("x");
   });
 });
+
+describe("concurrent moves that form a parent cycle", () => {
+  const sync = (a: Y.Doc, b: Y.Doc) => {
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+    Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
+  };
+  const fork = (a: Y.Doc) => {
+    const b = new Y.Doc();
+    Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+    return b;
+  };
+  const folder = (doc: Y.Doc, title: string) =>
+    createPage(doc, { title, parentId: null, kind: "page", createdBy: "u1", folder: true });
+  const reachable = (doc: Y.Doc) => {
+    const pages = readPages(doc);
+    const result = new Set<string>();
+    for (const root of childrenOf(pages, null)) {
+      result.add(root.id);
+      for (const id of descendantIds(pages, root.id)) result.add(id);
+    }
+    return result;
+  };
+
+  it("keeps both folders reachable after a 2-cycle merge, identically on both replicas", () => {
+    const d1 = new Y.Doc();
+    const a = folder(d1, "A");
+    const b = folder(d1, "B");
+    const leaf = make(d1, "leaf", a);
+    const d2 = fork(d1);
+    movePage(d1, a, { parentId: b });
+    movePage(d2, b, { parentId: a });
+    sync(d1, d2);
+    for (const doc of [d1, d2]) {
+      expect(reachable(doc)).toEqual(new Set([a, b, leaf]));
+    }
+    expect(readPages(d1)).toEqual(readPages(d2));
+    // The smallest id in the cycle becomes the root.
+    const root = [a, b].sort()[0]!;
+    expect(childrenOf(readPages(d1), null).map((p) => p.id)).toEqual([root]);
+  });
+
+  it("breaks a 3-cycle", () => {
+    const d1 = new Y.Doc();
+    const a = folder(d1, "A");
+    const b = folder(d1, "B");
+    const c = folder(d1, "C");
+    const d2 = fork(d1);
+    const d3 = fork(d1);
+    movePage(d1, a, { parentId: b });
+    movePage(d2, b, { parentId: c });
+    movePage(d3, c, { parentId: a });
+    sync(d1, d2);
+    sync(d1, d3);
+    sync(d2, d3);
+    sync(d1, d2);
+    for (const doc of [d1, d2, d3]) {
+      expect(reachable(doc)).toEqual(new Set([a, b, c]));
+      expect(childrenOf(readPages(doc), null).map((p) => p.id)).toEqual([[a, b, c].sort()[0]]);
+    }
+    expect(readPages(d1)).toEqual(readPages(d3));
+  });
+
+  it("does not write to the doc while reading and keeps stored parentIds", () => {
+    const d1 = new Y.Doc();
+    const a = folder(d1, "A");
+    const b = folder(d1, "B");
+    const d2 = fork(d1);
+    movePage(d1, a, { parentId: b });
+    movePage(d2, b, { parentId: a });
+    sync(d1, d2);
+    const before = Y.encodeStateAsUpdate(d1);
+    readPages(d1);
+    expect(Y.encodeStateAsUpdate(d1)).toEqual(before);
+    expect(d1.getMap<Y.Map<unknown>>("pages").get(a)!.get("parentId")).toBe(b);
+  });
+
+  it("still rejects moving into a descendant and keeps orphans as before", () => {
+    const doc = new Y.Doc();
+    const a = folder(doc, "A");
+    const b = make(doc, "B", a);
+    expect(() => movePage(doc, a, { parentId: b })).toThrow();
+    const orphan = make(doc, "O", "missing-parent");
+    expect(readPages(doc).find((p) => p.id === orphan)!.parentId).toBe("missing-parent");
+  });
+});

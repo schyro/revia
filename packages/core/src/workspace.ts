@@ -18,14 +18,52 @@ function requirePage(doc: Y.Doc, id: string): PageMap {
   return page;
 }
 
-/** Reads every page, skipping entries that fail validation. */
+/**
+ * Concurrent moves on different replicas can merge into a parent cycle (A under B and B
+ * under A), which would make the whole cycle unreachable from the root. Every replica
+ * breaks each cycle the same way, without writing: the page with the smallest id in the
+ * cycle is read as a root. A parent that is missing from `pages` ends the chain and is
+ * left alone.
+ */
+function breakParentCycles(pages: PageMeta[]): PageMeta[] {
+  const parentOf = new Map<string, string | null>();
+  for (const page of pages) parentOf.set(page.id, page.parentId);
+  const settled = new Set<string>();
+  const roots = new Set<string>();
+  for (const start of parentOf.keys()) {
+    if (settled.has(start)) continue;
+    const path: string[] = [];
+    const onPath = new Map<string, number>();
+    let current: string | null | undefined = start;
+    while (current != null && parentOf.has(current) && !settled.has(current)) {
+      const seenAt = onPath.get(current);
+      if (seenAt !== undefined) {
+        const cycle = path.slice(seenAt);
+        roots.add(cycle.reduce((min, id) => (id < min ? id : min)));
+        break;
+      }
+      onPath.set(current, path.length);
+      path.push(current);
+      current = parentOf.get(current);
+    }
+    for (const id of path) settled.add(id);
+  }
+  if (roots.size === 0) return pages;
+  return pages.map((page) => (roots.has(page.id) ? { ...page, parentId: null } : page));
+}
+
+/**
+ * Reads every page, skipping entries that fail validation. Parent cycles left by
+ * concurrent moves are broken deterministically in the returned data (see
+ * `breakParentCycles`); the doc itself is not modified.
+ */
 export function readPages(doc: Y.Doc): PageMeta[] {
   const result: PageMeta[] = [];
   pagesMap(doc).forEach((page) => {
     const parsed = PageMeta.safeParse(page.toJSON());
     if (parsed.success) result.push(parsed.data);
   });
-  return result;
+  return breakParentCycles(result);
 }
 
 /**
