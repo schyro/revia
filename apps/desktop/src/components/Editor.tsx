@@ -8,6 +8,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import { syncTarget, waitForSync } from "../lib/docs";
 import { resolveImageUrl, saveLocalImage } from "../lib/local-images";
+import { cachePrefix, flushImages, imageResolver, saveTeamImage, useUploads } from "../lib/team-images";
 import { useSession } from "../lib/session";
 import { useThemeMode } from "../lib/appearance";
 import { capitalizeListItems } from "./editor/capitalizeListItems";
@@ -81,23 +82,48 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
   const dictionary = useEditorDictionary();
   const [editorContext, setEditorContext] = useState<BlockNoteContextValue>({});
   const theme = useThemeMode();
-  const me = syncTarget()?.user;
+  const target = syncTarget();
+  const me = target?.user;
+  const uploads = useUploads();
+  const resolver = useRef<ReturnType<typeof imageResolver> | null>(null);
+  useEffect(() => () => {
+    resolver.current?.dispose();
+    resolver.current = null;
+  }, [target]);
+  const resolveFileUrl = useCallback(async (url: string) => {
+    // BlockNote also calls this for empty upload placeholders and doesn't catch rejections.
+    if (!url) return "";
+    if (url.startsWith("revia-asset:")) {
+      if (!target || local) return "";
+      resolver.current ??= imageResolver(target);
+      const current = resolver.current;
+      try {
+        return await current.resolve(url);
+      } catch {
+        if (resolver.current === current) setImageError(translate("editor.image.unavailable"));
+        return "";
+      }
+    }
+    return resolveImageUrl(url, local);
+  }, [local, target]);
   const [imageError, setImageError] = useState<string | null>(null);
   const storeImage = useCallback(async (file: File) => {
     setImageError(null);
     try {
-      return await saveLocalImage(file);
+      if (local) return await saveLocalImage(file);
+      if (!target) throw new Error(translate("editor.image.unavailable"));
+      return { props: await saveTeamImage(target, file) };
     } catch (error) {
       setImageError(error instanceof Error && !(error instanceof DOMException) ? error.message : translate("editor.image.saveFailed"));
       throw error;
     }
-  }, []);
+  }, [local, target]);
   const editor = useCreateBlockNote(
     {
       schema: editorSchema,
       dictionary: { ...dictionary },
-      uploadFile: local ? storeImage : undefined,
-      resolveFileUrl: (url) => resolveImageUrl(url, local),
+      uploadFile: local || target ? storeImage : undefined,
+      resolveFileUrl,
       extensions: [
         capitalizeListItems,
         CollaborationExtension({
@@ -108,7 +134,7 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
         }),
       ],
     },
-    [doc, provider, local, storeImage],
+    [doc, provider, local, storeImage, resolveFileUrl],
   );
 
   useLayoutEffect(() => {
@@ -161,13 +187,21 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
     <div className="revia-editor" ref={containerRef}>
       <EditorCaret getView={getView} containerRef={containerRef} />
       <BlockNoteContext.Provider value={editorContext}>
-        <BlockNoteView editor={editor} theme={theme} slashMenu={false} filePanel={!local}>
-          {local && <FilePanelController filePanel={LocalImagePanel} />}
+        <BlockNoteView editor={editor} theme={theme} slashMenu={false} filePanel={false}>
+          <FilePanelController filePanel={LocalImagePanel} />
           <MentionMenu editor={editor} />
           <SlashMenu editor={editor} />
         </BlockNoteView>
       </BlockNoteContext.Provider>
-      {local && imageError && <p role="alert" className="px-2 py-1 text-[13px] text-red-500">{imageError}</p>}
+      {imageError && <p role="alert" className="px-2 py-1 text-[13px] text-red-500">{imageError}</p>}
+      {target && uploads.prefix === cachePrefix(target) && uploads.pending > 0 && (
+        <p role="status" className="px-2 py-1 text-[13px] text-muted">
+          {translate(uploads.issue ?? "editor.image.pending")}{" "}
+          <button type="button" className="text-accent hover:underline" onClick={() => void flushImages(target)}>
+            {translate("editor.image.retry", { count: uploads.pending })}
+          </button>
+        </p>
+      )}
     </div>
   );
 }

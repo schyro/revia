@@ -4,6 +4,7 @@ import { readPages, trashedTreeIds } from "@revia/core";
 import { databaseScope, TREE_SCOPE, useUndoShortcuts } from "../lib/undo";
 import { useAppShortcuts } from "../lib/app-shortcuts";
 import { createBackgroundSync } from "../lib/background-sync";
+import { startImageSync } from "../lib/team-images";
 import { publishMember } from "../lib/members";
 import { acquireDoc, syncTarget, type SyncTarget } from "../lib/docs";
 import { useReminderClock } from "../lib/inbox";
@@ -72,6 +73,10 @@ function Workspace() {
   const t = useTranslation();
   const ready = useWorkspaceReady();
   useBackgroundSync();
+  useEffect(() => {
+    const target = syncTarget();
+    if (target) return startImageSync(target);
+  }, []);
   useReminderClock();
 
   // List the signed-in user in the teamspace's people directory (for Person values).
