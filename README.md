@@ -29,8 +29,9 @@ A Notion-like desktop app: nested pages, a block editor, kanban boards and table
 - **Search everything.** `Ctrl+K` opens a quick switcher that searches page titles and page content.
 - **Templates.** Reusable page templates, and row templates for each board.
 - **Mentions and reminders.** `@` mentions people and pages. An inbox lists mentions of you and the rows due for you, with desktop notifications.
-- **Offline first.** All data lives in [Yjs](https://yjs.dev) documents on your machine. Edits merge without conflicts when you reconnect.
+- **Offline first.** Documents live in [Yjs](https://yjs.dev) on your machine. Edits merge when you reconnect. Previously viewed team images are cached on the device.
 - **Teamspaces backed by GitHub.** Sign in with GitHub. A teamspace is a private repository; whoever can access the repository can access the teamspace.
+- **Shared images.** Paste, drop or choose an image in a teamspace. Revia optimizes it on your device, caches it locally and retries pending uploads when you reconnect.
 - **Hourly backups.** The relay commits binary snapshots of every changed document to the teamspace's repository. You can restore from the app.
 - **Free to run.** The sync relay fits in Cloudflare's free plan.
 
@@ -53,7 +54,7 @@ Desktop app (Tauri + React)  ──WebSocket──▶  Relay (Cloudflare Worker 
                                           private GitHub repository (backup)
 ```
 
-- Each page, each database and each teamspace is one Yjs document.
+- Each page, each database and each teamspace is one Yjs document. Image blocks store references to files in the relay's private SQLite-backed AssetStore.
 - The app keeps every document in a local SQLite database, with a full-text index next to it for search.
 - The relay keeps the merged copy of each document. Rooms hibernate when idle, so a small team stays within the free plan.
 - GitHub is only a backup. Nothing reads from it during normal use.
@@ -96,6 +97,18 @@ Secrets set with `wrangler secret put` (`GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIV
 
 </details>
 
+## Teamspace images and storage
+
+Existing installations need the updated relay (Wrangler migration `v4`) and desktop client. Deploy the relay first. The new Durable Object uses the same Cloudflare account and GitHub access checks. No separate bucket or service account is needed.
+
+**Settings → Teamspace** shows the synced sizes of images, page content, databases and workspace metadata. Older documents are counted when they next sync. These are payload sizes, excluding SQLite overhead and other projects on your Cloudflare account.
+
+The shared image budget defaults to **3,000 MB across all repositories on one relay**. The GitHub App's personal owner can edit it from 0 to 4,500 MB. For an organization-owned app, set the optional Worker variable `STORAGE_ADMIN_ID` to a trusted member's numeric GitHub user ID. This overrides the default owner check. Zero pauses new uploads. Reducing the budget preserves existing images. Leave room for documents and other uses of the account's [Durable Objects quota](https://developers.cloudflare.com/durable-objects/platform/limits/).
+
+The client accepts up to 50 MB per source image and stores up to 2 MB per shared file. Large still images may be resized and converted to WebP. Keep the originals if needed. Images are deduplicated within a repository and downloaded when a page is opened. To finish pending uploads, open the same teamspace on the originating device while connected.
+
+**Backup scope.** GitHub snapshots contain image references only. The relay holds the shared files. Exports do not bundle those files. Keep a separate copy of important images before replacing a relay. Images without a page reference become eligible for cleanup after 30 days. A page in Trash retains its references until it is permanently deleted.
+
 ## 🛠️ Development
 
 Only needed to work on Revia itself.
@@ -112,6 +125,25 @@ corepack pnpm -r test
 ```
 
 Dev builds suggest the local relay (`http://localhost:8787`) at sign-in.
+
+<details>
+<summary>Test shared images locally without a GitHub sign-in</summary>
+
+Run these PowerShell commands in separate terminals from the project root. Use only test data. The local relay bypasses authentication and uses a separate storage directory. Never enable this bypass on a deployed relay.
+
+```powershell
+corepack pnpm --filter @revia/relay exec wrangler dev --local --ip 127.0.0.1 --port 18787 --env-file .dev.vars.example --var DEV_AUTH_BYPASS:true --persist-to .wrangler/image-demo
+```
+
+```powershell
+$env:VITE_DEV_TEAMSPACE = "7391"
+$env:VITE_RELAY_URL = "http://127.0.0.1:18787"
+corepack pnpm --filter @revia/desktop exec vite --host 127.0.0.1 --port 15420
+```
+
+Open `http://127.0.0.1:15420` in two browser profiles. Select **dev/revia-data** in both, create a page and paste an image. Check the other profile and **Settings → Teamspace**. Browser mode skips the desktop SQLite store. Stop both servers with Ctrl+C.
+
+</details>
 
 ## 🗂️ Repository layout
 
