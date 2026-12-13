@@ -35,3 +35,16 @@ test("only live, nested image blocks count as references", () => {
   parent.delete(1, 2);
   expect(imageReferences(doc)).toEqual([]);
 });
+
+test("AVIF is recognized by a compatible brand, not only the major brand", () => {
+  const box = (major: string, ...compatible: string[]) => {
+    const brands = [major, "\0\0\0\0", ...compatible].join("");
+    const size = 8 + brands.length;
+    return Uint8Array.from([0, 0, 0, size, ...new TextEncoder().encode("ftyp" + brands), 0, 0, 0, 0]);
+  };
+  expect(imageType(box("mif1", "mif1", "miaf", "avif"))).toBe("image/avif");
+  expect(imageType(box("avif", "mif1", "miaf"))).toBe("image/avif");
+  // HEIC shares the MIAF container but is not a web image.
+  expect(imageType(box("mif1", "mif1", "heic"))).toBeNull();
+  expect(imageType(box("heic", "mif1", "avif").subarray(0, 12))).toBeNull();
+});

@@ -16,8 +16,23 @@ export function imageType(bytes: Uint8Array): string | null {
   if (magic.startsWith("\xff\xd8\xff")) return "image/jpeg";
   if (magic.startsWith("RIFF") && magic.slice(8, 12) === "WEBP") return "image/webp";
   if (magic.startsWith("GIF89a") || magic.startsWith("GIF87a")) return "image/gif";
-  if (["ftypavif", "ftypavis"].includes(magic.slice(4, 12))) return "image/avif";
+  if (magic.slice(4, 8) === "ftyp" && ftypBrands(bytes).some((brand) => brand === "avif" || brand === "avis")) {
+    return "image/avif";
+  }
   return null;
+}
+
+/**
+ * Major and compatible brands of a leading ISO BMFF `ftyp` box. Encoders may write a
+ * generic major brand such as `mif1` and list `avif` only as compatible, which browsers
+ * and the desktop client accept.
+ */
+function ftypBrands(bytes: Uint8Array): string[] {
+  const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
+  if (size < 16 || size > 256 || size > bytes.length) return [];
+  const brands = [String.fromCharCode(...bytes.subarray(8, 12))];
+  for (let i = 16; i + 4 <= size; i += 4) brands.push(String.fromCharCode(...bytes.subarray(i, i + 4)));
+  return brands;
 }
 
 /** Only live BlockNote image nodes pin files. Trash retains its content until purged. */
