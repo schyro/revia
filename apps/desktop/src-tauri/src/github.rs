@@ -77,6 +77,17 @@ pub struct RelayConfig {
     /// The GitHub App's slug, for "install the app" links.
     #[serde(default)]
     pub app_slug: Option<String>,
+    #[serde(default)]
+    pub relay_version: Option<String>,
+    /// Missing in old files on disk. A successful legacy response explicitly disables images.
+    #[serde(default)]
+    pub features: Option<RelayFeatures>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RelayFeatures {
+    pub image_storage: bool,
 }
 
 #[derive(Serialize)]
@@ -283,6 +294,10 @@ fn parse_relay_config(url: &str, status: StatusCode, body: &str) -> Result<Relay
         url: url.to_owned(),
         client_id: client_id.to_owned(),
         app_slug,
+        relay_version: json.get("relayVersion").and_then(Value::as_str).map(str::to_owned),
+        features: Some(RelayFeatures {
+            image_storage: json.pointer("/features/imageStorage").and_then(Value::as_bool) == Some(true),
+        }),
     })
 }
 
@@ -653,6 +668,23 @@ pub async fn relay_config(
     state.saved_relay(&app).await
 }
 
+/// Refresh capabilities without a GitHub token, changing the relay or signing the user out.
+#[tauri::command]
+pub async fn relay_check(app: AppHandle, state: State<'_, AuthState>) -> Result<RelayConfig, String> {
+    let saved = state.saved_relay(&app).await?.ok_or("No relay is configured")?;
+    let fresh = fetch_relay_config(&state.http, &saved.url).await?;
+    let mut slot = state.relay.lock().await;
+    if fresh.client_id != saved.client_id || slot.config.as_ref() != Some(&saved) {
+        return Err("Relay configuration changed during the check".into());
+    }
+    // Cache the latest confirmed features for offline starts, including upgrades in place.
+    if fresh != saved {
+        relay_save(&app, &fresh)?;
+        slot.config = Some(fresh.clone());
+    }
+    Ok(fresh)
+}
+
 /// Checks the relay at `url`, reads its config and saves it as the relay. Signs
 /// out when this changes the relay or its GitHub App.
 #[tauri::command]
@@ -919,8 +951,15 @@ mod tests {
                 url: url.into(),
                 client_id: "Iv1.abc".into(),
                 app_slug: Some("revia-team".into()),
+                relay_version: None,
+                features: Some(RelayFeatures { image_storage: false }),
             }
         );
+        let upgraded = ok(r#"{"clientId":"Iv1.abc","relayVersion":"0.2.0","features":{"imageStorage":true}}"#).unwrap();
+        assert_eq!(upgraded.relay_version.as_deref(), Some("0.2.0"));
+        assert!(upgraded.features.unwrap().image_storage);
+        let disk: RelayConfig = serde_json::from_str(r#"{"url":"https://r.dev","clientId":"old"}"#).unwrap();
+        assert_eq!(disk.features, None);
         assert_eq!(ok(r#"{"clientId":"Iv1.abc","appSlug":null}"#).unwrap().app_slug, None);
         assert_eq!(ok(r#"{"clientId":"Iv1.abc"}"#).unwrap().app_slug, None);
         assert!(ok(r#"{"clientId":""}"#).is_err());
@@ -949,10 +988,13 @@ mod tests {
             url: "https://r.dev".into(),
             client_id: "id".into(),
             app_slug: None,
+            relay_version: Some("0.2.0".into()),
+            features: Some(RelayFeatures { image_storage: true }),
         };
         assert_eq!(
             serde_json::to_value(&config).unwrap(),
-            json!({ "url": "https://r.dev", "clientId": "id", "appSlug": null })
+            json!({ "url": "https://r.dev", "clientId": "id", "appSlug": null,
+              "relayVersion": "0.2.0", "features": { "imageStorage": true } })
         );
     }
 

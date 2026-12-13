@@ -175,6 +175,7 @@ pub fn run() {
             github::auth_sign_out,
             github::github_get,
             github::relay_config,
+            github::relay_check,
             github::relay_connect,
             github::relay_ticket,
             export::save_file

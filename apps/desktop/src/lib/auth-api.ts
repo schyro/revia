@@ -58,10 +58,15 @@ export type RelayConfig = {
   clientId: string;
   /** The GitHub App's slug, for "install the app" links. */
   appSlug: string | null;
+  relayVersion?: string | null;
+  features?: { imageStorage: boolean } | null;
 };
 
 /** The saved relay, or null when none has been chosen yet. */
 export const relayConfig = () => invoke<RelayConfig | null>("relay_config");
+
+/** Re-read the saved relay without changing sign-in state. Older relays lack browser CORS headers. */
+export const relayCheck = () => invoke<RelayConfig>("relay_check");
 
 /**
  * Validates `url`, reads the relay's config and saves it. Signs out on the Rust

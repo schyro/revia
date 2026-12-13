@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { version as relayVersion } from "../package.json";
 import { routePartykitRequest } from "partyserver";
 import { YServer } from "y-partyserver";
 import * as Y from "yjs";
@@ -357,7 +358,7 @@ export class BackupRegistry extends DurableObject<Env> {
   }
 }
 
-/** `GET /config`: what the desktop app needs to sign in through this relay. */
+/** Public metadata. Browser sync tests also read it without credentials. */
 async function handleConfigRequest(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") {
     return Response.json({ error: "method_not_allowed" }, { status: 405, headers: { Allow: "GET", "Cache-Control": "no-store" } });
@@ -368,11 +369,16 @@ async function handleConfigRequest(request: Request, env: Env): Promise<Response
   } catch {
     return json({ error: "server_error", message: "The relay could not load its config." }, 500);
   }
+  const info = { relayVersion, features: { imageStorage: true } };
+  const headers = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
+  if (!app && secrets(env).DEV_AUTH_BYPASS === "true") {
+    return Response.json({ clientId: "dev", appSlug: null, ...info }, { headers });
+  }
   if (!app) {
     const origin = new URL(request.url).origin;
     return json({ error: "not_configured", message: `This relay is not set up yet. Open ${origin}/setup.` }, 503);
   }
-  return json({ clientId: app.clientId, appSlug: app.slug });
+  return Response.json({ clientId: app.clientId, appSlug: app.slug, ...info }, { headers });
 }
 
 function registry(env: Env) {
