@@ -109,7 +109,7 @@ The shared image budget defaults to **3,000 MB across all repositories on one re
 
 The client accepts up to 50 MB per source image and stores up to 2 MB per shared file. Large still images may be resized and converted to WebP. Keep the originals if needed. Images are deduplicated within a repository and downloaded when a page is opened. To finish pending uploads, open the same teamspace on the originating device while connected.
 
-**Backup scope.** GitHub snapshots contain image references only. The relay holds the shared files. Exports do not bundle those files. Keep a separate copy of important images before replacing a relay. Images without a page reference become eligible for cleanup after the period chosen under **Settings → Teamspace**: 1, 7 or 30 days (30 by default, and always 30 on relays before 0.3.0). A page in Trash retains its references until it is permanently deleted.
+**Backup scope.** GitHub snapshots contain image references only. The relay holds the shared files. Exports include uploaded images that can be read at export time, so export important pages before replacing a relay. Images without a page reference become eligible for cleanup after the period chosen under **Settings → Teamspace**: 1, 7 or 30 days (30 by default, and always 30 on relays before 0.3.0). A page in Trash retains its references until it is permanently deleted.
 
 ## 🛠️ Development
 

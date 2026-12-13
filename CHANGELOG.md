@@ -1,3 +1,32 @@
+# Revia v0.10.0
+
+## What's new
+
+- **German and Spanish.** Revia is now available in English, German, Spanish, and Turkish. Choose a language from the new dropdown in Settings → Appearance.
+- **Images in exports.** Exports now include uploaded images. Single-file HTML and PDF embed them, zip exports store them in an `images` folder, and a Markdown page with images exports as a zip. Importing restores the images.
+- **Unused image retention.** Choose in Settings → Teamspace whether images that no page uses are kept for 1, 7, or 30 days before they are deleted.
+
+## Changes
+
+- The changelog opens in a dialog.
+- Messages with counts use the correct plural forms in every language.
+- The Home title bar no longer has its own background, and the sidebar sign-in button stays on one line.
+
+## Fixes
+
+- A new table row that the view's filters would hide opens right away instead of disappearing.
+- Pages inside archived folders no longer appear in search or open as regular pages. Restore them from the Archive.
+- Meetings stay editable after you move local notes into a teamspace.
+- Folders moved into each other at the same time on two devices no longer disappear from the sidebar.
+- An image the relay rejects no longer blocks later uploads.
+- AVIF images from more apps are accepted.
+- Pages keep loading when the relay's image storage fails.
+- The editor keeps its content and undo history when the relay check confirms image support.
+
+## Updating a self-hosted relay
+
+Choosing an image retention period requires relay 0.3.0. Older relays keep unused images for 30 days. Redeploy the existing Cloudflare Worker with the v0.10.0 relay code, then choose **Check again** under Settings → Account and sync. [Relay code](https://github.com/schyro/revia/tree/v0.10.0/apps/relay)
+
 # Revia v0.9.0
 
 ## What's new
