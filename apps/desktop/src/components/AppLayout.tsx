@@ -12,7 +12,7 @@ import { PeekedCardContext, PresenceContext, useTeamPresence } from "../lib/pres
 import { backfillIndex } from "../lib/search-index";
 import { startAutoPurge } from "../lib/trash";
 import { QuickSwitcher } from "./QuickSwitcher";
-import { activeTeamspace, getTicket, loadRelay, loadUser, userColor, useSession } from "../lib/session";
+import { activeTeamspace, checkRelay, getTicket, loadRelay, loadUser, supportsImages, userColor, useSession } from "../lib/session";
 import { openWorkspace, usePages, useWorkspaceReady, workspaceDoc, workspaceProvider } from "../lib/workspace";
 import { MoveLocalNotesPrompt } from "./MoveLocalNotesDialog";
 import { AppSettings } from "./settings/AppSettings";
@@ -34,6 +34,7 @@ export function AppLayout() {
   const user = useSession((s) => s.user);
   const userLoaded = useSession((s) => s.userLoaded);
   const relayUrl = useSession((s) => s.relay?.url ?? null);
+  const relayClient = useSession((s) => s.relay?.clientId);
   const relayLoaded = useSession((s) => s.relayLoaded);
   const [openedKey, setOpenedKey] = useState<string | null>(null);
   // The local workspace depends on neither the user nor the relay, so signing in there keeps open dialogs.
@@ -43,6 +44,13 @@ export function AppLayout() {
     void loadUser();
     void loadRelay();
   }, []);
+
+  useEffect(() => {
+    if (!relayUrl) return;
+    void checkRelay();
+    window.addEventListener("online", checkRelay);
+    return () => window.removeEventListener("online", checkRelay);
+  }, [relayUrl, relayClient]);
 
   useLayoutEffect(() => {
     if (!userLoaded || !relayLoaded) return;
@@ -73,10 +81,11 @@ function Workspace() {
   const t = useTranslation();
   const ready = useWorkspaceReady();
   useBackgroundSync();
+  const images = useSession((s) => supportsImages(s.relay));
   useEffect(() => {
     const target = syncTarget();
-    if (target) return startImageSync(target);
-  }, []);
+    if (target && images) return startImageSync(target);
+  }, [images]);
   useReminderClock();
 
   // List the signed-in user in the teamspace's people directory (for Person values).

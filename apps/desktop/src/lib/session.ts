@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { authSignOut, authStatus, relayConfig, relayTicket, type GithubUser, type RelayConfig } from "./auth-api";
+import { authSignOut, authStatus, relayCheck, relayConfig, relayTicket, type GithubUser, type RelayConfig } from "./auth-api";
 
 /** A teamspace is a private data repo, identified by its numeric GitHub id. */
 export type Teamspace = { repoId: number; fullName: string };
@@ -32,6 +32,7 @@ type SessionState = {
   relay: RelayConfig | null;
   /** True once the saved relay has been read. */
   relayLoaded: boolean;
+  relayStatus: "idle" | "checking" | "checked" | "unreachable";
   teamspaces: Teamspace[];
   /** null = the local workspace on this device. */
   activeRepoId: number | null;
@@ -52,6 +53,7 @@ export const useSession = create<SessionState>()(
       userLoaded: devMode,
       relay: devMode ? devRelay : null,
       relayLoaded: devMode,
+      relayStatus: "idle",
       teamspaces: devMode ? [{ repoId: devRepoId, fullName: "dev/revia-data" }] : [],
       activeRepoId: null,
       localMoveOffered: false,
@@ -60,7 +62,7 @@ export const useSession = create<SessionState>()(
         const previous = get().relay;
         // Tickets are only valid at the relay that issued them.
         if (previous?.url !== relay?.url || previous?.clientId !== relay?.clientId) clearTickets();
-        set({ relay, relayLoaded: true });
+        set({ relay, relayLoaded: true, relayStatus: "idle" });
       },
       addTeamspace: (teamspace) =>
         set((s) => ({
@@ -111,6 +113,51 @@ export async function loadRelay(): Promise<void> {
   } catch (error) {
     console.error("Could not read the saved relay", error);
     setRelay(null);
+  }
+}
+
+export const MIN_IMAGE_RELAY = "0.2.0";
+
+/** Old files on disk have no feature info. A successful legacy response explicitly reports false. */
+export function supportsImages(relay: RelayConfig | null): boolean | undefined {
+  if (!relay?.features) return undefined;
+  if (!relay.features.imageStorage || !relay.relayVersion) return false;
+  const version = /^(\d+)\.(\d+)\.(\d+)(?:\+[-.\w]+)?$/.exec(relay.relayVersion);
+  if (!version) return false;
+  const minimum = MIN_IMAGE_RELAY.split(".").map(Number);
+  for (const [i, part] of minimum.entries()) {
+    const current = Number(version[i + 1]);
+    if (current !== part) return current > part;
+  }
+  return true;
+}
+
+async function browserRelayCheck(relay: RelayConfig): Promise<RelayConfig> {
+  const response = await fetch(new URL("/config", relay.url), {
+    credentials: "omit", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error("Relay unavailable");
+  const config = await response.json();
+  if (typeof config?.clientId !== "string" || !config.clientId.trim()) throw new Error("Invalid relay response");
+  return {
+    ...relay,
+    relayVersion: typeof config.relayVersion === "string" ? config.relayVersion : null,
+    features: { imageStorage: config.features?.imageStorage === true },
+  };
+}
+
+/** Refresh the active relay only. A connectivity failure preserves previously confirmed offline capabilities. */
+export async function checkRelay() {
+  const { relay, relayStatus } = useSession.getState();
+  if (!relay || relayStatus === "checking") return;
+  useSession.setState({ relayStatus: "checking" });
+  try {
+    const fresh = await (devMode ? browserRelayCheck(relay) : relayCheck());
+    if (useSession.getState().relay !== relay) return;
+    if (fresh.url !== relay.url || fresh.clientId !== relay.clientId) throw new Error("Relay changed");
+    useSession.setState({ relay: fresh, relayStatus: "checked" });
+  } catch {
+    if (useSession.getState().relay === relay) useSession.setState({ relayStatus: "unreachable" });
   }
 }
 

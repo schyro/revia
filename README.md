@@ -101,6 +101,8 @@ Secrets set with `wrangler secret put` (`GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIV
 
 Existing installations need the updated relay (Wrangler migration `v4`) and desktop client. Deploy the relay first. The new Durable Object uses the same Cloudflare account and GitHub access checks. No separate bucket or service account is needed.
 
+Revia checks the saved relay on startup, on reconnect and when settings open. **Settings → Account and sync** shows its version and an upgrade guide for older installations. Shared uploads and storage controls require relay 0.2.0 or later with `features.imageStorage` enabled. Older relays continue to sync notes. After upgrading the existing Worker, select **Check again** to enable images without signing in again.
+
 **Settings → Teamspace** shows the synced sizes of images, page content, databases and workspace metadata. Older documents are counted when they next sync. These are payload sizes, excluding SQLite overhead and other projects on your Cloudflare account.
 
 The shared image budget defaults to **3,000 MB across all repositories on one relay**. The GitHub App's personal owner can edit it from 0 to 4,500 MB. For an organization-owned app, set the optional Worker variable `STORAGE_ADMIN_ID` to a trusted member's numeric GitHub user ID. This overrides the default owner check. Zero pauses new uploads. Reducing the budget preserves existing images. Leave room for documents and other uses of the account's [Durable Objects quota](https://developers.cloudflare.com/durable-objects/platform/limits/).

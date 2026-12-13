@@ -3,7 +3,7 @@ import { History } from "lucide-react";
 import { setTrashRetentionDays, trashRetentionDays } from "@revia/core";
 import { githubGet } from "../../lib/auth-api";
 import { useMembers } from "../../lib/members";
-import { activeTeamspace, devMode, userColor, useSession, type Teamspace } from "../../lib/session";
+import { activeTeamspace, devMode, supportsImages, userColor, useSession, type Teamspace } from "../../lib/session";
 import { RETENTION_CHOICES, retentionLabel, useWorkspaceSettings } from "../../lib/trash";
 import { workspaceDoc } from "../../lib/workspace";
 import { relativeTime } from "../InboxPanel";
@@ -12,6 +12,7 @@ import { SecondaryButton } from "../ui/Dialog";
 import { SettingRow, SettingsHeading, Segmented } from "./controls";
 import { useLocale, useTranslation } from "../../lib/i18n";
 import { TeamspaceStorage } from "./TeamspaceStorage";
+import { RelayStatus } from "./RelayStatus";
 
 type BackupState = { status: "off" } | { status: "loading" } | { status: "none" } | { status: "failed" } | { status: "ready"; at: number };
 
@@ -66,6 +67,7 @@ export function TeamspaceSettings({ onRestore }: { onRestore: (teamspace: Teamsp
   const retention = trashRetentionDays(useWorkspaceSettings());
   const backup = useLastBackup(teamspace, user !== null && !devMode);
   const shared = teamspace !== null && user !== null;
+  const images = useSession((s) => supportsImages(s.relay));
   const retentionOptions = RETENTION_CHOICES.map((days) => ({ value: days === null ? "never" : String(days), label: retentionLabel(days, t) }));
 
   return (
@@ -74,6 +76,7 @@ export function TeamspaceSettings({ onRestore }: { onRestore: (teamspace: Teamsp
       <p className="mt-1 truncate text-[14px] text-muted">
         {teamspace ? teamspace.fullName : t("workspace.localNotesOnDevice")}
       </p>
+      <RelayStatus compact />
       {!shared && (
         <p className="mt-4 rounded-card border border-line bg-surface p-4 text-[14px] text-muted">
           {teamspace
@@ -99,7 +102,7 @@ export function TeamspaceSettings({ onRestore }: { onRestore: (teamspace: Teamsp
         </section>
       )}
 
-      {shared && <TeamspaceStorage key={`${teamspace.repoId}-${user.id}`} space={teamspace} />}
+      {shared && images && <TeamspaceStorage key={`${teamspace.repoId}-${user.id}`} space={teamspace} />}
       <div className="mt-4 divide-y divide-line border-t border-line">
         <SettingRow label={t("navigation.trash")} description={t("trash.retention.description")}>
           <Segmented

@@ -9,7 +9,7 @@ import "@blocknote/mantine/style.css";
 import { syncTarget, waitForSync } from "../lib/docs";
 import { resolveImageUrl, saveLocalImage } from "../lib/local-images";
 import { cachePrefix, flushImages, imageResolver, saveTeamImage, useUploads } from "../lib/team-images";
-import { useSession } from "../lib/session";
+import { supportsImages, useSession } from "../lib/session";
 import { useThemeMode } from "../lib/appearance";
 import { capitalizeListItems } from "./editor/capitalizeListItems";
 import { EditorCaret } from "./editor/EditorCaret";
@@ -85,6 +85,9 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
   const target = syncTarget();
   const me = target?.user;
   const uploads = useUploads();
+  const images = useSession((s) => supportsImages(s.relay));
+  const canUpload = local || (!!target && images === true);
+  const [imageError, setImageError] = useState<string | null>(null);
   const resolver = useRef<ReturnType<typeof imageResolver> | null>(null);
   useEffect(() => () => {
     resolver.current?.dispose();
@@ -106,7 +109,6 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
     }
     return resolveImageUrl(url, local);
   }, [local, target]);
-  const [imageError, setImageError] = useState<string | null>(null);
   const storeImage = useCallback(async (file: File) => {
     setImageError(null);
     try {
@@ -122,7 +124,7 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
     {
       schema: editorSchema,
       dictionary: { ...dictionary },
-      uploadFile: local || target ? storeImage : undefined,
+      uploadFile: canUpload ? storeImage : undefined,
       resolveFileUrl,
       extensions: [
         capitalizeListItems,
@@ -134,7 +136,7 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
         }),
       ],
     },
-    [doc, provider, local, storeImage, resolveFileUrl],
+    [doc, provider, local, canUpload, storeImage, resolveFileUrl],
   );
 
   useLayoutEffect(() => {
@@ -194,7 +196,7 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
         </BlockNoteView>
       </BlockNoteContext.Provider>
       {imageError && <p role="alert" className="px-2 py-1 text-[13px] text-red-500">{imageError}</p>}
-      {target && uploads.prefix === cachePrefix(target) && uploads.pending > 0 && (
+      {target && canUpload && uploads.prefix === cachePrefix(target) && uploads.pending > 0 && (
         <p role="status" className="px-2 py-1 text-[13px] text-muted">
           {translate(uploads.issue ?? "editor.image.pending")}{" "}
           <button type="button" className="text-accent hover:underline" onClick={() => void flushImages(target)}>

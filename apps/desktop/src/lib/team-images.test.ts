@@ -4,7 +4,9 @@ import { assetRequest, cachePrefix, flushImages, saveTeamImage, useUploads } fro
 import { imageCache } from "./image-cache";
 
 const target = { repoId: 5, relayUrl: "https://relay.test", user: { id: 7 }, getTicket: async () => "signed" };
+const support = vi.fn(() => true);
 vi.mock("./session", () => ({
+  supportsImages: () => support(),
   useSession: { getState: () => ({ relay: { url: target.relayUrl }, user: target.user }) },
 }));
 vi.mock("./i18n", () => ({ translate: (key: string) => key }));
@@ -13,6 +15,7 @@ vi.mock("./image-cache", () => ({
 }));
 
 afterEach(() => {
+  support.mockReturnValue(true);
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -32,6 +35,17 @@ test("never send a new session's ticket to a previously selected relay", async (
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   await expect(assetRequest({ ...target, relayUrl: "https://old.test" }, "usage")).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("legacy relays never upload, enqueue or drain pending images", async () => {
+  support.mockReturnValue(false);
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  await expect(saveTeamImage(target, new Blob(["abc"], { type: "image/png" }))).rejects.toThrow("updateRequired");
+  await flushImages(target);
+  expect(imageCache.save).not.toHaveBeenCalled();
+  expect(imageCache.pending).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
 });
 

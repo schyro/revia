@@ -3,7 +3,7 @@ import type { SyncTarget } from "./docs";
 import { translate, type MessageKey } from "./i18n";
 import { imageCache } from "./image-cache";
 import { imageHash, prepareImage } from "./image-optimization";
-import { getTicket, useSession, type Teamspace } from "./session";
+import { getTicket, supportsImages, useSession, type Teamspace } from "./session";
 
 export type AssetTarget = Pick<SyncTarget, "repoId" | "relayUrl" | "getTicket"> & { user: { id: number } };
 
@@ -17,10 +17,17 @@ export function cachePrefix(target: AssetTarget) {
   return [new URL(target.relayUrl).origin, target.user.id, target.repoId, ""].join("|");
 }
 
-export async function assetRequest(target: AssetTarget, key: string, init: RequestInit = {}) {
-  const ticket = await target.getTicket();
+function requireImageSupport(target: AssetTarget) {
   const { relay, user } = useSession.getState();
   if (relay?.url !== target.relayUrl || user?.id !== target.user.id) throw new Error(translate("editor.image.unavailable"));
+  const supported = supportsImages(relay);
+  if (!supported) throw new Error(translate(supported === false ? "relay.updateRequired" : "editor.image.unavailable"));
+}
+
+export async function assetRequest(target: AssetTarget, key: string, init: RequestInit = {}) {
+  requireImageSupport(target);
+  const ticket = await target.getTicket();
+  requireImageSupport(target);
   const headers = new Headers(init.headers);
   headers.set("Authorization", "Bearer " + ticket);
   return fetch(new URL(`/assets/${target.repoId}/${key}`, target.relayUrl), {
@@ -43,6 +50,7 @@ const flushing = new Map<string, Promise<void>>();
 
 /** Retry after a restart, a reconnect or a manual retry, even if the page is closed. */
 export function flushImages(target: AssetTarget) {
+  if (!supportsImages(useSession.getState().relay)) return Promise.resolve();
   const prefix = cachePrefix(target);
   const running = flushing.get(prefix);
   if (running) return running;
@@ -78,6 +86,7 @@ export function startImageSync(target: AssetTarget) {
 }
 
 export async function saveTeamImage(target: AssetTarget, file: Blob, allowOffline = true) {
+  requireImageSupport(target);
   const blob = await prepareImage(file);
   const hash = await imageHash(blob);
   const prefix = cachePrefix(target);
@@ -90,6 +99,7 @@ export async function saveTeamImage(target: AssetTarget, file: Blob, allowOfflin
   });
   if (error) throw new Error(translate(error));
   if (offline) {
+    requireImageSupport(target);
     if (!allowOffline) throw new Error(translate("editor.image.unavailable"));
     await imageCache.save(key, blob, true);
     useUploads.setState({ prefix, pending: (await imageCache.pending(prefix)).length, issue: "editor.image.pending" });

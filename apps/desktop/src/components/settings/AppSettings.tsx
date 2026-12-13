@@ -4,7 +4,7 @@ import { Cloud, Info, Keyboard, Monitor, Palette, Users, type LucideIcon } from 
 import { Modal } from "../ui/Dialog";
 import { SignInDialog } from "../SignInDialog";
 import { RestoreBackupDialog } from "../RestoreBackupDialog";
-import type { Teamspace } from "../../lib/session";
+import { checkRelay, supportsImages, useSession, type Teamspace } from "../../lib/session";
 import { AboutSettings } from "./AboutSettings";
 import { AccountSettings } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
@@ -44,6 +44,10 @@ const tabs = isTauri() ? allTabs : allTabs.filter((t) => t.id !== "desktop");
 export function AppSettings() {
   const t = useTranslation();
   const [open, setOpen] = useState(false);
+  const outdated = useSession((s) => s.relayStatus !== "unreachable" && supportsImages(s.relay) === false);
+  useEffect(() => {
+    if (open) void checkRelay();
+  }, [open]);
   const [tab, setTab] = useState<AppSettingsTab>("appearance");
   const [signingIn, setSigningIn] = useState(false);
   // The teamspace stays set after closing so the dialog can animate out.
@@ -92,6 +96,7 @@ export function AppSettings() {
                 key={id}
                 type="button"
                 aria-current={tab === id ? "page" : undefined}
+                aria-description={id === "account" && outdated ? t("relay.outdated") : undefined}
                 onClick={() => setTab(id)}
                 className={`flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[14px] ${
                   tab === id ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
@@ -99,6 +104,9 @@ export function AppSettings() {
               >
                 <Icon className="size-4" />
                 {t(labelKey)}
+                {id === "account" && outdated && (
+                  <span className="ml-auto size-2 rounded-full bg-amber-500" title={t("relay.outdated")} aria-hidden />
+                )}
               </button>
             ))}
           </nav>

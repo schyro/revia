@@ -4,6 +4,7 @@ import { signOut, userColor, useSession } from "../../lib/session";
 import { PrimaryButton, SecondaryButton } from "../ui/Dialog";
 import { Avatar } from "../SyncBadge";
 import { SettingRow, SettingsHeading } from "./controls";
+import { RelayStatus } from "./RelayStatus";
 import { useTranslation } from "../../lib/i18n";
 
 /** The GitHub account, relay and teamspace of this device. `onSignIn` opens the sign-in flow. */
@@ -55,6 +56,7 @@ export function AccountSettings({ onSignIn }: { onSignIn: () => void }) {
         <SettingRow label={t("auth.relay.label")} description={relay ? relay.url : t("settings.account.relayNotSet")}>
           {user && <SecondaryButton onClick={onSignIn}>{t("common.change")}</SecondaryButton>}
         </SettingRow>
+        <RelayStatus />
         <SettingRow
           label={t("settings.teamspace.title")}
           description={teamspace ? t("settings.account.syncedWith", { name: teamspace.fullName }) : t("settings.account.localNotesDescription")}
