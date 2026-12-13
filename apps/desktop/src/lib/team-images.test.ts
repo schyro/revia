@@ -79,3 +79,19 @@ test("offline images survive in the pending store until a successful retry", asy
   expect(imageCache.uploaded).toHaveBeenCalledWith(key);
   expect(useUploads.getState().pending).toBe(0);
 });
+
+test("a rejected image leaves the queue so later images still upload", async () => {
+  const prefix = cachePrefix(target);
+  const rejected = prefix + "a".repeat(64);
+  const valid = prefix + "b".repeat(64);
+  const pending = new Set([rejected, valid]);
+  vi.mocked(imageCache.pending).mockImplementation(async () => [...pending]);
+  vi.mocked(imageCache.uploaded).mockImplementation(async (key) => void pending.delete(key));
+  vi.mocked(imageCache.get).mockResolvedValue(new Blob(["abc"], { type: "image/avif" }));
+  const fetch = vi.fn(async (url: URL) => new Response(null, { status: url.href.endsWith("a".repeat(64)) ? 415 : 201 }));
+  vi.stubGlobal("fetch", fetch);
+  await flushImages(target);
+  expect(fetch.mock.calls.map(([url]) => url.href.slice(-1))).toEqual(["a", "b"]);
+  expect(pending.size).toBe(0);
+  expect(useUploads.getState()).toMatchObject({ pending: 0, issue: "editor.image.invalid" });
+});

@@ -44,7 +44,10 @@ async function upload(target: AssetTarget, hash: string, blob: Blob) {
   return null;
 }
 
-type UploadState = { prefix: string; pending: number; issue: MessageKey | null };
+/** Upload results that do not change on retry. A full quota or an outage can clear up. */
+const REJECTED = new Set<MessageKey>(["editor.image.teamSize", "editor.image.invalid"]);
+
+type UploadState ={ prefix: string; pending: number; issue: MessageKey | null };
 export const useUploads = create<UploadState>(() => ({ prefix: "", pending: 0, issue: null }));
 const flushing = new Map<string, Promise<void>>();
 
@@ -59,9 +62,16 @@ export function flushImages(target: AssetTarget) {
     let issue: MessageKey | null = null;
     for (const key of keys) {
       const blob = await imageCache.get(String(key));
-      if (!blob) continue;
-      issue = await upload(target, String(key).slice(prefix.length), blob).catch(() => "editor.image.pending" as const);
-      if (issue) break;
+      const result = blob
+        ? await upload(target, String(key).slice(prefix.length), blob).catch(() => "editor.image.pending" as const)
+        : null;
+      // The relay will never accept these bytes, so retrying would only hold back the rest
+      // of the queue. The device keeps its cached copy; other devices cannot load it.
+      if (result && !REJECTED.has(result)) {
+        issue = result;
+        break;
+      }
+      issue ??= result;
       await imageCache.uploaded(String(key));
     }
     const pending = (await imageCache.pending(prefix)).length;
