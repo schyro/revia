@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronRight, Plus, SmilePlus } from "lucide-react";
-import { childrenOf, createPage, trashedTreeIds, updatePage, type PageMeta } from "@revia/core";
+import { childrenOf, createPage, inactiveTreeIds, updatePage, type PageMeta } from "@revia/core";
 import { hasOwnIcon, PageIcon } from "../components/PageIcon";
 import { IconPicker, type IconPatch } from "../components/IconPicker";
 import { Popover } from "../components/ui/Popover";
@@ -27,7 +27,7 @@ export function PagePage() {
   const pages = usePages();
   const page = usePage(pageId);
 
-  if (!page || page.archived || trashedTreeIds(pages).has(page.id)) {
+  if (!page || inactiveTreeIds(pages).has(page.id)) {
     return (
       <div className="grid flex-1 place-items-center text-sm text-muted">
         <div className="text-center">

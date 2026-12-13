@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
 import { Search } from "lucide-react";
-import { hiddenTreeIds, type PageMeta } from "@revia/core";
+import { hiddenTreeIds, inactiveTreeIds, type PageMeta } from "@revia/core";
 import { loadRecentPages, recordRecentPage } from "../lib/recent-pages";
 import { indexScope } from "../lib/search-index";
 import { searchPages, type SearchResult } from "../lib/search";
@@ -131,7 +131,9 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
   const openRow = (row: Row | undefined) => {
     if (!row) return;
     onClose();
-    void navigate({ to: "/p/$pageId", params: { pageId: row.page.id } });
+    // Archived pages (and what is inside them) have no page route; the Archive lists them for restoring.
+    if (inactiveTreeIds(pages).has(row.page.id)) void navigate({ to: "/archive" });
+    else void navigate({ to: "/p/$pageId", params: { pageId: row.page.id } });
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {

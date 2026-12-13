@@ -1,4 +1,4 @@
-import { makeSnippet, searchTokens, hiddenTreeIds, titleScore, type PageMeta, type Snippet } from "@revia/core";
+import { makeSnippet, searchTokens, hiddenTreeIds, inactiveTreeIds, titleScore, type PageMeta, type Snippet } from "@revia/core";
 import { indexScope } from "./search-index";
 import { indexSearch } from "./search-store";
 
@@ -16,7 +16,7 @@ const BODY_LIMIT = 50;
  * Searches the active workspace: titles in memory (every page is in the workspace
  * doc) and page content through the local FTS index. Title matches come first,
  * then content-only matches by relevance. Template pages never match; archived
- * pages only with `includeArchived`.
+ * pages, and everything inside them, only with `includeArchived`.
  */
 export async function searchPages(
   query: string,
@@ -25,10 +25,9 @@ export async function searchPages(
 ): Promise<SearchResult[]> {
   const tokens = searchTokens(query);
   if (tokens.length === 0) return [];
-  const hidden = hiddenTreeIds(pages);
-  const candidates = new Map(
-    pages.filter((page) => !hidden.has(page.id) && (opts.includeArchived || !page.archived)).map((page) => [page.id, page]),
-  );
+  // Template and trashed trees never match; an archived page hides everything below it too.
+  const hidden = opts.includeArchived ? hiddenTreeIds(pages) : new Set([...hiddenTreeIds(pages), ...inactiveTreeIds(pages)]);
+  const candidates = new Map(pages.filter((page) => !hidden.has(page.id)).map((page) => [page.id, page]));
 
   const hits = await indexSearch(indexScope(), tokens, BODY_LIMIT).catch((error: unknown) => {
     console.error("Search failed", error);
