@@ -12,13 +12,16 @@
       // Single instance holding the relay's GitHub App config, ticket key and setup states.
       { "name": "RelayConfig", "class_name": "RelayConfig" },
       // One instance per teamspace, with state attached to its open WebSockets.
-      { "name": "PresenceRoom", "class_name": "PresenceRoom" }
+      { "name": "PresenceRoom", "class_name": "PresenceRoom" },
+      // One store per relay so uploads across all repositories share one atomic quota.
+      { "name": "AssetStore", "class_name": "AssetStore" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["DocRoom", "BackupRegistry"] },
     { "tag": "v2", "new_sqlite_classes": ["RelayConfig"] },
-    { "tag": "v3", "new_sqlite_classes": ["PresenceRoom"] }
+    { "tag": "v3", "new_sqlite_classes": ["PresenceRoom"] },
+    { "tag": "v4", "new_sqlite_classes": ["AssetStore"] }
   ],
   // Hourly backup to the private data repo.
   "triggers": { "crons": ["0 * * * *"] }

@@ -2,12 +2,16 @@ import { DurableObject } from "cloudflare:workers";
 import { routePartykitRequest } from "partyserver";
 import { YServer } from "y-partyserver";
 import * as Y from "yjs";
-import { authorizeConnection, signTicket, type AuthError } from "./auth";
+import { authorizeConnection, roomRepoId, signTicket, type AuthError } from "./auth";
+import { imageReferences } from "./assets";
 import { backupBatch, type DirtyEntry } from "./backup";
 import { relayConfig, resolveAppCredentials, resolveConfiguredApp, resolveTicketKey, secrets } from "./config";
 import { createAppJwt, GitHubClient, importAppPrivateKey, listInstallationRepos, type InstallationRepo } from "./github-app";
 import { handleSetup } from "./setup";
 import { presenceIdentityHeader } from "./presence-room";
+import { assetRequest, AssetStore } from "./asset-store";
+
+export { AssetStore };
 
 export { RelayConfig } from "./relay-config";
 export { PresenceRoom } from "./presence-room";
@@ -161,19 +165,36 @@ export class DocRoom extends YServer<Env> {
     const state = readSnapshot(this.ctx.storage.sql);
     if (!state) return;
     Y.applyUpdate(this.document, state);
-    // Rooms that existed before backups (or whose marking was lost) are queued once
-    // on their next load; background sync loads every doc at app start.
-    if (!this.ctx.storage.kv.get("backup_queued")) await this.queueBackup();
+    // Backfill existing rooms as clients sync them, without forcing another GitHub backup.
+    if (!this.ctx.storage.kv.get("backup_queued")) await this.queueBackup(state.byteLength);
+    else if (!this.ctx.storage.kv.get("size_indexed")) {
+      await registry(this.env).recordSize(this.name, state.byteLength);
+      this.ctx.storage.kv.put("size_indexed", true);
+    }
+    await this.indexImages();
   }
 
   async onSave() {
-    writeSnapshot(this.ctx, Y.encodeStateAsUpdate(this.document));
-    await this.queueBackup();
+    const state = Y.encodeStateAsUpdate(this.document);
+    writeSnapshot(this.ctx, state);
+    await this.queueBackup(state.byteLength);
+    await this.indexImages();
   }
 
-  private async queueBackup() {
-    await registry(this.env).markDirty(this.name);
+  private async queueBackup(bytes: number) {
+    await registry(this.env).markDirty(this.name, bytes);
     this.ctx.storage.kv.put("backup_queued", true);
+    this.ctx.storage.kv.put("size_indexed", true);
+  }
+
+  private async indexImages() {
+    const repo = roomRepoId(this.name);
+    if (!repo || !this.name.startsWith(`${repo}~page:`)) return;
+    const hashes = imageReferences(this.document);
+    const value = hashes.join(",");
+    if ((this.ctx.storage.kv.get<string>("images") ?? "") === value) return;
+    await this.env.AssetStore.getByName("global").setReferences(repo, this.name, hashes);
+    this.ctx.storage.kv.put("images", value);
   }
 
   /** Persisted state for the backup. Reads storage only, so it works without `onStart()`. */
@@ -182,7 +203,7 @@ export class DocRoom extends YServer<Env> {
   }
 }
 
-/** Durable Object SQLite rows are limited to 2 MB, so a doc's state is stored in chunks. */
+/** Keep snapshot chunks comfortably below SQLite row limits. */
 const SNAPSHOT_CHUNK_BYTES = 1024 * 1024;
 
 function ensureSnapshotTables(sql: SqlStorage) {
@@ -238,9 +259,29 @@ export class BackupRegistry extends DurableObject<Env> {
     super(ctx, env);
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS dirty (name TEXT PRIMARY KEY, changed_at INTEGER NOT NULL)");
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS backup_run (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS doc_sizes (name TEXT PRIMARY KEY, bytes INTEGER NOT NULL)");
   }
 
-  markDirty(name: string): void {
+  recordSize(name: string, bytes: number): void {
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO doc_sizes VALUES (?, ?)", name, bytes);
+  }
+
+  documentUsage(repo: number) {
+    const result = { pages: 0, databases: 0, workspace: 0 };
+    const prefix = `${repo}~`;
+    for (const row of this.ctx.storage.sql.exec<{ name: string; bytes: number }>(
+      "SELECT name, bytes FROM doc_sizes WHERE name GLOB ?", prefix + "*",
+    )) {
+      const doc = row.name.slice(prefix.length);
+      if (doc.startsWith("page:")) result.pages += row.bytes;
+      else if (doc.startsWith("database:")) result.databases += row.bytes;
+      else result.workspace += row.bytes;
+    }
+    return result;
+  }
+
+  markDirty(name: string, bytes: number): void {
+    this.recordSize(name, bytes);
     this.ctx.storage.sql.exec("INSERT OR REPLACE INTO dirty (name, changed_at) VALUES (?, ?)", name, Date.now());
   }
 
@@ -339,6 +380,7 @@ function registry(env: Env) {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/assets/")) return assetRequest(request, env);
     if (pathname === "/auth/ticket") return handleTicketRequest(request, env);
     if (pathname === "/config") return handleConfigRequest(request, env);
     if (pathname === "/setup" || pathname.startsWith("/setup/")) {
@@ -357,6 +399,6 @@ export default {
   },
 
   async scheduled(_controller, env) {
-    await registry(env).startBackup();
+    await Promise.all([registry(env).startBackup(), env.AssetStore.getByName("global").sweep()]);
   },
 } satisfies ExportedHandler<Env>;

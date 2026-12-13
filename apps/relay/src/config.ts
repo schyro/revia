@@ -6,7 +6,7 @@
 import { createAppJwt, GitHubClient, importAppPrivateKey } from "./github-app";
 import type { AppCredentials, ConfiguredApp, OwnerType } from "./setup";
 
-type SecretName = "TICKET_SECRET" | "GITHUB_APP_CLIENT_ID" | "GITHUB_APP_PRIVATE_KEY" | "SETUP_PASSWORD" | "DEV_AUTH_BYPASS";
+type SecretName = "TICKET_SECRET" | "GITHUB_APP_CLIENT_ID" | "GITHUB_APP_PRIVATE_KEY" | "SETUP_PASSWORD" | "DEV_AUTH_BYPASS" | "STORAGE_ADMIN_ID";
 /** Generated types only know the secrets present in the local `.dev.vars`, so treat all of them as optional. */
 export type Secrets = Partial<Record<SecretName, string>>;
 
@@ -18,6 +18,7 @@ export function secrets(env: Env): Secrets {
     GITHUB_APP_PRIVATE_KEY: all.GITHUB_APP_PRIVATE_KEY || undefined,
     SETUP_PASSWORD: all.SETUP_PASSWORD || undefined,
     DEV_AUTH_BYPASS: all.DEV_AUTH_BYPASS || undefined,
+    STORAGE_ADMIN_ID: all.STORAGE_ADMIN_ID || undefined,
   };
 }
 

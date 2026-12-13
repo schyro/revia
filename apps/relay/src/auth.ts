@@ -135,8 +135,12 @@ export async function authorizeConnection(
   if (repoId === null || (target.party === "presence-room" && target.room !== `${repoId}~presence`)) {
     return { ok: false, error: "bad_room" };
   }
-  if (!ticket) return { ok: false, error: "missing_ticket" };
+  return authorizeRepo(options, repoId, ticket, now);
+}
 
+/** The same repo-scoped ticket authorizes WebSockets and private asset HTTP requests. */
+export async function authorizeRepo(options: AuthOptions, repoId: number, ticket: string | null, now = Date.now()): Promise<AuthResult> {
+  if (!ticket) return { ok: false, error: "missing_ticket" };
   let payload: TicketPayload | null = null;
   if (ticket.startsWith("dev:")) {
     if (options.DEV_AUTH_BYPASS === "true") payload = parseDevTicket(ticket);

@@ -1,0 +1,39 @@
+import * as Y from "yjs";
+
+export const IMAGE_LIMIT = 2_000_000;
+export const DEFAULT_LIMIT = 3_000_000_000;
+export const MAX_LIMIT_MB = 4500;
+
+export function parseLimit(value: string | null): number | null {
+  if (!value || !/^\d{1,4}$/.test(value) || Number(value) > MAX_LIMIT_MB) return null;
+  return Number(value) * 1_000_000;
+}
+export const RETENTION = 30 * 86_400_000;
+
+export function imageType(bytes: Uint8Array): string | null {
+  const magic = String.fromCharCode(...bytes.subarray(0, 16));
+  if (magic.startsWith("\x89PNG\r\n\x1a\n") && magic.slice(12) === "IHDR") return "image/png";
+  if (magic.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (magic.startsWith("RIFF") && magic.slice(8, 12) === "WEBP") return "image/webp";
+  if (magic.startsWith("GIF89a") || magic.startsWith("GIF87a")) return "image/gif";
+  if (["ftypavif", "ftypavis"].includes(magic.slice(4, 12))) return "image/avif";
+  return null;
+}
+
+/** Only live BlockNote image nodes pin files. Trash retains its content until purged. */
+export function imageReferences(doc: Y.Doc): string[] {
+  const hashes = new Set<string>();
+  const nodes = doc.getXmlFragment("content").createTreeWalker(() => true);
+  for (const node of nodes) {
+    if (!(node instanceof Y.XmlElement) || node.nodeName !== "image") continue;
+    const url = node.getAttribute("url");
+    const match = typeof url === "string" && /^revia-asset:([a-f0-9]{64})$/.exec(url);
+    if (match) hashes.add(match[1]!);
+  }
+  return [...hashes].sort();
+}
+
+export function parseAssetPath(path: string) {
+  const match = /^\/assets\/([1-9]\d{0,14})\/(usage|[a-f0-9]{64})$/.exec(path);
+  return match ? { repo: Number(match[1]), key: match[2]! } : null;
+}
