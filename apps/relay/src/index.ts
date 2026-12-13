@@ -183,8 +183,10 @@ export class DocRoom extends YServer<Env> {
 
   private async queueBackup(bytes: number) {
     await registry(this.env).markDirty(this.name, bytes);
-    this.ctx.storage.kv.put("backup_queued", true);
-    this.ctx.storage.kv.put("size_indexed", true);
+    if (!this.ctx.storage.kv.get("size_indexed")) {
+      this.ctx.storage.kv.put("backup_queued", true);
+      this.ctx.storage.kv.put("size_indexed", true);
+    }
   }
 
   private async indexImages() {

@@ -3,12 +3,12 @@ import * as Y from "yjs";
 export const IMAGE_LIMIT = 2_000_000;
 export const DEFAULT_LIMIT = 3_000_000_000;
 export const MAX_LIMIT_MB = 4500;
+export const RETENTION = 30 * 86_400_000;
 
 export function parseLimit(value: string | null): number | null {
   if (!value || !/^\d{1,4}$/.test(value) || Number(value) > MAX_LIMIT_MB) return null;
   return Number(value) * 1_000_000;
 }
-export const RETENTION = 30 * 86_400_000;
 
 export function imageType(bytes: Uint8Array): string | null {
   const magic = String.fromCharCode(...bytes.subarray(0, 16));

@@ -128,11 +128,13 @@ export class AssetStore extends DurableObject<Env> {
     if (Array.from(digest, (n) => n.toString(16).padStart(2, "0")).join("") !== key) return status(422);
 
     return this.ctx.storage.transactionSync(() => {
-      const now = Date.now();
-      if (sql.exec("UPDATE images SET touched=? WHERE repo=? AND hash=?", now, repo, key).rowsWritten) return status(204);
+      // A NULL timestamp keeps referenced images out of the hourly expiration scan.
+      const pinned = sql.exec("SELECT 1 FROM refs WHERE repo=? AND hash=? LIMIT 1", repo, key).toArray().length;
+      const touched = pinned ? null : Date.now();
+      if (sql.exec("UPDATE images SET touched=? WHERE repo=? AND hash=?", touched, repo, key).rowsWritten) return status(204);
       const next = this.used + bytes.length;
       if (next > this.limit) return status(507);
-      sql.exec("INSERT INTO images VALUES (?, ?, ?, ?, ?)", repo, key, bytes.length, type, now);
+      sql.exec("INSERT INTO images VALUES (?, ?, ?, ?, ?)", repo, key, bytes.length, type, touched);
       const chunk = 1024 * 1024;
       for (let i = 0; i < bytes.length; i += chunk) {
         sql.exec("INSERT INTO chunks VALUES (?, ?, ?, ?)", repo, key, i / chunk, bytes.slice(i, i + chunk));
@@ -146,10 +148,19 @@ export class AssetStore extends DurableObject<Env> {
   setReferences(repo: number, page: string, hashes: string[]) {
     const { sql } = this.ctx.storage;
     this.ctx.storage.transactionSync(() => {
-      sql.exec("UPDATE images SET touched=? WHERE repo=? AND hash IN (SELECT hash FROM refs WHERE repo=? AND page=?)",
-        Date.now(), repo, repo, page);
-      sql.exec("DELETE FROM refs WHERE repo=? AND page=?", repo, page);
-      for (const hash of hashes) sql.exec("INSERT INTO refs VALUES (?, ?, ?)", repo, page, hash);
+      const removed = new Set(sql.exec<{ hash: string }>(
+        "SELECT hash FROM refs WHERE repo=? AND page=?", repo, page,
+      ).toArray().map((row) => row.hash));
+      for (const hash of new Set(hashes)) {
+        if (removed.delete(hash)) continue;
+        sql.exec("INSERT INTO refs VALUES (?, ?, ?)", repo, page, hash);
+        sql.exec("UPDATE images SET touched=NULL WHERE repo=? AND hash=? AND touched IS NOT NULL", repo, hash);
+      }
+      for (const hash of removed) {
+        sql.exec("DELETE FROM refs WHERE repo=? AND page=? AND hash=?", repo, page, hash);
+        sql.exec(`UPDATE images SET touched=? WHERE repo=? AND hash=?
+          AND NOT EXISTS (SELECT 1 FROM refs WHERE repo=? AND hash=?)`, Date.now(), repo, hash, repo, hash);
+      }
     });
   }
 
