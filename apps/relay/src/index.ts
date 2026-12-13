@@ -190,14 +190,23 @@ export class DocRoom extends YServer<Env> {
     }
   }
 
+  /**
+   * Never fails: `onStart` awaits `onLoad` without a catch, so an image store error here
+   * would keep the room from loading. A failed update leaves the stored list stale, and
+   * the next load or save registers the references again.
+   */
   private async indexImages() {
     const repo = roomRepoId(this.name);
     if (!repo || !this.name.startsWith(`${repo}~page:`)) return;
     const hashes = imageReferences(this.document);
     const value = hashes.join(",");
     if ((this.ctx.storage.kv.get<string>("images") ?? "") === value) return;
-    await this.env.AssetStore.getByName("global").setReferences(repo, this.name, hashes);
-    this.ctx.storage.kv.put("images", value);
+    try {
+      await this.env.AssetStore.getByName("global").setReferences(repo, this.name, hashes);
+      this.ctx.storage.kv.put("images", value);
+    } catch (error) {
+      console.error("Could not index the images of", this.name, error);
+    }
   }
 
   /** Persisted state for the backup. Reads storage only, so it works without `onStart()`. */
