@@ -35,7 +35,7 @@ import { MOTION, usePresence } from "../../lib/motion";
  * Entry animation variables for a floating panel at `placement`: it starts 4px towards its
  * anchor and grows from the corner nearest to it, so a flipped menu grows upward.
  */
-function enterFrom(placement: Placement, scale: number): CSSProperties {
+export function enterFrom(placement: Placement, scale: number): CSSProperties {
   const [side, align] = placement.split("-") as [string, string | undefined];
   const vertical = side === "top" || side === "bottom";
   const along = align === "start" ? (vertical ? "left" : "top") : align === "end" ? (vertical ? "right" : "bottom") : "center";

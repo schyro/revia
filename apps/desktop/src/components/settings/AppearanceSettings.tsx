@@ -12,7 +12,8 @@ import {
   type ThemeId,
   type ThemePreference,
 } from "../../lib/appearance";
-import { Segmented, SelectSetting, SettingRow, SettingsHeading } from "./controls";
+import { Segmented, SettingRow, SettingsHeading } from "./controls";
+import { Select } from "../ui/Select";
 import { languages, setLanguage, useLanguage, useLocale, useTranslation, type MessageKey } from "../../lib/i18n";
 
 const textSizes = [
@@ -59,7 +60,7 @@ export function AppearanceSettings() {
 
       <div className="mt-4 divide-y divide-line border-t border-line">
         <SettingRow label={t("settings.appearance.language")}>
-          <SelectSetting label={t("settings.appearance.language")} value={language} options={languages} onChange={setLanguage} />
+          <Select label={t("settings.appearance.language")} value={language} options={languages} onChange={setLanguage} />
         </SettingRow>
         {isTauri() && (
           <SettingRow label={t("settings.appearance.scale")} description={t("settings.appearance.scaleDescription")}>
