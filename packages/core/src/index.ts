@@ -13,3 +13,4 @@ export * from "./favorites";
 export * from "./row-selection";
 export * from "./transfer";
 export * from "./meetings";
+export * from "./yjs-copy";

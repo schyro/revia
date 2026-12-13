@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { docName, hasContent, readPages, trashedTreeIds } from "@revia/core";
+import { copyMapInto, docName, hasContent, readPages, trashedTreeIds } from "@revia/core";
 import { acquireDoc } from "./docs";
 import { readLocalImage } from "./local-images";
 import { compactLocal } from "./persistence/attach";
@@ -84,7 +84,7 @@ export async function moveLocalNotes(target: Y.Doc, space: Teamspace): Promise<n
       for (const [id, page] of entries) {
         const copy = new Y.Map<unknown>();
         destination.set(id, copy);
-        for (const [key, value] of Object.entries(page.toJSON())) copy.set(key, value);
+        copyMapInto(page, copy);
       }
     });
     local.doc.transact(() => {

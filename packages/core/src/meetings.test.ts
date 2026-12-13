@@ -180,3 +180,39 @@ describe("reminders", () => {
     expect(a).not.toBe(b);
   });
 });
+
+describe("meetings stored as plain objects (moved by an older version)", () => {
+  function legacy() {
+    const doc = new Y.Doc();
+    const id = createPage(doc, { title: "Old", parentId: null, kind: "page", createdBy: "u1" });
+    doc.getMap<Y.Map<unknown>>("pages").get(id)!.set("meeting", {
+      date: "2026-12-10",
+      start: "10:00",
+      futureField: 5,
+      participants: { u1: { by: "u1", at: 1 } },
+    });
+    return { doc, id };
+  }
+
+  it("converts the plain object to a Y.Map on update and keeps its data", () => {
+    const { doc, id } = legacy();
+    updateMeeting(doc, id, { date: "2026-12-12" });
+    const page = doc.getMap<Y.Map<unknown>>("pages").get(id)!;
+    expect(page.get("meeting")).toBeInstanceOf(Y.Map);
+    expect(meetingOf(doc, id)).toMatchObject({ date: "2026-12-12", start: "10:00", futureField: 5, participants: { u1: { by: "u1", at: 1 } } });
+  });
+
+  it("adds and removes participants without losing the existing ones", () => {
+    const { doc, id } = legacy();
+    addParticipant(doc, id, "u2", { by: "u1", at: 2 });
+    expect(Object.keys(meetingOf(doc, id)!.participants).sort()).toEqual(["u1", "u2"]);
+    removeParticipant(doc, id, "u1");
+    expect(Object.keys(meetingOf(doc, id)!.participants)).toEqual(["u2"]);
+  });
+
+  it("still rejects an invalid plain object", () => {
+    const { doc, id } = legacy();
+    doc.getMap<Y.Map<unknown>>("pages").get(id)!.set("meeting", { date: "nope" });
+    expect(() => updateMeeting(doc, id, { start: "09:00" })).toThrow("Meeting not found");
+  });
+});

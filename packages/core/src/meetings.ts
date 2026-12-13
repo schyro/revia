@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import type { MeetingInfo, PageMeta } from "./schema";
+import { MeetingInfo, type PageMeta } from "./schema";
 import { createPage } from "./workspace";
 import { inactiveTreeIds, hiddenTreeIds } from "./trash";
 
@@ -17,17 +17,39 @@ export const MEETING_REMINDER_LEAD_MINUTES = 10;
 /** Local hour at which an all-day meeting's reminder fires. */
 export const ALL_DAY_REMINDER_HOUR = 9;
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Y.AbstractType);
+
+/** A shared map holding the entries of a plain object; unknown fields are kept. */
+function toYMap(record: Record<string, unknown>): Y.Map<unknown> {
+  const map = new Y.Map<unknown>();
+  for (const [key, value] of Object.entries(record)) {
+    map.set(key, key === "participants" && isPlainObject(value) ? toYMap(value) : value);
+  }
+  return map;
+}
+
+/**
+ * The nested `meeting` map of a page. Notes moved from the local workspace by an older
+ * version stored it as a plain object; such a value that passes the schema is converted to
+ * a `Y.Map` in place. Call inside a transaction.
+ */
 function meetingMap(doc: Y.Doc, id: string): Y.Map<unknown> {
   const page = doc.getMap<PageMap>("pages").get(id);
   const meeting = page?.get("meeting");
-  if (!(meeting instanceof Y.Map)) throw new Error(`Meeting not found: ${id}`);
-  return meeting as Y.Map<unknown>;
+  if (meeting instanceof Y.Map) return meeting as Y.Map<unknown>;
+  if (page && isPlainObject(meeting) && MeetingInfo.safeParse(meeting).success) {
+    const converted = toYMap(meeting);
+    page.set("meeting", converted);
+    return converted;
+  }
+  throw new Error(`Meeting not found: ${id}`);
 }
 
 function participantsMap(meeting: Y.Map<unknown>): Y.Map<unknown> {
   const existing = meeting.get("participants");
   if (existing instanceof Y.Map) return existing as Y.Map<unknown>;
-  const created = new Y.Map<unknown>();
+  const created = isPlainObject(existing) ? toYMap(existing) : new Y.Map<unknown>();
   meeting.set("participants", created);
   return created;
 }
