@@ -1,3 +1,28 @@
+# Revia v0.9.0
+
+## What's new
+
+- **Shared teamspace images.** Paste, drop, or pick an image in the editor. Revia optimizes images on your device and retries pending uploads when you reconnect to the teamspace. Previously viewed images stay available offline. Images also move with local notes when you move them into a teamspace.
+- **Teamspace storage.** See image and document usage in Settings → Teamspace. Relay admins can adjust the shared image quota.
+- **English and Turkish.** Revia follows a supported system language on first launch. You can switch languages in Settings → Appearance.
+- **Customizable sidebar.** Show or hide sidebar items on your device. Right-click an empty area of the sidebar to create a page, board, table, or folder.
+- **In-app changelog.** Open Changelog from the sidebar or the About section in Settings.
+
+## Changes
+
+- Accent gradients are softer, and the New button has a clearer hover state.
+
+## Fixes
+
+- Live viewer avatars display correctly on board cards.
+- The title bar can be dragged from Home, Meetings, and My Tasks.
+
+## Updating a self-hosted relay
+
+Shared images and storage controls require relay 0.2.0 or later with image storage enabled. Redeploy the existing Cloudflare Worker with the v0.9.0 relay code and its Wrangler v4 migration, then choose **Check again** under Settings → Account and sync. Notes continue to sync on older relays. [Relay code](https://github.com/schyro/revia/tree/v0.9.0/apps/relay)
+
+The relay stores shared image files. GitHub snapshots contain image references only. [Image storage and backups](https://github.com/schyro/revia/blob/v0.9.0/README.md#teamspace-images-and-storage)
+
 # Revia v0.8.1
 
 Download the Windows installer from the release assets. If Revia is already installed, it will offer the update after the release is published.
