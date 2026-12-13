@@ -21,7 +21,8 @@ describe("desktop language", () => {
   test.each([
     ["tr-TR", "tr", "Ayarlar"],
     ["en-GB", "en", "Settings"],
-    ["de-DE", "en", "Settings"],
+    ["de-AT", "de", "Einstellungen"],
+    ["fr-FR", "en", "Settings"],
   ])("selects the first-launch language for system locale %s", async (systemLocale, language, title) => {
     vi.stubGlobal("__REVIA_SYSTEM_LOCALE__", systemLocale);
     vi.spyOn(window.navigator, "language", "get").mockReturnValue("tr-TR");
@@ -143,9 +144,12 @@ describe("desktop language", () => {
     }
   });
 
-  test("keeps all named placeholders in the Turkish catalog", () => {
-    for (const key of Object.keys(en) as CatalogKey[]) {
-      expect(placeholders(tr[key]), key).toEqual(placeholders(en[key]));
+  test("keeps all named placeholders in every catalog", () => {
+    for (const { intlLocale, messages } of Object.values(locales)) {
+      for (const key of Object.keys(en) as CatalogKey[]) {
+        const text = messages[key];
+        if (text !== undefined) expect(placeholders(text), `${intlLocale} ${key}`).toEqual(placeholders(en[key]));
+      }
     }
   });
 });

@@ -1,5 +1,6 @@
 import type { Dictionary } from "@blocknote/core";
-import { en as editorEnglish, tr as editorTurkish } from "@blocknote/core/locales";
+import { de as editorGerman, en as editorEnglish, tr as editorTurkish } from "@blocknote/core/locales";
+import { de } from "./de";
 import { en, type Catalog } from "./en";
 import { tr } from "./tr";
 
@@ -19,6 +20,12 @@ export const locales = {
     intlLocale: "en-US",
     messages: en,
     editor: editorEnglish,
+  },
+  de: {
+    label: "Deutsch",
+    intlLocale: "de-DE",
+    messages: de,
+    editor: editorGerman,
   },
   tr: {
     label: "Türkçe",
