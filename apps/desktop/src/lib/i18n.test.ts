@@ -22,6 +22,7 @@ describe("desktop language", () => {
     ["tr-TR", "tr", "Ayarlar"],
     ["en-GB", "en", "Settings"],
     ["de-AT", "de", "Einstellungen"],
+    ["es-MX", "es", "Ajustes"],
     ["fr-FR", "en", "Settings"],
   ])("selects the first-launch language for system locale %s", async (systemLocale, language, title) => {
     vi.stubGlobal("__REVIA_SYSTEM_LOCALE__", systemLocale);
