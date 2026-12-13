@@ -488,9 +488,11 @@ function AccountRow() {
         <button
           type="button"
           onClick={() => setSigningIn(true)}
-          className="flex items-center gap-2 rounded-control border border-line bg-panel px-2.5 py-1.5 text-[13px] text-muted hover:text-fg"
+          title={t("auth.signIn.withGitHub")}
+          className="flex min-w-0 items-center gap-2 rounded-control border border-line bg-panel px-2.5 py-1.5 text-[13px] text-muted hover:text-fg"
         >
-          <LogIn className="size-3.5" /> {t("auth.signIn.withGitHub")}
+          <LogIn className="size-3.5 shrink-0" />
+          <span className="truncate">{t("auth.signIn.withGitHub")}</span>
         </button>
         <SignInDialog open={signingIn} onClose={() => setSigningIn(false)} />
       </>
