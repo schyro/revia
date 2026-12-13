@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useFavoritePages, useFavorite } from "../lib/favorites";
 import { useInbox } from "../lib/inbox";
 import { InboxPanel } from "./InboxPanel";
-import { Archive, CalendarDays, ChevronRight, FileText, Folder, History, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Table2, Trash2 } from "lucide-react";
+import { Archive, CalendarDays, ChevronRight, FileText, Folder, History, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeft, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Table2, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { MenuItem, MenuLabel, MenuSeparator, openContextMenu, Popover, Submenu, type PopoverHandle } from "./ui/Popover";
@@ -31,6 +31,7 @@ export function Sidebar() {
   const pagesCollapsed = useSidebarPrefs((s) => s.collapsed.pages);
   const toggleCollapsed = useSidebarPrefs((s) => s.toggleCollapsed);
   const toggleHidden = useSidebarPrefs((s) => s.toggleHidden);
+  const hidden = useSidebarPrefs((s) => s.hiddenItems);
   const contextMenu = useRef<PopoverHandle>(null);
   const openSidebarMenu = openContextMenu(contextMenu);
 
@@ -77,39 +78,45 @@ export function Sidebar() {
       </div>
 
       <nav className="flex flex-col gap-0.5 px-2">
-        <Link
-          to="/"
-          className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
-          activeProps={{ className: "bg-panel-2 !text-fg" }}
-          activeOptions={{ exact: true }}
-        >
-          <House className="size-4" />
-          {t("navigation.home")}
-        </Link>
-        <button
-          type="button"
-          onClick={openQuickSwitcher}
-          className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13.5px] text-muted hover:bg-hover hover:text-fg"
-        >
-          <Search className="size-4" />
-          <span className="flex-1">{t("search.title")}</span>
-          <span className="text-[11px] text-faint">{quickSwitcherHint}</span>
-        </button>
-        <Link
-          to="/meetings"
-          className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
-          activeProps={{ className: "bg-panel-2 !text-fg" }}
-        >
-          <CalendarDays className="size-4" />
-          {t("navigation.meetings")}
-        </Link>
-        <InboxLink />
-        <MyTasksLink />
+        {!hidden.includes("home") && (
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
+            activeProps={{ className: "bg-panel-2 !text-fg" }}
+            activeOptions={{ exact: true }}
+          >
+            <House className="size-4" />
+            {t("navigation.home")}
+          </Link>
+        )}
+        {!hidden.includes("search") && (
+          <button
+            type="button"
+            onClick={openQuickSwitcher}
+            className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13.5px] text-muted hover:bg-hover hover:text-fg"
+          >
+            <Search className="size-4" />
+            <span className="flex-1">{t("search.title")}</span>
+            <span className="text-[11px] text-faint">{quickSwitcherHint}</span>
+          </button>
+        )}
+        {!hidden.includes("meetings") && (
+          <Link
+            to="/meetings"
+            className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
+            activeProps={{ className: "bg-panel-2 !text-fg" }}
+          >
+            <CalendarDays className="size-4" />
+            {t("navigation.meetings")}
+          </Link>
+        )}
+        {!hidden.includes("inbox") && <InboxLink />}
+        {!hidden.includes("tasks") && <MyTasksLink />}
       </nav>
 
-      <FavoritesSection />
+      {!hidden.includes("favorites") && <FavoritesSection />}
 
-      <div className="mt-4 flex items-center justify-between pr-3 pb-1 pl-3">
+      {!hidden.includes("pages") && <div className="mt-4 flex items-center justify-between pr-3 pb-1 pl-3">
         <button
           type="button"
           aria-expanded={!pagesCollapsed}
@@ -161,20 +168,24 @@ export function Sidebar() {
             </>
           )}
         </Popover>
-      </div>
+      </div>}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <Collapse open={!pagesCollapsed}>
-          <PageTree />
-        </Collapse>
-        <TemplatesSection templates={templates} />
+        {!hidden.includes("pages") && (
+          <Collapse open={!pagesCollapsed}>
+            <PageTree />
+          </Collapse>
+        )}
+        {!hidden.includes("templates") && <TemplatesSection templates={templates} />}
       </div>
 
-      <nav className="flex flex-col gap-0.5 border-t border-line px-2 py-1.5">
-        <FooterLink to="/archive" label={t("navigation.archive")} icon={<Archive className="size-4" />} />
-        <FooterLink to="/trash" label={t("navigation.trash")} icon={<Trash2 className="size-4" />} />
-        <FooterLink to="/changelog" label={t("navigation.changelog")} icon={<History className="size-4" />} />
-      </nav>
+      {(!hidden.includes("archive") || !hidden.includes("trash") || !hidden.includes("changelog")) && (
+        <nav className="flex flex-col gap-0.5 border-t border-line px-2 py-1.5">
+          {!hidden.includes("archive") && <FooterLink to="/archive" label={t("navigation.archive")} icon={<Archive className="size-4" />} />}
+          {!hidden.includes("trash") && <FooterLink to="/trash" label={t("navigation.trash")} icon={<Trash2 className="size-4" />} />}
+          {!hidden.includes("changelog") && <FooterLink to="/changelog" label={t("navigation.changelog")} icon={<History className="size-4" />} />}
+        </nav>
+      )}
 
       <div className="flex flex-col gap-2 border-t border-line p-3">
         <UpdateBanner />
@@ -196,9 +207,18 @@ export function Sidebar() {
       <ResizeHandle />
       <Popover handleRef={contextMenu} trigger={() => null} returnFocus={false}>
         {(close) => (
-          <Submenu label={<><Plus className="size-3.5 text-muted" /><span className="flex-1">{t("common.new")}</span></>}>
-            {creationMenu(close)}
-          </Submenu>
+          <>
+            <Submenu label={<><Plus className="size-3.5 text-muted" /><span className="flex-1">{t("common.new")}</span></>}>
+              {creationMenu(close)}
+            </Submenu>
+            <MenuSeparator />
+            <MenuItem onClick={() => {
+              close();
+              openAppSettings("sidebar");
+            }}>
+              <PanelLeft className="size-3.5 text-muted" /> {t("navigation.editSidebar")}
+            </MenuItem>
+          </>
         )}
       </Popover>
     </aside>

@@ -1,13 +1,14 @@
 import { useState } from "react";
 
 /** The app's checkbox: a 16px box filled with --accent and a drawn tick when checked. */
-export function CheckBox({ checked, onClick }: { checked: boolean; onClick?: () => void }) {
+export function CheckBox({ checked, onClick, label }: { checked: boolean; onClick?: () => void; label?: string }) {
   // The tick draws only when the user checks the box, not when a checked box first renders.
   const [toggled, setToggled] = useState(false);
   return (
     <button
       type="button"
       role="checkbox"
+      aria-label={label}
       aria-checked={checked}
       onClick={
         onClick &&

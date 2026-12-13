@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { Cloud, Info, Keyboard, Monitor, Palette, Users, type LucideIcon } from "lucide-react";
+import { Cloud, Info, Keyboard, Monitor, Palette, PanelLeft, Users, type LucideIcon } from "lucide-react";
 import { Modal } from "../ui/Dialog";
 import { SignInDialog } from "../SignInDialog";
 import { RestoreBackupDialog } from "../RestoreBackupDialog";
@@ -10,10 +10,11 @@ import { AccountSettings } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DesktopSettings } from "./DesktopSettings";
 import { ShortcutsSettings } from "./ShortcutsSettings";
+import { SidebarSettings } from "./SidebarSettings";
 import { TeamspaceSettings } from "./TeamspaceSettings";
 import { useTranslation, type MessageKey } from "../../lib/i18n";
 
-export type AppSettingsTab = "appearance" | "desktop" | "account" | "teamspace" | "shortcuts" | "about";
+export type AppSettingsTab = "appearance" | "sidebar" | "desktop" | "account" | "teamspace" | "shortcuts" | "about";
 
 const OPEN_EVENT = "revia:open-app-settings";
 
@@ -27,6 +28,7 @@ export function openAppSettings(tab: AppSettingsTab = "appearance"): void {
 
 const allTabs: { id: AppSettingsTab; labelKey: MessageKey; Icon: LucideIcon }[] = [
   { id: "appearance", labelKey: "settings.appearance.title", Icon: Palette },
+  { id: "sidebar", labelKey: "settings.sidebar.title", Icon: PanelLeft },
   { id: "desktop", labelKey: "settings.desktop.title", Icon: Monitor },
   { id: "account", labelKey: "settings.account.title", Icon: Cloud },
   { id: "teamspace", labelKey: "settings.teamspace.title", Icon: Users },
@@ -112,6 +114,7 @@ export function AppSettings() {
           </nav>
           <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-8 pb-8 sm:px-10">
             {tab === "appearance" && <AppearanceSettings />}
+            {tab === "sidebar" && <SidebarSettings />}
             {tab === "desktop" && <DesktopSettings />}
             {tab === "account" && <AccountSettings onSignIn={signIn} />}
             {tab === "teamspace" && <TeamspaceSettings onRestore={restore} />}

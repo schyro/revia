@@ -20,7 +20,7 @@ export function useCreateActions() {
     newPage: () => open(markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() })))),
     newBoard: () => open(markCreated(undoableTree(createDatabase))),
     newTable: () => open(markCreated(undoableTree(() => createDatabase("empty")))),
-    /** A folder has no page of its own, so it opens in the sidebar's page tree instead. */
+    /** Reveal the folder in the page tree, or open its folder view when the tree is hidden. */
     newFolder: () => {
       const id = markCreated(
         undoableTree(() =>
@@ -29,6 +29,10 @@ export function useCreateActions() {
       );
       setExpanded(id, true);
       const prefs = useSidebarPrefs.getState();
+      if (prefs.hiddenItems.includes("pages")) {
+        open(id);
+        return;
+      }
       prefs.setCollapsed("pages", false);
       prefs.setHidden(false);
     },
