@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import logo from "../../assets/logo.svg";
 import { version } from "../../../src-tauri/tauri.conf.json";
@@ -42,7 +43,7 @@ function ExternalLinkRow({ label, href, value }: { label: string; href: string; 
 }
 
 /** App version, update check and project links. */
-export function AboutSettings() {
+export function AboutSettings({ onClose }: { onClose: () => void }) {
   const t = useTranslation();
   const [state, setState] = useState<UpdateState>({ kind: "idle" });
 
@@ -117,6 +118,9 @@ export function AboutSettings() {
         <SettingRow label={t("updates.title")} description={description}>
           {button}
         </SettingRow>
+        <Link to="/changelog" onClick={onClose} className="block py-2.5 text-[14px] text-muted hover:text-fg">
+          {t("navigation.changelog")}
+        </Link>
         {LINKS.map((link) => (
           <ExternalLinkRow key={link.href} href={link.href} label={t(link.labelKey)} />
         ))}

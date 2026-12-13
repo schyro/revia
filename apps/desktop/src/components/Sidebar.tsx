@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useFavoritePages, useFavorite } from "../lib/favorites";
 import { useInbox } from "../lib/inbox";
 import { InboxPanel } from "./InboxPanel";
-import { Archive, CalendarDays, ChevronRight, FileText, Folder, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Trash2 } from "lucide-react";
+import { Archive, CalendarDays, ChevronRight, FileText, Folder, History, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
@@ -173,8 +173,9 @@ export function Sidebar() {
       </div>
 
       <nav className="flex flex-col gap-0.5 border-t border-line px-2 py-1.5">
-        <BinLink to="/archive" label={t("navigation.archive")} icon={<Archive className="size-4" />} />
-        <BinLink to="/trash" label={t("navigation.trash")} icon={<Trash2 className="size-4" />} />
+        <FooterLink to="/archive" label={t("navigation.archive")} icon={<Archive className="size-4" />} />
+        <FooterLink to="/trash" label={t("navigation.trash")} icon={<Trash2 className="size-4" />} />
+        <FooterLink to="/changelog" label={t("navigation.changelog")} icon={<History className="size-4" />} />
       </nav>
 
       <div className="flex flex-col gap-2 border-t border-line p-3">
@@ -388,8 +389,7 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
   );
 }
 
-/** Archive or Trash link at the bottom of the sidebar. */
-function BinLink({ to, label, icon }: { to: "/archive" | "/trash"; label: string; icon: ReactNode }) {
+function FooterLink({ to, label, icon }: { to: "/archive" | "/trash" | "/changelog"; label: string; icon: ReactNode }) {
   return (
     <Link
       to={to}

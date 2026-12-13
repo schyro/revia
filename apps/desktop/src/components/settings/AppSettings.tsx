@@ -116,7 +116,7 @@ export function AppSettings() {
             {tab === "account" && <AccountSettings onSignIn={signIn} />}
             {tab === "teamspace" && <TeamspaceSettings onRestore={restore} />}
             {tab === "shortcuts" && <ShortcutsSettings />}
-            {tab === "about" && <AboutSettings />}
+            {tab === "about" && <AboutSettings onClose={() => setOpen(false)} />}
           </div>
         </div>
       </Modal>
