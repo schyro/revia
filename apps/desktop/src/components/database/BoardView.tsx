@@ -660,12 +660,13 @@ function CardViewers({ cardId }: { cardId: string }) {
   if (!viewer) return null;
   const label = t("database.card.viewers", { people: viewers.map((user) => user.login).join(", ") });
   const otherViewers = viewers.length - 1;
+  // The badge hangs outside the card, so it needs its content width to keep the image visible.
   return (
     <span
       role="group"
       aria-label={label}
       title={label}
-      className="absolute top-1/2 right-full z-10 isolate inline-flex translate-x-1 -translate-y-1/2 items-center"
+      className="absolute top-1/2 right-full z-10 isolate flex w-max translate-x-1 -translate-y-1/2 items-center"
     >
       {otherViewers > 0 && (
         <span aria-hidden="true" className="-mr-1.5 grid aspect-square w-max min-w-5 shrink-0 place-items-center rounded-full bg-panel pr-2 pl-px text-[9px] leading-3 font-medium text-muted tabular-nums ring-1 ring-line-strong">

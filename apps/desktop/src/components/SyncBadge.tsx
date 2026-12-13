@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CloudOff, HardDrive, Loader2, Cloud, LogIn } from "lucide-react";
 import { usePresenceUsers, useSyncStatus, type PresenceUser } from "../lib/presence";
 import { useSession } from "../lib/session";
@@ -41,16 +42,20 @@ export function OnlineAvatars() {
 }
 
 export function Avatar({ user, size = 24, ring = true }: { user: Pick<PresenceUser, "login" | "avatar" | "color">; size?: number; ring?: boolean }) {
-  return user.avatar ? (
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  return user.avatar && user.avatar !== failedSrc ? (
     <img
       src={user.avatar}
       alt={user.login}
       title={user.login}
+      onError={() => setFailedSrc(user.avatar)}
       style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px var(--bg), 0 0 0 3.5px ${user.color}` : undefined }}
       className="block shrink-0 rounded-full object-cover object-center"
     />
   ) : (
     <span
+      role="img"
+      aria-label={user.login}
       title={user.login}
       style={{ width: size, height: size, background: user.color, boxShadow: ring ? "0 0 0 2px var(--bg)" : undefined }}
       className="grid shrink-0 place-items-center rounded-full text-[10px] leading-none font-bold text-white uppercase"
