@@ -86,7 +86,10 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
   const me = target?.user;
   const uploads = useUploads();
   const images = useSession((s) => supportsImages(s.relay));
-  const canUpload = local || (!!target && images === true);
+  // Fixed for the editor's lifetime: changing it would recreate the editor and lose its undo
+  // history. The relay's image support is checked on upload instead, and it may only be
+  // confirmed after the page opened (the first check after an upgrade, or back online).
+  const canUpload = local || !!target;
   const [imageError, setImageError] = useState<string | null>(null);
   const resolver = useRef<ReturnType<typeof imageResolver> | null>(null);
   useEffect(() => () => {
@@ -196,7 +199,7 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
         </BlockNoteView>
       </BlockNoteContext.Provider>
       {imageError && <p role="alert" className="px-2 py-1 text-[13px] text-red-500">{imageError}</p>}
-      {target && canUpload && uploads.prefix === cachePrefix(target) && uploads.pending > 0 && (
+      {target && images && uploads.prefix === cachePrefix(target) && uploads.pending > 0 && (
         <p role="status" className="px-2 py-1 text-[13px] text-muted">
           {translate(uploads.issue ?? "editor.image.pending")}{" "}
           <button type="button" className="text-accent hover:underline" onClick={() => void flushImages(target)}>
