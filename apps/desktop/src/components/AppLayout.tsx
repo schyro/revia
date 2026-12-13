@@ -16,6 +16,7 @@ import { activeTeamspace, checkRelay, getTicket, loadRelay, loadUser, supportsIm
 import { openWorkspace, usePages, useWorkspaceReady, workspaceDoc, workspaceProvider } from "../lib/workspace";
 import { MoveLocalNotesPrompt } from "./MoveLocalNotesDialog";
 import { AppSettings } from "./settings/AppSettings";
+import { ChangelogDialog } from "./ChangelogDialog";
 import { PanelLeftOpen } from "lucide-react";
 import { isSidebarToggleKey, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { Sidebar } from "./Sidebar";
@@ -73,6 +74,7 @@ export function AppLayout() {
       {openedKey === key ? <Workspace key={key} /> : null}
       {/* Outside the workspace, so signing in or out from it keeps the settings state. */}
       <AppSettings />
+      <ChangelogDialog />
     </>
   );
 }

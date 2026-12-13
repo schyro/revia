@@ -95,6 +95,8 @@ export const de = {
   "colors.red": "rot",
   "colors.yellow": "gelb",
 
+  "changelog.latest": "Neueste",
+  "changelog.subtitle": "Was sich in jeder Revia-Version geändert hat",
   "common.actionsFor": "Aktionen für {name}",
   "common.back": "Zurück",
   "common.cancel": "Abbrechen",

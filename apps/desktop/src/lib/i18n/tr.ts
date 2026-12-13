@@ -95,6 +95,8 @@ export const tr = {
   "colors.red": "kırmızı",
   "colors.yellow": "sarı",
 
+  "changelog.latest": "En yeni",
+  "changelog.subtitle": "Her Revia sürümünde neler değişti",
   "common.actionsFor": "{name} için işlemler",
   "common.back": "Geri",
   "common.cancel": "İptal",

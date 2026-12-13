@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import logo from "../../assets/logo.svg";
 import { version } from "../../../src-tauri/tauri.conf.json";
 import { findUpdate, updatesSupported, type AvailableUpdate } from "../../lib/updater";
+import { openChangelog } from "../ChangelogDialog";
 import { SecondaryButton } from "../ui/Dialog";
 import { SettingRow, SettingsHeading } from "./controls";
 import { useTranslation } from "../../lib/i18n";
@@ -118,9 +118,9 @@ export function AboutSettings({ onClose }: { onClose: () => void }) {
         <SettingRow label={t("updates.title")} description={description}>
           {button}
         </SettingRow>
-        <Link to="/changelog" onClick={onClose} className="block py-2.5 text-[14px] text-muted hover:text-fg">
+        <button type="button" onClick={() => { onClose(); openChangelog(); }} className="block w-full py-2.5 text-left text-[14px] text-muted hover:text-fg">
           {t("navigation.changelog")}
-        </Link>
+        </button>
         {LINKS.map((link) => (
           <ExternalLinkRow key={link.href} href={link.href} label={t(link.labelKey)} />
         ))}

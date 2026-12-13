@@ -98,6 +98,8 @@ export const es = {
   "colors.red": "rojo",
   "colors.yellow": "amarillo",
 
+  "changelog.latest": "Más reciente",
+  "changelog.subtitle": "Qué cambió en cada versión de Revia",
   "common.actionsFor": "Acciones de {name}",
   "common.back": "Atrás",
   "common.cancel": "Cancelar",

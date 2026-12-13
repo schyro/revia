@@ -15,6 +15,7 @@ import { signOut, userColor, useSession } from "../lib/session";
 import { PageTree, RenameInput, TreeNode } from "./PageTree";
 import { hasOwnIcon, PageIcon } from "./PageIcon";
 import { appSettingsHint, openAppSettings } from "./settings/AppSettings";
+import { openChangelog } from "./ChangelogDialog";
 import { SignInDialog } from "./SignInDialog";
 import { Avatar } from "./SyncBadge";
 import { TeamspaceSwitcher } from "./TeamspaceSwitcher";
@@ -183,7 +184,12 @@ export function Sidebar() {
         <nav className="flex flex-col gap-0.5 border-t border-line px-2 py-1.5">
           {!hidden.includes("archive") && <FooterLink to="/archive" label={t("navigation.archive")} icon={<Archive className="size-4" />} />}
           {!hidden.includes("trash") && <FooterLink to="/trash" label={t("navigation.trash")} icon={<Trash2 className="size-4" />} />}
-          {!hidden.includes("changelog") && <FooterLink to="/changelog" label={t("navigation.changelog")} icon={<History className="size-4" />} />}
+          {!hidden.includes("changelog") && (
+            <button type="button" onClick={openChangelog} className="flex items-center gap-2.5 rounded-control px-2.5 py-1 text-left text-[13px] text-muted hover:bg-hover hover:text-fg">
+              <History className="size-4" />
+              {t("navigation.changelog")}
+            </button>
+          )}
         </nav>
       )}
 
@@ -414,7 +420,7 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
   );
 }
 
-function FooterLink({ to, label, icon }: { to: "/archive" | "/trash" | "/changelog"; label: string; icon: ReactNode }) {
+function FooterLink({ to, label, icon }: { to: "/archive" | "/trash"; label: string; icon: ReactNode }) {
   return (
     <Link
       to={to}
