@@ -130,7 +130,7 @@ export function ChangelogDialog() {
   return (
     <Modal open={open} onClose={() => setOpen(false)} label={t("navigation.changelog")} width={720}>
       <div className="flex h-[min(720px,calc(100vh-48px))] flex-col">
-        <header className="flex shrink-0 items-center gap-3 border-b border-line px-6 py-5 pr-14 [background-image:var(--hero)]">
+        <header className="flex shrink-0 items-center gap-3 border-b border-line px-6 py-5 pr-14">
           <span className="grid size-10 place-items-center rounded-[12px] bg-accent-gradient text-on-accent">
             <History className="size-5" />
           </span>
