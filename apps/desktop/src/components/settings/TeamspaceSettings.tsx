@@ -11,6 +11,7 @@ import { Avatar } from "../SyncBadge";
 import { SecondaryButton } from "../ui/Dialog";
 import { SettingRow, SettingsHeading, Segmented } from "./controls";
 import { useLocale, useTranslation } from "../../lib/i18n";
+import { TeamspaceStorage } from "./TeamspaceStorage";
 
 type BackupState = { status: "off" } | { status: "loading" } | { status: "none" } | { status: "failed" } | { status: "ready"; at: number };
 
@@ -98,6 +99,7 @@ export function TeamspaceSettings({ onRestore }: { onRestore: (teamspace: Teamsp
         </section>
       )}
 
+      {shared && <TeamspaceStorage key={`${teamspace.repoId}-${user.id}`} space={teamspace} />}
       <div className="mt-4 divide-y divide-line border-t border-line">
         <SettingRow label={t("navigation.trash")} description={t("trash.retention.description")}>
           <Segmented
