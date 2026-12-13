@@ -6,6 +6,7 @@ import {
   initDatabase,
   moveRow,
   observeDatabase,
+  readPages,
   readProperties,
   readRows,
   queryRows,
@@ -58,15 +59,23 @@ export function useDatabaseState(doc: Y.Doc | null): DatabaseState | null {
 
 /** Rows of a database: its non-archived child pages joined with their values, in rank order. */
 export function useRows(databaseId: string, state: DatabaseState | null): Row[] {
-  const pages = usePages();
+  return joinRows(usePages(), databaseId, state?.rows);
+}
+
+function joinRows(pages: PageMeta[], databaseId: string, data: Map<string, RowData> | undefined): Row[] {
   const rows: Row[] = pages
     .filter((page) => page.parentId === databaseId && !page.archived && !page.isTemplate)
     .map((page) => {
-      const data = state?.rows.get(page.id);
+      const entry = data?.get(page.id);
       // Rows without an entry yet (created on another device) sort after ranked rows.
-      return { page, rank: data?.rank ?? "~", values: data?.values ?? {} };
+      return { page, rank: entry?.rank ?? "~", values: entry?.values ?? {} };
     });
   return rows.sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.page.id < b.page.id ? -1 : 1));
+}
+
+/** The rows of a database as they are right now, read from the docs instead of React state. */
+export function readViewRows(databaseId: string, doc: Y.Doc): Row[] {
+  return joinRows(readPages(workspaceDoc), databaseId, readRows(doc));
 }
 
 function localDateKey(): string {
@@ -172,6 +181,26 @@ export function createRow(
   const id = createPage(workspaceDoc, { parentId: databaseId, kind: "page", createdBy: currentUserId() });
   moveRow(doc, id, target, valueWriter());
   return id;
+}
+
+/**
+ * Creates a row for a view: placed per `target`, prefilled from the view's filters, undoable.
+ * `outsideView` is true when the filters still hide the new row (a prefill cannot satisfy a
+ * condition like `Priority > 5`), so the caller should open it instead of letting it
+ * vanish from the list.
+ */
+export function createRowInView(
+  databaseId: string,
+  doc: Y.Doc,
+  view: DatabaseView,
+  properties: PropertyDefinition[],
+  target: { afterId?: string | null; beforeId?: string | null },
+): { id: string; outsideView: boolean } {
+  const id = undoableRows(databaseId, doc, () =>
+    createRow(databaseId, doc, { ...target, values: filterPrefill(view, properties) }),
+  );
+  const outsideView = !queryViewRows(readViewRows(databaseId, doc), properties, view).some((row) => row.page.id === id);
+  return { id, outsideView };
 }
 
 /** Hides a row from its database's views (undoable). */

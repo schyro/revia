@@ -10,7 +10,7 @@ import {
   type DatabaseView,
   type PropertyDefinition,
 } from "@revia/core";
-import { archiveRow, archiveRows, createRow, filterPrefill, trashRows, type Row } from "../../lib/database";
+import { archiveRow, archiveRows, createRowInView, trashRows, type Row } from "../../lib/database";
 import { duplicateRow } from "../../lib/templates";
 import { moveToTrash } from "../../lib/trash";
 import { undoableRows } from "../../lib/undo";
@@ -122,13 +122,12 @@ export function TableView({
 
           <button
             type="button"
-            onClick={() =>
-              markCreated(
-                undoableRows(databaseId, doc, () =>
-                  createRow(databaseId, doc, { afterId: last?.page.id ?? null, values: filterPrefill(view, properties) }),
-                ),
-              )
-            }
+            onClick={() => {
+              const created = createRowInView(databaseId, doc, view, properties, { afterId: last?.page.id ?? null });
+              markCreated(created.id);
+              // A row the filters hide would vanish from the table; open it instead.
+              if (created.outsideView) onOpen(created.id);
+            }}
             className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[13px] text-faint hover:bg-hover hover:text-fg"
           >
             <Plus className="size-3.5" /> {t("common.new")}

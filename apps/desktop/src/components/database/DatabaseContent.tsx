@@ -8,7 +8,7 @@ import {
   type DatabaseView,
   type PageMeta,
 } from "@revia/core";
-import { createRow, filterPrefill, initializeDatabase, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
+import { createRowInView, filterPrefill, initializeDatabase, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
 import { markCreated, MOTION, useLingering } from "../../lib/motion";
 import { usePages } from "../../lib/workspace";
 import { createRowTemplate, instantiate, rowTemplatesOf } from "../../lib/templates";
@@ -68,13 +68,8 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
   const templates = rowTemplatesOf(pages, page.id).filter((t) => !t.archived);
 
   const newRow = () => {
-    const first = rows[0];
-    const id = markCreated(
-      undoableRows(page.id, doc, () =>
-        createRow(page.id, doc, { beforeId: first?.page.id ?? null, values: filterPrefill(view, state.properties) }),
-      ),
-    );
-    setPeekId(id);
+    // The toolbar always opens the new row, in or out of the view.
+    setPeekId(markCreated(createRowInView(page.id, doc, view, state.properties, { beforeId: rows[0]?.page.id ?? null }).id));
   };
 
   const applyTemplate = (templateId: string) => {
