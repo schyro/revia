@@ -23,7 +23,42 @@ export type ImportPlan = {
   roots: ImportPage[];
   blocks: Map<string, unknown[]>;
   databases: Map<string, ManifestDatabase>;
+  /** Bytes of the zip's images that blocks refer to (as `IMPORT_IMAGE` urls), by zip path. */
+  images: Map<string, Uint8Array>;
 };
+
+/** Prefix of a block image url that points at an image packaged in the import (followed by its zip path). */
+const IMPORT_IMAGE = "revia-import-image:";
+
+const IMAGE_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  bmp: "image/bmp",
+};
+
+const imageType = (path: string): string | undefined => IMAGE_TYPES[/\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? ""];
+
+/** Copy of `blocks` where each image block url that `resolve` maps to a zip path points at `IMPORT_IMAGE`. */
+function pointImages(blocks: unknown[], resolve: (url: string) => string | null): unknown[] {
+  const visit = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(visit);
+    if (!value || typeof value !== "object") return value;
+    const node = value as Record<string, unknown>;
+    const copy: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(node)) copy[key] = visit(child);
+    const props = node.props;
+    if (node.type === "image" && props && typeof props === "object" && typeof (props as Record<string, unknown>).url === "string") {
+      const path = resolve((props as { url: string }).url);
+      if (path !== null) copy.props = { ...(copy.props as Record<string, unknown>), url: IMPORT_IMAGE + path };
+    }
+    return copy;
+  };
+  return blocks.map(visit);
+}
 
 /** Largest zip (unpacked) or Markdown file an import accepts. */
 export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
@@ -33,8 +68,19 @@ export class ImportError extends Error {}
 // ---------------------------------------------------------------------------
 // Planning
 
-function planFromManifest(manifest: ExportManifest): ImportPlan {
+function planFromManifest(manifest: ExportManifest, files: Map<string, Uint8Array>): ImportPlan {
   const blocks = new Map<string, unknown[]>();
+  const images = new Map<string, Uint8Array>();
+  // Original block url -> zip path, for the images the zip carries. Anything else is ignored.
+  const packed = new Map<string, string>();
+  for (const [url, name] of Object.entries(manifest.images ?? {})) {
+    const path = normalizePath(name);
+    const bytes = path !== null && imageType(path) ? files.get(path) : undefined;
+    if (path !== null && bytes) {
+      packed.set(url, path);
+      images.set(path, bytes);
+    }
+  }
   const databases = new Map<string, ManifestDatabase>();
   const seen = new Set<string>();
   const convert = (page: ManifestPage): ImportPage | null => {
@@ -43,7 +89,7 @@ function planFromManifest(manifest: ExportManifest): ImportPlan {
     seen.add(page.id);
     const children = page.database ? page.database.rows.map((row) => row.page) : page.children;
     if (page.database) databases.set(page.id, page.database);
-    else if (page.blocks && !page.folder) blocks.set(page.id, page.blocks);
+    else if (page.blocks && !page.folder) blocks.set(page.id, packed.size ? pointImages(page.blocks, (url) => packed.get(url) ?? null) : page.blocks);
     return {
       key: page.id,
       title: page.title,
@@ -56,7 +102,7 @@ function planFromManifest(manifest: ExportManifest): ImportPlan {
     };
   };
   const roots = manifest.pages.map(convert).filter((page): page is ImportPage => page !== null);
-  return { roots, blocks, databases };
+  return { roots, blocks, databases, images };
 }
 
 const MD_LINK_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
@@ -117,6 +163,25 @@ function linkPages(blocks: unknown[], from: string, paths: Set<string>): unknown
   return blocks.map(visit);
 }
 
+/** Points image blocks whose relative url names an image file of the import at that file (collected in `images`). */
+function linkImages(blocks: unknown[], from: string, files: Map<string, Uint8Array>, images: Map<string, Uint8Array>): unknown[] {
+  const dir = from.split("/").slice(0, -1).join("/");
+  return pointImages(blocks, (href) => {
+    if (MD_LINK_SCHEME.test(href) || href.startsWith("#")) return null;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(href.split("#")[0]!);
+    } catch {
+      return null;
+    }
+    const path = normalizePath(dir ? `${dir}/${decoded}` : decoded);
+    const bytes = path !== null && imageType(path) ? files.get(path) : undefined;
+    if (path === null || !bytes) return null;
+    images.set(path, bytes);
+    return path;
+  });
+}
+
 /** Pages from loose Markdown files: `X.md` with an `X/` folder holds that folder's pages. */
 function planFromMarkdown(files: Map<string, Uint8Array>): ImportPlan {
   const markdown = [...files.keys()].filter((path) => /\.(md|markdown)$/i.test(path)).sort();
@@ -125,6 +190,7 @@ function planFromMarkdown(files: Map<string, Uint8Array>): ImportPlan {
   const pages = new Map<string, ImportPage>();
   const folders = new Map<string, ImportPage>();
   const roots: ImportPage[] = [];
+  const images = new Map<string, Uint8Array>();
 
   // The page or folder that holds the entries of directory `dir` ("" = root).
   const holder = (dir: string): ImportPage[] => {
@@ -148,13 +214,13 @@ function planFromMarkdown(files: Map<string, Uint8Array>): ImportPlan {
     const parsed = parseMarkdownPage(strFromU8(files.get(path)!), name);
     page = { key: path, title: parsed.title, kind: "page", children: [] };
     pages.set(path, page);
-    blocks.set(path, linkPages(parsed.blocks, path, paths));
+    blocks.set(path, linkImages(linkPages(parsed.blocks, path, paths), path, files, images));
     holder(path.split("/").slice(0, -1).join("/")).push(page);
     return page;
   };
 
   for (const path of markdown) pageFor(path);
-  return { roots, blocks, databases: new Map() };
+  return { roots, blocks, databases: new Map(), images };
 }
 
 function unzip(data: Uint8Array): Map<string, Uint8Array> {
@@ -203,7 +269,7 @@ export function planImport(picked: readonly ImportFile[]): ImportPlan[] {
           // Not JSON: fall back to the Markdown files.
         }
       }
-      plans.push(manifest ? planFromManifest(manifest) : planFromMarkdown(files));
+      plans.push(manifest ? planFromManifest(manifest, files) : planFromMarkdown(files));
     } else if (/\.(md|markdown)$/i.test(file.name)) {
       // Loose files of one pick share a namespace, so they can link to each other.
       loose.set(uniqueKey(loose, file.name), file.data);
@@ -241,7 +307,12 @@ function isUnsafeLink(value: unknown): value is { content: unknown } {
   return true;
 }
 
-export function prepareBlocks(blocks: unknown[], ids: ReadonlyMap<string, string>): HeadlessBlock[] {
+export function prepareBlocks(
+  blocks: unknown[],
+  ids: ReadonlyMap<string, string>,
+  /** Image urls this import stored itself; the only non-web urls media blocks may keep. */
+  trusted: ReadonlySet<string> = new Set(),
+): HeadlessBlock[] {
   const visit = (value: unknown): unknown => {
     // A link to an unsafe URL (for example `javascript:`) keeps only its text.
     if (Array.isArray(value)) return value.flatMap((item) => (isUnsafeLink(item) ? (item.content as unknown[]) : [item])).map(visit);
@@ -258,7 +329,8 @@ export function prepareBlocks(blocks: unknown[], ids: ReadonlyMap<string, string
       // Media blocks keep only safe URLs.
       if (key === "props" && child && typeof child === "object" && typeof (child as Record<string, unknown>).url === "string") {
         const props = { ...(child as Record<string, unknown>) };
-        props.url = safeUrl(props.url as string) ?? "";
+        const url = props.url as string;
+        props.url = node.type === "image" && trusted.has(url) ? url : (safeUrl(url) ?? "");
         copy[key] = props;
         continue;
       }
@@ -272,11 +344,16 @@ export function prepareBlocks(blocks: unknown[], ids: ReadonlyMap<string, string
 }
 
 /** Writes blocks into an empty page doc. Invalid block JSON leaves the page empty and returns false. */
-export function writePageContent(doc: Y.Doc, blocks: unknown[], ids: ReadonlyMap<string, string>): boolean {
+export function writePageContent(
+  doc: Y.Doc,
+  blocks: unknown[],
+  ids: ReadonlyMap<string, string>,
+  trusted?: ReadonlySet<string>,
+): boolean {
   const fragment = doc.getXmlFragment("content");
   if (fragment.length > 0) return false;
   try {
-    const prepared = prepareBlocks(blocks, ids);
+    const prepared = prepareBlocks(blocks, ids, trusted);
     // Converting into a scratch doc first keeps invalid blocks from leaving half a page.
     blocksToYXmlFragment(headlessEditor(), prepared);
     blocksToYXmlFragment(headlessEditor(), prepared, fragment);
@@ -295,7 +372,51 @@ export type ImportTarget = {
   openDoc(name: string): Promise<{ doc: Y.Doc; release(): void }>;
   /** Wraps the creation of the workspace entries (for example in the tree's undo history). */
   record?: <T>(write: () => T) => T;
+  /**
+   * Stores an image packaged in the import and returns the block url (and name, if it changed) to use.
+   * Should validate type and size and may reject; that image then becomes plain text. Without it,
+   * packaged images all become plain text.
+   */
+  saveImage?: (file: File) => Promise<{ url: string; name?: string }>;
 };
+
+/**
+ * Stores the images a plan's blocks point at (each distinct file once) and returns the blocks with
+ * their urls replaced. An image that cannot be stored becomes a paragraph with its caption or name.
+ */
+async function restoreImages(plan: ImportPlan, save: ImportTarget["saveImage"], trusted: Set<string>): Promise<Map<string, unknown[]>> {
+  if (plan.images.size === 0) return plan.blocks;
+  const saved = new Map<string, { url: string; name?: string }>();
+  for (const [path, bytes] of plan.images) {
+    const type = imageType(path);
+    if (!save || !type) continue;
+    try {
+      const result = await save(new File([bytes as BlobPart], path.split("/").pop()!, { type }));
+      saved.set(path, result);
+      trusted.add(result.url);
+    } catch (error) {
+      console.warn(`Could not import the image ${path}`, error);
+    }
+  }
+  const visit = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(visit);
+    if (!value || typeof value !== "object") return value;
+    const node = value as Record<string, unknown>;
+    const props = (node.props && typeof node.props === "object" ? node.props : {}) as Record<string, unknown>;
+    if (node.type === "image" && typeof props.url === "string" && props.url.startsWith(IMPORT_IMAGE)) {
+      const result = saved.get(props.url.slice(IMPORT_IMAGE.length));
+      if (result) return { ...node, props: { ...props, url: result.url, ...(result.name ? { name: result.name } : {}) }, ...(node.children ? { children: visit(node.children) } : {}) };
+      const label = [props.caption, props.name].find((text) => typeof text === "string" && text !== "") ?? "";
+      return {
+        type: "paragraph",
+        content: label ? [{ type: "text", text: label, styles: {} }] : [],
+        children: visit(node.children ?? []),
+      };
+    }
+    return Object.fromEntries(Object.entries(node).map(([key, child]) => [key, visit(child)]));
+  };
+  return new Map([...plan.blocks].map(([key, blocks]) => [key, visit(blocks) as unknown[]]));
+}
 
 /**
  * Creates the planned pages under `target.parentId` (in one `record` call, so one undo
@@ -309,18 +430,22 @@ export async function runImport(plans: readonly ImportPlan[], target: ImportTarg
     }));
   const created = target.record ? target.record(create) : create();
   let failed = 0;
+  // Images are stored one plan after the other; a failing image never fails the import.
+  const restored = new Map<ImportPlan, Map<string, unknown[]>>();
+  const trusted = new Set<string>();
+  for (const { plan } of created) restored.set(plan, await restoreImages(plan, target.saveImage, trusted));
   const fills = created.flatMap(({ plan, entries, ids }) =>
     entries
       .filter((entry) => !entry.folder)
       .map(async (entry) => {
         const database = entry.kind === "database" ? plan.databases.get(entry.key) : undefined;
-        const blocks = entry.kind === "page" ? plan.blocks.get(entry.key) : undefined;
+        const blocks = entry.kind === "page" ? restored.get(plan)!.get(entry.key) : undefined;
         if (!database && !blocks) return;
         const name = entry.kind === "database" ? docName.database(entry.id) : docName.page(entry.id);
         const { doc, release } = await target.openDoc(name);
         try {
           if (database) writeImportedDatabase(doc, database, ids);
-          else if (blocks && !writePageContent(doc, blocks, ids)) failed += 1;
+          else if (blocks && !writePageContent(doc, blocks, ids, trusted)) failed += 1;
         } finally {
           release();
         }

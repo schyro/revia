@@ -212,6 +212,11 @@ export const ExportManifest = z.looseObject({
   exportedAt: z.number(),
   /** The exported pages (usually one), with their subpages. */
   pages: z.array(ManifestPage),
+  /**
+   * Uploaded images packaged in the zip: the original block url (`revia-local-image:...` or
+   * `revia-asset:...`) to the image's path in the zip. Absent in older exports and in zips without images.
+   */
+  images: z.record(z.string(), z.string()).optional().catch(undefined),
 });
 export type ExportManifest = z.infer<typeof ExportManifest>;
 

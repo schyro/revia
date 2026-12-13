@@ -120,12 +120,14 @@ export async function saveTeamImage(target: AssetTarget, file: Blob, allowOfflin
   return { url: "revia-asset:" + hash, name: file.type === blob.type ? name : name.replace(/\.[^.]+$/, "") + ".webp" };
 }
 
-async function download(target: AssetTarget, hash: string, signal: AbortSignal) {
+const RETRY_DELAYS = [0, 1000, 3000, 8000, 20000];
+
+async function download(target: AssetTarget, hash: string, signal: AbortSignal, delays = RETRY_DELAYS) {
   const key = cachePrefix(target) + hash;
   const cached = await imageCache.get(key).catch(() => undefined);
   if (cached) return cached;
   // The Yjs provider may have caught up before the uploading device drained its queue.
-  for (const delay of [0, 1000, 3000, 8000, 20000]) {
+  for (const delay of delays) {
     if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
     signal.throwIfAborted();
     const response = await assetRequest(target, hash, { signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) });
@@ -137,6 +139,21 @@ async function download(target: AssetTarget, hash: string, signal: AbortSignal) 
     return blob;
   }
   throw new Error(translate("editor.image.unavailable"));
+}
+
+/**
+ * Bytes of a `revia-asset:` image for an export: the device cache first, then one request to the
+ * relay (hash-checked like the editor's download, but without its retry waits). Undefined when the
+ * reference is malformed or the bytes cannot be obtained (offline, deleted).
+ */
+export async function readTeamImage(target: AssetTarget, url: string, signal: AbortSignal = AbortSignal.timeout(60_000)) {
+  const hash = /^revia-asset:([0-9a-f]{64})$/.exec(url)?.[1];
+  if (!hash) return undefined;
+  try {
+    return await download(target, hash, signal, [0]);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Object URLs live only as long as this editor. Keep them out of shared Yjs state. */

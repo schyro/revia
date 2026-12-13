@@ -7,6 +7,11 @@ export type SerializeContext = {
   pageTitle(pageId: string): string;
   /** Display name of a person (GitHub login, or the id when unknown). */
   personName(userId: string): string;
+  /**
+   * Source for an uploaded image (`revia-local-image:` / `revia-asset:` url) that the exporter packaged:
+   * a relative path or a `data:image/*` URL it generated itself. Null/absent leaves the usual `safeUrl` rules.
+   */
+  imageSrc?(url: string): string | null;
 };
 
 /** Blocks of the headless editor schema (BlockNote defaults plus the `mention` inline content). */
@@ -282,7 +287,7 @@ function blocksToMd(blocks: LBlock[], ctx: SerializeContext): string {
         push("---", "other");
         break;
       case "image": {
-        const url = safeUrl(str(props.url));
+        const url = ctx.imageSrc?.(str(props.url)) ?? safeUrl(str(props.url));
         const alt = str(props.caption) || str(props.name);
         const escapedAlt = escapeMdText(alt).replace(/\\\n/g, " ");
         push(url ? `![${escapedAlt}](${encodeMdHref(url)})` : escapedAlt, "other");
@@ -437,9 +442,9 @@ function tableToHtml(content: unknown, ctx: SerializeContext): string {
   return `<table>${head ? `<thead>${head}</thead>` : ""}${body ? `<tbody>${body}</tbody>` : ""}</table>`;
 }
 
-function mediaToHtml(block: LBlock): string {
+function mediaToHtml(block: LBlock, ctx: SerializeContext): string {
   const props = block.props ?? {};
-  const url = safeUrl(str(props.url));
+  const url = (block.type === "image" ? ctx.imageSrc?.(str(props.url)) : null) ?? safeUrl(str(props.url));
   const name = str(props.name);
   const caption = str(props.caption);
   const src = url ? ` src="${escapeHtml(url)}"` : "";
@@ -506,7 +511,7 @@ function blockToHtml(block: LBlock, ctx: SerializeContext): string {
     case "video":
     case "audio":
     case "file":
-      return mediaToHtml(block) + childrenToHtml(block, ctx);
+      return mediaToHtml(block, ctx) + childrenToHtml(block, ctx);
     default: {
       const inner = inlineToHtml(block.content, ctx);
       return `<p${blockAttrs(props)}>${inner || "<br>"}</p>${childrenToHtml(block, ctx)}`;

@@ -1,5 +1,7 @@
 import { readPages } from "@revia/core";
-import { acquireDoc, waitForSync } from "../docs";
+import { acquireDoc, syncTarget, waitForSync } from "../docs";
+import { readLocalImage, saveLocalImage } from "../local-images";
+import { readTeamImage, saveTeamImage } from "../team-images";
 import { memberAvatar, type Member } from "../members";
 import { currentUserId } from "../session";
 import { undoableTree } from "../undo";
@@ -30,11 +32,18 @@ export async function exportPage(
   pageId: string,
   opts: { format: ExportFormat; includeSubpages: boolean; members: Member[] },
 ): Promise<boolean> {
+  const team = syncTarget();
   const file = await buildExport(
-    { pages: readPages(workspaceDoc), openDoc, personName: (id) => {
-      const { login } = memberAvatar(opts.members, id);
-      return login === "unknown" ? id : login;
-    } },
+    {
+      pages: readPages(workspaceDoc),
+      openDoc,
+      personName: (id) => {
+        const { login } = memberAvatar(opts.members, id);
+        return login === "unknown" ? id : login;
+      },
+      // Device images live in IndexedDB; teamspace images come from the cache or the relay.
+      readImage: (url) => (url.startsWith("revia-local-image:") ? readLocalImage(url) : team ? readTeamImage(team, url) : Promise.resolve(undefined)),
+    },
     pageId,
     opts,
   );
@@ -56,7 +65,10 @@ export async function readPickedFiles(list: FileList | readonly File[]): Promise
  */
 export async function importFiles(files: ImportFile[], parentId: string | null): Promise<string[]> {
   const plans = planImport(files);
+  const team = syncTarget();
   return runImport(plans, {
+    // Packaged images go to the active workspace: IndexedDB on this device, or the teamspace's relay.
+    saveImage: team ? (file) => saveTeamImage(team, file) : async (file) => ({ url: await saveLocalImage(file) }),
     workspace: workspaceDoc,
     parentId,
     createdBy: currentUserId(),

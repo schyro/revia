@@ -32,6 +32,11 @@ export type ExportSource = {
   /** Opens a doc by name (loaded and, if possible, synced). Call `release` when done. */
   openDoc(name: string): Promise<{ doc: Y.Doc; release(): void }>;
   personName(userId: string): string;
+  /**
+   * Bytes of an uploaded image block url (`revia-local-image:` or `revia-asset:`), or undefined when
+   * they cannot be had (offline, deleted). Without it, uploaded images export as their alt text.
+   */
+  readImage?(url: string): Promise<Blob | undefined>;
 };
 
 export type ExportFile = { fileName: string; mime: string; data: Uint8Array };
@@ -52,6 +57,110 @@ type Node = {
     csv: string;
   } | null;
 };
+
+/** Image types an export packages, with their file extensions. */
+const IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "image/bmp": "bmp",
+};
+const UPLOADED_IMAGE = /^revia-(?:local-image|asset):/;
+const IMAGE_DIR = "images";
+
+/** An uploaded image whose bytes were obtained, with the zip path it gets in a zip export. */
+type ExportImage = { path: string; mime: string; bytes: Uint8Array };
+
+/** Source of an image block's url, for a page file at zip path `from`. Null leaves the block's own url rules. */
+type ImageResolver = (url: string, from: string) => string | null;
+
+async function blobBytes(blob: Blob): Promise<Uint8Array> {
+  if (typeof blob.arrayBuffer === "function") return new Uint8Array(await blob.arrayBuffer());
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
+  return Array.from(digest, (n) => n.toString(16).padStart(2, "0")).join("");
+}
+
+function base64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+function collectImageUrls(value: unknown, out: Set<string>) {
+  if (Array.isArray(value)) {
+    for (const item of value) collectImageUrls(item, out);
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  const node = value as { type?: unknown; props?: { url?: unknown }; children?: unknown };
+  if (node.type === "image" && typeof node.props?.url === "string" && UPLOADED_IMAGE.test(node.props.url)) out.add(node.props.url);
+  collectImageUrls(node.children, out);
+}
+
+/**
+ * Reads the bytes of every uploaded image the nodes use. Identical bytes share one `images/<hash>.<ext>`
+ * entry; images that cannot be read, or are not a known image type, are left out (they export as text).
+ */
+async function loadImages(source: ExportSource, nodes: Node[]): Promise<Map<string, ExportImage>> {
+  const urls = new Set<string>();
+  for (const node of nodes) collectImageUrls(node.blocks, urls);
+  const images = new Map<string, ExportImage>();
+  if (!source.readImage || urls.size === 0) return images;
+  const read = source.readImage;
+  const byHash = new Map<string, ExportImage>();
+  const found = new Map<string, ExportImage>();
+  await Promise.all(
+    [...urls].map(async (url) => {
+      try {
+        const blob = await read(url);
+        const ext = blob ? IMAGE_EXTENSIONS[blob.type] : undefined;
+        if (!blob || !ext) return;
+        const bytes = await blobBytes(blob);
+        if (bytes.length === 0) return;
+        const hash = await sha256Hex(bytes);
+        let image = byHash.get(hash);
+        if (!image) byHash.set(hash, (image = { path: `${IMAGE_DIR}/${hash.slice(0, 16)}.${ext}`, mime: blob.type, bytes }));
+        found.set(url, image);
+      } catch (error) {
+        console.warn("Could not read an image for the export", error);
+      }
+    }),
+  );
+  // Reads finish in any order; the result follows the order of appearance, so exports are deterministic.
+  for (const url of urls) if (found.has(url)) images.set(url, found.get(url)!);
+  return images;
+}
+
+/** Resolver that embeds each image as a `data:` URL the exporter generated (self-contained HTML). */
+function embeddedImages(images: Map<string, ExportImage>): ImageResolver {
+  const cache = new Map<ExportImage, string>();
+  return (url) => {
+    const image = images.get(url);
+    if (!image) return null;
+    let dataUrl = cache.get(image);
+    if (!dataUrl) cache.set(image, (dataUrl = `data:${image.mime};base64,${base64(image.bytes)}`));
+    return dataUrl;
+  };
+}
+
+/** Resolver that links each image by its path relative to the page file. */
+function linkedImages(images: Map<string, ExportImage>): ImageResolver {
+  return (url, from) => {
+    const image = images.get(url);
+    return image ? encodePath(relativePath(from, image.path)) : null;
+  };
+}
 
 function titleOf(page: PageMeta): string {
   return page.title.trim() || translate("common.untitled");
@@ -159,7 +268,11 @@ function flatten(nodes: Node[], out: Node[] = []): Node[] {
   return out;
 }
 
-function context(source: ExportSource, href: (pageId: string) => string | null): SerializeContext {
+function context(
+  source: ExportSource,
+  href: (pageId: string) => string | null,
+  imageSrc?: (url: string) => string | null,
+): SerializeContext {
   const byId = new Map(source.pages.map((page) => [page.id, page]));
   return {
     pageHref: href,
@@ -168,6 +281,7 @@ function context(source: ExportSource, href: (pageId: string) => string | null):
       return page ? titleOf(page) : translate("common.untitled");
     },
     personName: source.personName,
+    ...(imageSrc ? { imageSrc } : {}),
   };
 }
 
@@ -224,17 +338,19 @@ function pageHeading(page: PageMeta): string {
   return `${icon}${titleOf(page)}`;
 }
 
-function markdownOf(node: Node, source: ExportSource, files: Map<string, string>): string {
+function markdownOf(node: Node, source: ExportSource, files: Map<string, string>, images: ImageResolver): string {
   const from = node.file!;
   const href = (id: string) => {
     const target = files.get(id);
     return target ? encodePath(relativePath(from, target)) : null;
   };
-  const body = node.database ? databaseMarkdown(node, from, source) : blocksToMarkdown(node.blocks, context(source, href));
+  const body = node.database
+    ? databaseMarkdown(node, from, source)
+    : blocksToMarkdown(node.blocks, context(source, href, (url) => images(url, from)));
   return `# ${markdownCell(pageHeading(node.page))}\n\n${body}`;
 }
 
-function htmlOf(node: Node, source: ExportSource, files: Map<string, string>): string {
+function htmlOf(node: Node, source: ExportSource, files: Map<string, string>, images: ImageResolver): string {
   const from = node.file!;
   const href = (id: string) => {
     const target = files.get(id);
@@ -242,7 +358,7 @@ function htmlOf(node: Node, source: ExportSource, files: Map<string, string>): s
   };
   const body = node.database
     ? databaseHtml(node, (row) => (row.file ? encodePath(relativePath(from, row.file)) : null), source)
-    : blocksToHtml(node.blocks, context(source, href));
+    : blocksToHtml(node.blocks, context(source, href, (url) => images(url, from)));
   return htmlDocument(titleOf(node.page), `<h1 class="page-title">${escapeHtml(pageHeading(node.page))}</h1>\n${body}`);
 }
 
@@ -272,14 +388,14 @@ function manifestPage(node: Node): ManifestPage {
 }
 
 /** Combined HTML of every page, one after the other, for printing to PDF. */
-function printHtml(nodes: Node[], source: ExportSource): string {
+function printHtml(nodes: Node[], source: ExportSource, images: ImageResolver): string {
   const all = flatten(nodes).filter((node) => node.file !== null);
   const included = new Set(all.map((node) => node.page.id));
   const href = (id: string) => (included.has(id) ? `#page-${id}` : null);
   const sections = all.map((node, index) => {
     const body = node.database
       ? databaseHtml(node, (row) => href(row.page.id), source)
-      : blocksToHtml(node.blocks, context(source, href));
+      : blocksToHtml(node.blocks, context(source, href, (url) => images(url, "")));
     const cls = index > 0 ? ` class="page-break"` : "";
     return `<section id="page-${escapeHtml(node.page.id)}"${cls}><h1 class="page-title">${escapeHtml(pageHeading(node.page))}</h1>\n${body}</section>`;
   });
@@ -290,6 +406,10 @@ function printHtml(nodes: Node[], source: ExportSource): string {
  * Exports a page as Markdown, HTML or (printable) HTML for PDF. A page without exported
  * subpages becomes one file; anything with subpages or database rows becomes a zip with
  * the readable files, CSVs for databases and the `revia.json` manifest.
+ *
+ * Uploaded images (`source.readImage`) are embedded as `data:` URLs in single-file HTML and in the PDF
+ * print HTML. Any zip packs them once each under `images/` and links them relative to each page file;
+ * a Markdown page with at least one such image becomes a zip too, since Markdown cannot embed them.
  */
 export async function buildExport(
   source: ExportSource,
@@ -304,15 +424,21 @@ export async function buildExport(
   const name = safeFileName(page.title);
 
   if (opts.format === "pdf") {
-    return { fileName: `${name}.pdf`, mime: "text/html", data: strToU8(printHtml([root], source)) };
+    const images = await loadImages(source, flatten([root]));
+    return { fileName: `${name}.pdf`, mime: "text/html", data: strToU8(printHtml([root], source, embeddedImages(images))) };
   }
 
   const nodes = flatten([root]);
+  const images = await loadImages(source, nodes);
+  const single = nodes.length === 1 && root.file !== null && !root.database;
+  const asZip = !single || (opts.format === "markdown" && images.size > 0);
+  const resolveImage = asZip ? linkedImages(images) : embeddedImages(images);
   const files = new Map<string, string>();
   for (const node of nodes) if (node.file) files.set(node.page.id, node.file);
-  const render = (node: Node) => (opts.format === "markdown" ? markdownOf(node, source, files) : htmlOf(node, source, files));
+  const render = (node: Node) =>
+    opts.format === "markdown" ? markdownOf(node, source, files, resolveImage) : htmlOf(node, source, files, resolveImage);
 
-  if (nodes.length === 1 && root.file && !root.database) {
+  if (!asZip && root.file) {
     const mime = opts.format === "markdown" ? "text/markdown" : "text/html";
     return { fileName: root.file, mime, data: strToU8(render(root)) };
   }
@@ -325,11 +451,13 @@ export async function buildExport(
       zip[node.database.csv] = strToU8(`\ufeff${toCsv([header, ...rows.map((r) => r.cells)])}`);
     }
   }
+  for (const image of new Set(images.values())) zip[image.path] = image.bytes;
   const manifest: ExportManifest = {
     format: MANIFEST_FORMAT,
     version: MANIFEST_VERSION,
     exportedAt: Date.now(),
     pages: [manifestPage(root)],
+    ...(images.size > 0 ? { images: Object.fromEntries([...images].map(([url, image]) => [url, image.path])) } : {}),
   };
   zip[MANIFEST_FILE] = strToU8(JSON.stringify(manifest));
   return { fileName: `${name}.zip`, mime: "application/zip", data: zipSync(zip) };
