@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Bug, History, Server, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { Bug, Server, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import changelog from "../../../../CHANGELOG.md?raw";
 import { Modal } from "./ui/Dialog";
 import { useTranslation } from "../lib/i18n";
@@ -128,12 +128,9 @@ export function ChangelogDialog() {
   }, []);
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)} label={t("navigation.changelog")} width={720}>
+    <Modal open={open} onClose={() => setOpen(false)} label={t("navigation.changelog")} width={920}>
       <div className="flex h-[min(720px,calc(100vh-48px))] flex-col">
         <header className="flex shrink-0 items-center gap-3 border-b border-line px-6 py-5 pr-14">
-          <span className="grid size-10 place-items-center rounded-[12px] bg-accent-gradient text-on-accent">
-            <History className="size-5" />
-          </span>
           <div className="min-w-0">
             <h2 className="text-lg font-semibold tracking-tight">{t("navigation.changelog")}</h2>
             <p className="text-[13px] text-muted">{t("changelog.subtitle")}</p>
