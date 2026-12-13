@@ -81,8 +81,8 @@ export function HomePage() {
   const name = user ? (user.name?.split(" ")[0] ?? user.login) : null;
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <header data-tauri-drag-region className={`sticky top-0 z-10 flex h-12 items-center border-b border-line bg-bg px-8 text-[13px] font-medium ${windowControlsInset}`}>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header data-tauri-drag-region className={`flex h-12 shrink-0 items-center border-b border-line px-8 text-[13px] font-medium ${windowControlsInset}`}>
         <span data-tauri-drag-region>{t("navigation.home")}</span>
         <span data-tauri-drag-region className="flex-1 self-stretch" />
         <div className="flex items-center gap-3">
@@ -91,139 +91,141 @@ export function HomePage() {
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 px-8 pt-10 pb-12">
-        <section className="flex flex-col items-center text-center">
-          <h1 className="text-[26px] font-bold tracking-tight">
-            {t(greeting(new Date().getHours()))}
-            {name && (
-              <>
-                , <span className="text-gradient">{name}</span>
-              </>
-            )}
-          </h1>
-          <p className="mt-1 text-[13px] text-muted">{summary.join(" · ")}</p>
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-5xl flex-col gap-6 px-8 pt-10 pb-12">
+          <section className="flex flex-col items-center text-center">
+            <h1 className="text-[26px] font-bold tracking-tight">
+              {t(greeting(new Date().getHours()))}
+              {name && (
+                <>
+                  , <span className="text-gradient">{name}</span>
+                </>
+              )}
+            </h1>
+            <p className="mt-1 text-[13px] text-muted">{summary.join(" · ")}</p>
 
-          <button
-            type="button"
-            onClick={openQuickSwitcher}
-            className="mt-5 flex w-full max-w-xl items-center gap-2.5 rounded-card border border-line-strong bg-panel px-4 py-2.5 text-left text-[13.5px] text-faint shadow-card transition-colors hover:border-accent/50"
-          >
-            <Search className="size-4" />
-            <span className="flex-1">{t("home.searchPlaceholder")}</span>
-            <kbd className="rounded-md border border-line-strong px-1.5 py-0.5 font-sans text-[11px]">{quickSwitcherHint}</kbd>
-          </button>
+            <button
+              type="button"
+              onClick={openQuickSwitcher}
+              className="mt-5 flex w-full max-w-xl items-center gap-2.5 rounded-card border border-line-strong bg-panel px-4 py-2.5 text-left text-[13.5px] text-faint shadow-card transition-colors hover:border-accent/50"
+            >
+              <Search className="size-4" />
+              <span className="flex-1">{t("home.searchPlaceholder")}</span>
+              <kbd className="rounded-md border border-line-strong px-1.5 py-0.5 font-sans text-[11px]">{quickSwitcherHint}</kbd>
+            </button>
 
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <ActionButton icon={<FileText className="size-3.5" />} onClick={newPage}>
-              {t("pages.newPage")}
-            </ActionButton>
-            <ActionButton icon={<SquareKanban className="size-3.5" />} onClick={newBoard}>
-              {t("database.board.new")}
-            </ActionButton>
-            <ActionButton icon={<Folder className="size-3.5" />} onClick={newFolder}>
-              {t("pages.newFolder")}
-            </ActionButton>
-            {templates.length > 0 && (
-              <Popover
-                placement="bottom-start"
-                trigger={(props) => (
-                  <button type="button" {...props} className={actionButtonClass}>
-                    <LayoutTemplate className="size-3.5 text-muted" />
-                    {t("templates.fromTemplate")}
-                    <ChevronDown className="size-3 text-faint" />
-                  </button>
-                )}
-              >
-                {(close) =>
-                  templates.map((template) => (
-                    <MenuItem
-                      key={template.id}
-                      onClick={() => {
-                        close();
-                        newFromTemplate(template.id);
-                      }}
-                    >
-                      {hasOwnIcon(template) ? <PageIcon page={template} size={14} /> : <LayoutTemplate className="size-3.5 text-muted" />}
-                      <span className="min-w-0 flex-1 truncate">{template.title || t("common.untitled")}</span>
-                    </MenuItem>
-                  ))
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <ActionButton icon={<FileText className="size-3.5" />} onClick={newPage}>
+                {t("pages.newPage")}
+              </ActionButton>
+              <ActionButton icon={<SquareKanban className="size-3.5" />} onClick={newBoard}>
+                {t("database.board.new")}
+              </ActionButton>
+              <ActionButton icon={<Folder className="size-3.5" />} onClick={newFolder}>
+                {t("pages.newFolder")}
+              </ActionButton>
+              {templates.length > 0 && (
+                <Popover
+                  placement="bottom-start"
+                  trigger={(props) => (
+                    <button type="button" {...props} className={actionButtonClass}>
+                      <LayoutTemplate className="size-3.5 text-muted" />
+                      {t("templates.fromTemplate")}
+                      <ChevronDown className="size-3 text-faint" />
+                    </button>
+                  )}
+                >
+                  {(close) =>
+                    templates.map((template) => (
+                      <MenuItem
+                        key={template.id}
+                        onClick={() => {
+                          close();
+                          newFromTemplate(template.id);
+                        }}
+                      >
+                        {hasOwnIcon(template) ? <PageIcon page={template} size={14} /> : <LayoutTemplate className="size-3.5 text-muted" />}
+                        <span className="min-w-0 flex-1 truncate">{template.title || t("common.untitled")}</span>
+                      </MenuItem>
+                    ))
+                  }
+                </Popover>
+              )}
+            </div>
+          </section>
+
+          {favorites.length > 0 && (
+            <section aria-label={t("navigation.favorites")} className="flex flex-wrap justify-center gap-2">
+              {favorites.map((page) => (
+                <Link
+                  key={page.id}
+                  to="/p/$pageId"
+                  params={{ pageId: page.id }}
+                  className="flex items-center gap-2 rounded-[10px] border border-line bg-panel py-1.5 pr-3 pl-1.5 text-[13px] font-medium transition-colors hover:border-line-strong"
+                >
+                  <PageIconBox page={page} small />
+                  <span className="max-w-48 truncate">{page.title || t("common.untitled")}</span>
+                </Link>
+              ))}
+            </section>
+          )}
+
+          <div className={`grid grid-cols-1 gap-4 ${inTeamspace ? "md:grid-cols-2" : ""}`}>
+            <Card icon={<History className="size-4 text-muted" />} title={t("home.recentPages")}>
+              {recent.length === 0 ? (
+                <EmptyText>{t("home.recentPagesEmpty")}</EmptyText>
+              ) : (
+                recent.map(({ page, at }) => (
+                  <PageRow key={page.id} page={page} trailing={at !== null ? relativeTime(at) : null} />
+                ))
+              )}
+            </Card>
+
+            {inTeamspace && (
+              <Card
+                icon={<CalendarCheck className="size-4 text-muted" />}
+                title={t("home.dueSoon")}
+                link={
+                  <Link to="/tasks" className="text-[12px] text-muted hover:text-fg">
+                    {t("navigation.myTasks")}
+                  </Link>
                 }
-              </Popover>
+              >
+                {dueGroups.length === 0 ? <EmptyText>{t("home.dueSoonEmpty")}</EmptyText> : <DueList groups={dueGroups} />}
+              </Card>
             )}
           </div>
-        </section>
-
-        {favorites.length > 0 && (
-          <section aria-label={t("navigation.favorites")} className="flex flex-wrap justify-center gap-2">
-            {favorites.map((page) => (
-              <Link
-                key={page.id}
-                to="/p/$pageId"
-                params={{ pageId: page.id }}
-                className="flex items-center gap-2 rounded-[10px] border border-line bg-panel py-1.5 pr-3 pl-1.5 text-[13px] font-medium transition-colors hover:border-line-strong"
-              >
-                <PageIconBox page={page} small />
-                <span className="max-w-48 truncate">{page.title || t("common.untitled")}</span>
-              </Link>
-            ))}
-          </section>
-        )}
-
-        <div className={`grid grid-cols-1 gap-4 ${inTeamspace ? "md:grid-cols-2" : ""}`}>
-          <Card icon={<History className="size-4 text-muted" />} title={t("home.recentPages")}>
-            {recent.length === 0 ? (
-              <EmptyText>{t("home.recentPagesEmpty")}</EmptyText>
-            ) : (
-              recent.map(({ page, at }) => (
-                <PageRow key={page.id} page={page} trailing={at !== null ? relativeTime(at) : null} />
-              ))
-            )}
-          </Card>
 
           {inTeamspace && (
-            <Card
-              icon={<CalendarCheck className="size-4 text-muted" />}
-              title={t("home.dueSoon")}
-              link={
-                <Link to="/tasks" className="text-[12px] text-muted hover:text-fg">
-                  {t("navigation.myTasks")}
-                </Link>
-              }
-            >
-              {dueGroups.length === 0 ? <EmptyText>{t("home.dueSoonEmpty")}</EmptyText> : <DueList groups={dueGroups} />}
-            </Card>
+            <section>
+              <h2 className="mb-1 flex items-center gap-2 text-[14px] font-semibold">
+                <Users className="size-4 text-muted" />
+                {t("home.teamActivity")}
+              </h2>
+              {edits.length === 0 ? (
+                <EmptyText>{t("home.teamActivityEmpty")}</EmptyText>
+              ) : (
+                <>
+                  {groupByDay(edits).map((group) => (
+                    <div key={group.label}>
+                      <h3 className="mt-3 mb-1 text-[12px] font-semibold text-faint">{group.label}</h3>
+                      <ol className="relative pl-4 before:absolute before:top-2 before:bottom-2 before:left-[9px] before:w-px before:bg-line-strong">
+                        {group.items.map((edit) => (
+                          <EditRow key={edit.page.id} edit={edit} members={members} />
+                        ))}
+                      </ol>
+                    </div>
+                  ))}
+                  {!showMore && allEdits.length > EDITS_SHOWN && (
+                    <button type="button" onClick={() => setShowMore(true)} className="mt-2 ml-4 text-[12.5px] text-muted hover:text-fg">
+                      {t("common.showMore")}
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
           )}
         </div>
-
-        {inTeamspace && (
-          <section>
-            <h2 className="mb-1 flex items-center gap-2 text-[14px] font-semibold">
-              <Users className="size-4 text-muted" />
-              {t("home.teamActivity")}
-            </h2>
-            {edits.length === 0 ? (
-              <EmptyText>{t("home.teamActivityEmpty")}</EmptyText>
-            ) : (
-              <>
-                {groupByDay(edits).map((group) => (
-                  <div key={group.label}>
-                    <h3 className="mt-3 mb-1 text-[12px] font-semibold text-faint">{group.label}</h3>
-                    <ol className="relative pl-4 before:absolute before:top-2 before:bottom-2 before:left-[9px] before:w-px before:bg-line-strong">
-                      {group.items.map((edit) => (
-                        <EditRow key={edit.page.id} edit={edit} members={members} />
-                      ))}
-                    </ol>
-                  </div>
-                ))}
-                {!showMore && allEdits.length > EDITS_SHOWN && (
-                  <button type="button" onClick={() => setShowMore(true)} className="mt-2 ml-4 text-[12.5px] text-muted hover:text-fg">
-                    {t("common.showMore")}
-                  </button>
-                )}
-              </>
-            )}
-          </section>
-        )}
       </div>
     </div>
   );
