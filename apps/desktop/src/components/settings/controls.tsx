@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 
 /** Heading of a settings tab. */
 export function SettingsHeading({ children }: { children: ReactNode }) {
@@ -79,6 +80,38 @@ export function Segmented<T extends string>({
           {option.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** A single-choice dropdown, for settings with more values than a segmented switch fits. */
+export function SelectSetting<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="relative">
+      <select
+        value={value}
+        aria-label={label}
+        onChange={(event) => {
+          const next = options.find((option) => option.value === event.target.value);
+          if (next) onChange(next.value);
+        }}
+        className="appearance-none rounded-control border border-line bg-surface py-1.5 pl-2.5 pr-8 text-[13.5px] text-fg outline-none transition-colors hover:border-line-strong focus-visible:border-accent"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
     </div>
   );
 }
