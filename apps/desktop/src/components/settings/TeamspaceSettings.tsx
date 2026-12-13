@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
-import { setTrashRetentionDays, trashRetentionDays } from "@revia/core";
+import { imageRetentionDays, setImageRetentionDays, setTrashRetentionDays, trashRetentionDays } from "@revia/core";
 import { githubGet } from "../../lib/auth-api";
 import { useMembers } from "../../lib/members";
-import { activeTeamspace, devMode, supportsImages, userColor, useSession, type Teamspace } from "../../lib/session";
-import { RETENTION_CHOICES, retentionLabel, useWorkspaceSettings } from "../../lib/trash";
+import { activeTeamspace, devMode, MIN_IMAGE_RETENTION_RELAY, supportsImages, userColor, useSession, type Teamspace } from "../../lib/session";
+import { retentionOptions, useWorkspaceSettings } from "../../lib/trash";
 import { workspaceDoc } from "../../lib/workspace";
 import { relativeTime } from "../InboxPanel";
 import { Avatar } from "../SyncBadge";
@@ -64,11 +64,13 @@ export function TeamspaceSettings({ onRestore }: { onRestore: (teamspace: Teamsp
   const activeRepoId = useSession((s) => s.activeRepoId);
   const teamspace = activeRepoId === null ? null : activeTeamspace();
   const members = useMembers();
-  const retention = trashRetentionDays(useWorkspaceSettings());
+  const settings = useWorkspaceSettings();
+  const retention = trashRetentionDays(settings);
+  const imageRetention = imageRetentionDays(settings);
   const backup = useLastBackup(teamspace, user !== null && !devMode);
   const shared = teamspace !== null && user !== null;
   const images = useSession((s) => supportsImages(s.relay));
-  const retentionOptions = RETENTION_CHOICES.map((days) => ({ value: days === null ? "never" : String(days), label: retentionLabel(days, t) }));
+  const imageRetentionApplies = useSession((s) => supportsImages(s.relay, MIN_IMAGE_RETENTION_RELAY) === true);
 
   return (
     <div>
@@ -108,10 +110,20 @@ export function TeamspaceSettings({ onRestore }: { onRestore: (teamspace: Teamsp
           <Segmented
             label={t("trash.retention.label")}
             value={retention === null ? "never" : String(retention)}
-            options={retentionOptions}
+            options={retentionOptions(retention, t)}
             onChange={(value) => setTrashRetentionDays(workspaceDoc, value === "never" ? null : Number(value))}
           />
         </SettingRow>
+        {shared && images && imageRetentionApplies && (
+          <SettingRow label={t("storage.retention.title")} description={t("storage.retention.description")}>
+            <Segmented
+              label={t("storage.retention.label")}
+              value={String(imageRetention)}
+              options={retentionOptions(imageRetention, t)}
+              onChange={(value) => setImageRetentionDays(workspaceDoc, Number(value))}
+            />
+          </SettingRow>
+        )}
         {shared && (
           <div className="flex items-center justify-between gap-6 py-3.5">
             <div className="min-w-0">

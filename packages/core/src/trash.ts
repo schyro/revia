@@ -12,6 +12,11 @@ import { templateTreeIds } from "./templates";
 
 export const DEFAULT_TRASH_RETENTION_DAYS = 30;
 
+/** Retention periods offered for the Trash and for unused images. */
+export const RETENTION_CHOICES = [1, 7, 30] as const;
+
+export const DEFAULT_IMAGE_RETENTION_DAYS = 30;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type PageMap = Y.Map<unknown>;
@@ -42,6 +47,22 @@ export function setTrashRetentionDays(doc: Y.Doc, days: number | null): void {
   if (days !== null && (!Number.isInteger(days) || days <= 0)) throw new Error(`Invalid retention: ${days}`);
   doc.transact(() => {
     settingsMap(doc).set("trashRetentionDays", days);
+  });
+}
+
+/**
+ * Days the relay keeps an image no page references any more. Only `RETENTION_CHOICES` count,
+ * matching the relay, which ignores anything else.
+ */
+export function imageRetentionDays(settings: WorkspaceSettings): number {
+  const days = settings.imageRetentionDays;
+  return days !== undefined && (RETENTION_CHOICES as readonly number[]).includes(days) ? days : DEFAULT_IMAGE_RETENTION_DAYS;
+}
+
+export function setImageRetentionDays(doc: Y.Doc, days: number): void {
+  if (!(RETENTION_CHOICES as readonly number[]).includes(days)) throw new Error(`Invalid image retention: ${days}`);
+  doc.transact(() => {
+    settingsMap(doc).set("imageRetentionDays", days);
   });
 }
 

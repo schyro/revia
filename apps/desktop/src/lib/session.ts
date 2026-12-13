@@ -117,14 +117,19 @@ export async function loadRelay(): Promise<void> {
 }
 
 export const MIN_IMAGE_RELAY = "0.2.0";
+/** First relay that applies the teamspace's image retention setting. */
+export const MIN_IMAGE_RETENTION_RELAY = "0.3.0";
 
-/** Old files on disk have no feature info. A successful legacy response explicitly reports false. */
-export function supportsImages(relay: RelayConfig | null): boolean | undefined {
+/**
+ * Whether the relay stores images and is at least `min`. Old files on disk have no feature
+ * info. A successful legacy response explicitly reports false.
+ */
+export function supportsImages(relay: RelayConfig | null, min = MIN_IMAGE_RELAY): boolean | undefined {
   if (!relay?.features) return undefined;
   if (!relay.features.imageStorage || !relay.relayVersion) return false;
   const version = /^(\d+)\.(\d+)\.(\d+)(?:\+[-.\w]+)?$/.exec(relay.relayVersion);
   if (!version) return false;
-  const minimum = MIN_IMAGE_RELAY.split(".").map(Number);
+  const minimum = min.split(".").map(Number);
   for (const [i, part] of minimum.entries()) {
     const current = Number(version[i + 1]);
     if (current !== part) return current > part;

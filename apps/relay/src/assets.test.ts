@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { imageReferences, imageType, parseAssetPath, parseLimit } from "./assets";
+import { DEFAULT_RETENTION_DAYS, imageReferences, imageRetentionDays, imageType, parseAssetPath, parseLimit } from "./assets";
 
 test("only positive repository ids and canonical image digests are routed", () => {
   const key = "a".repeat(64);
@@ -34,6 +34,19 @@ test("only live, nested image blocks count as references", () => {
   expect(imageReferences(doc)).toEqual([hash]);
   parent.delete(1, 2);
   expect(imageReferences(doc)).toEqual([]);
+});
+
+test("image retention accepts only the offered choices", () => {
+  const doc = new Y.Doc();
+  expect(imageRetentionDays(doc)).toBe(DEFAULT_RETENTION_DAYS);
+  for (const days of [1, 7, 30]) {
+    doc.getMap("settings").set("imageRetentionDays", days);
+    expect(imageRetentionDays(doc)).toBe(days);
+  }
+  for (const bad of [0, -1, 0.5, 2, "1", null]) {
+    doc.getMap("settings").set("imageRetentionDays", bad);
+    expect(imageRetentionDays(doc)).toBe(DEFAULT_RETENTION_DAYS);
+  }
 });
 
 test("AVIF is recognized by a compatible brand, not only the major brand", () => {

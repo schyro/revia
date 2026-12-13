@@ -186,6 +186,11 @@ export const WorkspaceSettings = z.looseObject({
    * (`DEFAULT_TRASH_RETENTION_DAYS`). Null: never purge automatically.
    */
   trashRetentionDays: z.number().int().positive().nullable().optional().catch(undefined),
+  /**
+   * Days the relay keeps an image after no page references it. Missing or not one of
+   * `IMAGE_RETENTION_CHOICES`: `DEFAULT_IMAGE_RETENTION_DAYS`. The relay validates it again.
+   */
+  imageRetentionDays: z.number().int().positive().optional().catch(undefined),
 });
 export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 

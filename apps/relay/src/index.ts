@@ -4,7 +4,7 @@ import { routePartykitRequest } from "partyserver";
 import { YServer } from "y-partyserver";
 import * as Y from "yjs";
 import { authorizeConnection, roomRepoId, signTicket, type AuthError } from "./auth";
-import { imageReferences } from "./assets";
+import { imageReferences, imageRetentionDays } from "./assets";
 import { backupBatch, type DirtyEntry } from "./backup";
 import { relayConfig, resolveAppCredentials, resolveConfiguredApp, resolveTicketKey, secrets } from "./config";
 import { createAppJwt, GitHubClient, importAppPrivateKey, listInstallationRepos, type InstallationRepo } from "./github-app";
@@ -173,6 +173,7 @@ export class DocRoom extends YServer<Env> {
       this.ctx.storage.kv.put("size_indexed", true);
     }
     await this.indexImages();
+    await this.indexRetention();
   }
 
   async onSave() {
@@ -180,6 +181,7 @@ export class DocRoom extends YServer<Env> {
     writeSnapshot(this.ctx, state);
     await this.queueBackup(state.byteLength);
     await this.indexImages();
+    await this.indexRetention();
   }
 
   private async queueBackup(bytes: number) {
@@ -206,6 +208,20 @@ export class DocRoom extends YServer<Env> {
       this.ctx.storage.kv.put("images", value);
     } catch (error) {
       console.error("Could not index the images of", this.name, error);
+    }
+  }
+
+  /** Passes the workspace doc's image retention to the image store. Never fails, like `indexImages`. */
+  private async indexRetention() {
+    const repo = roomRepoId(this.name);
+    if (!repo || !this.name.startsWith(`${repo}~workspace:`)) return;
+    const days = imageRetentionDays(this.document);
+    if (this.ctx.storage.kv.get<number>("image_retention") === days) return;
+    try {
+      await this.env.AssetStore.getByName("global").setRetention(repo, days);
+      this.ctx.storage.kv.put("image_retention", days);
+    } catch (error) {
+      console.error("Could not set the image retention of", this.name, error);
     }
   }
 

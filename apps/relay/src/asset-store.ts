@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { authorizeRepo } from "./auth";
-import { DEFAULT_LIMIT, IMAGE_LIMIT, imageType, MAX_LIMIT_MB, parseAssetPath, parseLimit, RETENTION } from "./assets";
+import { DEFAULT_LIMIT, IMAGE_LIMIT, imageType, MAX_LIMIT_MB, parseAssetPath, parseLimit, DAY_MS, DEFAULT_RETENTION_DAYS, RETENTION_DAYS } from "./assets";
 import { resolveAppCredentials, resolveTicketKey, secrets } from "./config";
 import { createAppJwt, GitHubClient, importAppPrivateKey } from "./github-app";
 
@@ -83,6 +83,7 @@ export class AssetStore extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS refs (
         repo INTEGER, page TEXT, hash TEXT, PRIMARY KEY (repo, page, hash)
       );
+      CREATE TABLE IF NOT EXISTS retention (repo INTEGER PRIMARY KEY, days INTEGER);
       CREATE INDEX IF NOT EXISTS pinned ON refs(repo, hash);
       CREATE INDEX IF NOT EXISTS age ON images(touched);
     `);
@@ -164,14 +165,24 @@ export class AssetStore extends DurableObject<Env> {
     });
   }
 
-  /** Bounded hourly cleanup. A single remaining reference in any page keeps an image live. */
+  /** Days an unreferenced image of `repo` is kept, from the teamspace's workspace doc. */
+  setRetention(repo: number, days: number) {
+    if (!(RETENTION_DAYS as readonly number[]).includes(days)) days = DEFAULT_RETENTION_DAYS;
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO retention VALUES (?, ?)", repo, days);
+  }
+
+  /**
+   * Bounded hourly cleanup. A single remaining reference in any page keeps an image live.
+   * Each repo uses its own retention period; repos that never reported one use the default.
+   */
   sweep() {
     const { sql } = this.ctx.storage;
     this.ctx.storage.transactionSync(() => {
       const expired = sql.exec<{ repo: number; hash: string; bytes: number }>(
-        `SELECT repo, hash, bytes FROM images i WHERE touched < ?
+        `SELECT repo, hash, bytes FROM images i
+          WHERE touched < ? - COALESCE((SELECT days FROM retention d WHERE d.repo=i.repo), ?) * ?
           AND NOT EXISTS (SELECT 1 FROM refs r WHERE r.repo=i.repo AND r.hash=i.hash) LIMIT 50`,
-        Date.now() - RETENTION,
+        Date.now(), DEFAULT_RETENTION_DAYS, DAY_MS,
       ).toArray();
       let freed = 0;
       for (const { repo, hash, bytes } of expired) {

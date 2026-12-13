@@ -5,7 +5,10 @@ import {
   archiveItems,
   clearDatabaseDoc,
   clearPageDoc,
+  DEFAULT_IMAGE_RETENTION_DAYS,
   DEFAULT_TRASH_RETENTION_DAYS,
+  imageRetentionDays,
+  setImageRetentionDays,
   expiredTrashItems,
   hiddenTreeIds,
   inactiveTreeIds,
@@ -162,6 +165,16 @@ describe("retention and purge", () => {
     const settings = readWorkspaceSettings(doc);
     expect(trashRetentionDays(settings)).toBe(DEFAULT_TRASH_RETENTION_DAYS);
     expect(settings).toMatchObject({ future: 1 });
+  });
+
+  it("keeps unused images 30 days unless a valid choice is stored", () => {
+    const doc = new Y.Doc();
+    expect(imageRetentionDays(readWorkspaceSettings(doc))).toBe(DEFAULT_IMAGE_RETENTION_DAYS);
+    setImageRetentionDays(doc, 1);
+    expect(imageRetentionDays(readWorkspaceSettings(doc))).toBe(1);
+    doc.getMap("settings").set("imageRetentionDays", 2);
+    expect(imageRetentionDays(readWorkspaceSettings(doc))).toBe(DEFAULT_IMAGE_RETENTION_DAYS);
+    expect(() => setImageRetentionDays(doc, 90)).toThrow();
   });
 
   it("finds expired items", () => {

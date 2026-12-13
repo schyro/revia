@@ -3,7 +3,19 @@ import * as Y from "yjs";
 export const IMAGE_LIMIT = 2_000_000;
 export const DEFAULT_LIMIT = 3_000_000_000;
 export const MAX_LIMIT_MB = 4500;
-export const RETENTION = 30 * 86_400_000;
+export const DAY_MS = 86_400_000;
+/** Retention periods a teamspace may choose for unused images. Anything else means the default. */
+export const RETENTION_DAYS = [1, 7, 30] as const;
+export const DEFAULT_RETENTION_DAYS = 30;
+
+/**
+ * The image retention chosen in the workspace doc (`settings.imageRetentionDays`). Any member
+ * can write that map, so only the offered choices count; nothing else can shorten it.
+ */
+export function imageRetentionDays(doc: Y.Doc): number {
+  const days = doc.getMap("settings").get("imageRetentionDays");
+  return typeof days === "number" && (RETENTION_DAYS as readonly number[]).includes(days) ? days : DEFAULT_RETENTION_DAYS;
+}
 
 export function parseLimit(value: string | null): number | null {
   if (!value || !/^\d{1,4}$/.test(value) || Number(value) > MAX_LIMIT_MB) return null;

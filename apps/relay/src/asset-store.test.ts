@@ -3,7 +3,9 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { afterEach, expect, test, vi } from "vitest";
 import { AssetStore, assetRequest } from "./asset-store";
-import { RETENTION } from "./assets";
+import { DAY_MS } from "./assets";
+
+const RETENTION = 30 * DAY_MS;
 import { signTicket } from "./auth";
 
 vi.mock("cloudflare:workers", () => ({
@@ -61,6 +63,33 @@ test("retention starts at last unlink and protects shared and late-arriving imag
   expect(store.usage(2).images.count).toBe(1);
   expect(store.usage(2).used).toBe(bytes.length);
   expect(db.prepare("SELECT repo FROM chunks").all()).toEqual([{ repo: 2 }]);
+  db.close();
+});
+
+test("each repo expires unused images after its own retention period", async () => {
+  vi.useFakeTimers();
+  const { store, db } = fixture();
+  const bytes = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"));
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  for (const repo of [1, 2, 3]) {
+    await store.fetch(new Request(`https://relay.test/assets/${repo}/${hash}`, {
+      method: "PUT", headers: { "Content-Type": "image/png" }, body: bytes,
+    }));
+  }
+  store.setRetention(1, 1);
+  store.setRetention(2, 7);
+  store.setRetention(3, 0);
+  const count = (repo: number) => store.usage(repo).images.count;
+  vi.advanceTimersByTime(DAY_MS + 1);
+  store.sweep();
+  expect([count(1), count(2), count(3)]).toEqual([0, 1, 1]);
+  vi.advanceTimersByTime(6 * DAY_MS);
+  store.sweep();
+  expect([count(2), count(3)]).toEqual([0, 1]);
+  // An invalid value falls back to 30 days instead of deleting right away.
+  vi.advanceTimersByTime(23 * DAY_MS);
+  store.sweep();
+  expect(count(3)).toBe(0);
   db.close();
 });
 

@@ -15,6 +15,7 @@ import {
   restoreFromArchive,
   restoreFromTrash,
   trashPage,
+  RETENTION_CHOICES,
   trashRetentionDays,
   type PageMeta,
   type WorkspaceSettings,
@@ -164,8 +165,15 @@ export function startAutoPurge(): () => void {
   };
 }
 
-/** The Trash retention choices offered in the teamspace settings; `null` keeps items until deleted by hand. */
-export const RETENTION_CHOICES = [7, 30, 90, null] as const;
+/**
+ * Segmented options for a retention setting: the offered choices, plus the stored value when
+ * it is not one of them (set before the choices changed), so the control always shows it.
+ */
+export function retentionOptions(current: number | null, t: Translate): { value: string; label: string }[] {
+  const days: (number | null)[] = [...RETENTION_CHOICES];
+  if (!days.includes(current)) days.push(current);
+  return days.map((value) => ({ value: value === null ? "never" : String(value), label: retentionLabel(value, t) }));
+}
 
 /** Label of a retention period, e.g. "30 days" or "Never". */
 export function retentionLabel(days: number | null, t: Translate): string {
