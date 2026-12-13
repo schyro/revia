@@ -143,12 +143,12 @@ export function initializeDatabase(doc: Y.Doc, template: "kanban" | "empty"): vo
   initDatabase(doc, { template, labels });
 }
 
-/** Creates a database page and fills it with the kanban template. Returns its id. */
-export function createDatabase(): string {
+/** Creates a database page with its initial views. Returns its id. */
+export function createDatabase(template: "kanban" | "empty" = "kanban"): string {
   const id = createPage(workspaceDoc, { parentId: null, kind: "database", createdBy: currentUserId() });
   const { doc, ready, release } = acquireDoc(docName.database(id));
   void ready.then(() => {
-    initializeDatabase(doc, "kanban");
+    initializeDatabase(doc, template);
     release();
   });
   return id;

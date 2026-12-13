@@ -10,7 +10,7 @@ import { undoableTree } from "./undo";
 import { workspaceDoc } from "./workspace";
 import { useTranslation } from "./i18n";
 
-/** Creating top-level pages, boards and folders, shared by the sidebar and Home. */
+/** Creating top-level workspace items, shared by the sidebar and Home. */
 export function useCreateActions() {
   const t = useTranslation();
   const navigate = useNavigate();
@@ -19,6 +19,7 @@ export function useCreateActions() {
   return {
     newPage: () => open(markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() })))),
     newBoard: () => open(markCreated(undoableTree(createDatabase))),
+    newTable: () => open(markCreated(undoableTree(() => createDatabase("empty")))),
     /** A folder has no page of its own, so it opens in the sidebar's page tree instead. */
     newFolder: () => {
       const id = markCreated(

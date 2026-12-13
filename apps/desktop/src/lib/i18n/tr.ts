@@ -447,7 +447,7 @@ export const tr = {
   "navigation.backToHome": "Ana sayfaya dön",
   "navigation.backToPage": "{name} sayfasına dön",
   "navigation.changelog": "Sürüm notları",
-  "navigation.createPageBoardOrFolder": "Yeni sayfa, pano veya klasör",
+  "navigation.createWorkspaceItem": "Sayfa, pano, tablo veya klasör oluştur",
   "navigation.favorites": "Favoriler",
   "navigation.hideSidebar": "Kenar çubuğunu gizle",
   "navigation.hideSidebarWithShortcut": "Kenar çubuğunu gizle ({shortcut})",

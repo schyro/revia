@@ -3,10 +3,10 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useFavoritePages, useFavorite } from "../lib/favorites";
 import { useInbox } from "../lib/inbox";
 import { InboxPanel } from "./InboxPanel";
-import { Archive, CalendarDays, ChevronRight, FileText, Folder, History, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Trash2 } from "lucide-react";
+import { Archive, CalendarDays, ChevronRight, FileText, Folder, History, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Table2, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
-import { MenuItem, MenuLabel, MenuSeparator, Popover } from "./ui/Popover";
+import { MenuItem, MenuLabel, MenuSeparator, openContextMenu, Popover, Submenu, type PopoverHandle } from "./ui/Popover";
 import { updatePage, type PageMeta } from "@revia/core";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { undoableTree } from "../lib/undo";
@@ -31,13 +31,34 @@ export function Sidebar() {
   const pagesCollapsed = useSidebarPrefs((s) => s.collapsed.pages);
   const toggleCollapsed = useSidebarPrefs((s) => s.toggleCollapsed);
   const toggleHidden = useSidebarPrefs((s) => s.toggleHidden);
+  const contextMenu = useRef<PopoverHandle>(null);
+  const openSidebarMenu = openContextMenu(contextMenu);
 
   const templates = pageTemplatesOf(usePages());
-  const { newPage: addPage, newBoard: addBoard, newFolder: addFolder, newFromTemplate: addFromTemplate } = useCreateActions();
+  const { newPage, newBoard, newTable, newFolder, newFromTemplate } = useCreateActions();
+  const createItems = [
+    { label: t("pages.page"), Icon: FileText, create: newPage },
+    { label: t("database.board.title"), Icon: SquareKanban, create: newBoard },
+    { label: t("database.table.title"), Icon: Table2, create: newTable },
+    { label: t("pages.folder"), Icon: Folder, create: newFolder },
+  ];
+  const creationMenu = (close: () => void) => createItems.map(({ label, Icon, create }) => (
+    <MenuItem key={label} onClick={() => {
+      close();
+      create();
+    }}>
+      <Icon className="size-3.5 text-muted" /> {label}
+    </MenuItem>
+  ));
 
   return (
     <aside
       style={{ width }}
+      onContextMenu={(event) => {
+        if (event.defaultPrevented || !(event.target instanceof Element)) return;
+        if (event.target.closest("a, button, input, [role='treeitem'], [role='separator']")) return;
+        openSidebarMenu(event);
+      }}
       className="relative flex shrink-0 flex-col border-r border-line bg-surface/80 backdrop-blur-xl"
     >
       <div data-tauri-drag-region className="flex items-center gap-1 px-2 pt-3 pb-2">
@@ -105,7 +126,7 @@ export function Sidebar() {
               type="button"
               {...props}
               title={t("common.new")}
-              aria-label={t("navigation.createPageBoardOrFolder")}
+              aria-label={t("navigation.createWorkspaceItem")}
               className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
             >
               <Plus className="size-4" />
@@ -114,30 +135,7 @@ export function Sidebar() {
         >
           {(close) => (
             <>
-              <MenuItem
-                onClick={() => {
-                  close();
-                  addPage();
-                }}
-              >
-                <FileText className="size-3.5 text-muted" /> {t("pages.page")}
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  close();
-                  addBoard();
-                }}
-              >
-                <SquareKanban className="size-3.5 text-muted" /> {t("database.board.title")}
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  close();
-                  addFolder();
-                }}
-              >
-                <Folder className="size-3.5 text-muted" /> {t("pages.folder")}
-              </MenuItem>
+              {creationMenu(close)}
               {templates.length > 0 && (
                 <>
                   <MenuSeparator />
@@ -147,7 +145,7 @@ export function Sidebar() {
                       key={template.id}
                       onClick={() => {
                         close();
-                        addFromTemplate(template.id);
+                        newFromTemplate(template.id);
                       }}
                     >
                       {hasOwnIcon(template) ? (
@@ -196,6 +194,13 @@ export function Sidebar() {
         </div>
       </div>
       <ResizeHandle />
+      <Popover handleRef={contextMenu} trigger={() => null} returnFocus={false}>
+        {(close) => (
+          <Submenu label={<><Plus className="size-3.5 text-muted" /><span className="flex-1">{t("common.new")}</span></>}>
+            {creationMenu(close)}
+          </Submenu>
+        )}
+      </Popover>
     </aside>
   );
 }

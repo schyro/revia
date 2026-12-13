@@ -445,7 +445,7 @@ export const en = {
   "navigation.backToHome": "Back to Home",
   "navigation.backToPage": "Back to {name}",
   "navigation.changelog": "Changelog",
-  "navigation.createPageBoardOrFolder": "New page, board or folder",
+  "navigation.createWorkspaceItem": "Create a page, board, table or folder",
   "navigation.favorites": "Favorites",
   "navigation.hideSidebar": "Hide sidebar",
   "navigation.hideSidebarWithShortcut": "Hide sidebar ({shortcut})",
