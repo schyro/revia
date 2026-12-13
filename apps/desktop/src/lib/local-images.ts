@@ -44,24 +44,28 @@ export async function saveLocalImage(file: File): Promise<string> {
   return `revia-local-image:${id}`;
 }
 
+/** Read bytes only for local display or an explicit move of a device note. */
+export async function readLocalImage(url: string): Promise<Blob | undefined> {
+  const match = LOCAL_URL.exec(url);
+  if (!match) return;
+  const db = await openImageStore();
+  try {
+    return await new Promise<Blob | undefined>((resolve, reject) => {
+      const request = db.transaction(STORE).objectStore(STORE).get(match[1]!);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
 /** Resolves local images for display and downloading only in the device workspace. */
 export async function resolveImageUrl(url: string, local: boolean): Promise<string> {
-  const match = LOCAL_URL.exec(url);
-  if (!match) return url;
+  if (!LOCAL_URL.test(url)) return url;
   if (!local) return "";
-
   try {
-    const db = await openImageStore();
-    let file: Blob | undefined;
-    try {
-      file = await new Promise<Blob | undefined>((resolve, reject) => {
-        const request = db.transaction(STORE).objectStore(STORE).get(match[1]!);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    } finally {
-      db.close();
-    }
+    const file = await readLocalImage(url);
     return file ? await imageDataUrl(file) : "";
   } catch (error) {
     console.error("Could not load the local image", error);

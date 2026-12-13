@@ -15,9 +15,13 @@ export function MoveLocalNotesDialog({ open, onClose }: { open: boolean; onClose
   const [count, setCount] = useState<number | null>(null);
   const [targetId, setTargetId] = useState<number | null>(activeRepoId ?? teamspaces[0]?.repoId ?? null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) void countLocalPages().then(setCount);
+    if (open) {
+      setError(null);
+      void countLocalPages().then(setCount);
+    }
   }, [open]);
 
   const close = () => {
@@ -26,15 +30,20 @@ export function MoveLocalNotesDialog({ open, onClose }: { open: boolean; onClose
   };
 
   const move = async () => {
-    if (targetId === null) return;
+    const space = teamspaces.find((item) => item.repoId === targetId);
+    if (!space || busy) return;
     setBusy(true);
+    setError(null);
     // Write into the target workspace doc. If it is the active teamspace this is the
     // live, synced doc; otherwise open it local-only (never with the active
     // teamspace's provider) and it uploads when that teamspace is opened.
     const target = acquireDoc(docName.workspace(String(targetId)), { sync: targetId === activeRepoId });
     try {
       await target.ready;
-      await moveLocalNotes(target.doc);
+      await moveLocalNotes(target.doc, space);
+    } catch (error) {
+      setError(error instanceof Error && !(error instanceof DOMException) ? error.message : t("workspace.moveNotes.imageFailed"));
+      return;
     } finally {
       target.release();
       setBusy(false);
@@ -43,7 +52,7 @@ export function MoveLocalNotesDialog({ open, onClose }: { open: boolean; onClose
   };
 
   return (
-    <Dialog open={open} onClose={close} title={t("workspace.moveNotes.title")}>
+    <Dialog open={open} onClose={() => !busy && close()} title={t("workspace.moveNotes.title")}>
       <p className="text-sm text-muted">
         {count === null
           ? t("workspace.moveNotes.checking")
@@ -62,15 +71,17 @@ export function MoveLocalNotesDialog({ open, onClose }: { open: boolean; onClose
               targetId === t.repoId ? "border-accent bg-hover" : "border-line hover:bg-hover"
             }`}
           >
-            <input type="radio" name="target" checked={targetId === t.repoId} onChange={() => setTargetId(t.repoId)} className="accent-[var(--accent)]" />
+            <input type="radio" name="target" disabled={busy} checked={targetId === t.repoId} onChange={() => setTargetId(t.repoId)} className="accent-[var(--accent)]" />
             {t.fullName}
           </label>
         ))}
       </div>
+      {error && <p role="alert" className="mt-3 text-sm text-red-500">{error}</p>}
+      <p className="mt-3 text-[13px] text-muted">{t("workspace.moveNotes.images")}</p>
       <div className="mt-5 flex justify-end gap-2">
-        <SecondaryButton onClick={close}>{t("workspace.moveNotes.keepLocal")}</SecondaryButton>
+        <SecondaryButton disabled={busy} onClick={close}>{t("workspace.moveNotes.keepLocal")}</SecondaryButton>
         <PrimaryButton onClick={() => void move()} disabled={busy || targetId === null || !count}>
-          {t("workspace.moveNotes.move")}
+          {t(busy ? "common.loading" : "workspace.moveNotes.move")}
         </PrimaryButton>
       </div>
     </Dialog>

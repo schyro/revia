@@ -690,6 +690,8 @@ export const en = {
   "workspace.moveNotes.keepLocal": "Keep local",
   "workspace.moveNotes.menu": "Move local notes…",
   "workspace.moveNotes.move": "Move notes",
+  "workspace.moveNotes.images": "Images will be optimized and uploaded to the selected teamspace. If an upload fails, your notes stay on this device.",
+  "workspace.moveNotes.imageFailed": "A local image could not be transferred. Your notes are still on this device.",
   "workspace.moveNotes.prompt.one": "You have {count} page on this device from before you signed in. Move it into a teamspace to share and sync it, or keep it local.",
   "workspace.moveNotes.prompt.other": "You have {count} pages on this device from before you signed in. Move them into a teamspace to share and sync them, or keep them local.",
   "workspace.moveNotes.title": "Move your local notes?",

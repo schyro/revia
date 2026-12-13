@@ -692,6 +692,8 @@ export const tr = {
   "workspace.moveNotes.keepLocal": "Yerelde tut",
   "workspace.moveNotes.menu": "Yerel notları taşı…",
   "workspace.moveNotes.move": "Notları taşı",
+  "workspace.moveNotes.images": "Görseller optimize edilip seçilen ekip alanına yüklenecek. Yükleme başarısız olursa notlarınız bu cihazda kalır.",
+  "workspace.moveNotes.imageFailed": "Yerel bir görsel aktarılamadı. Notlarınız hâlâ bu cihazda.",
   "workspace.moveNotes.prompt.one": "Bu cihazda oturum açmadan önce oluşturduğunuz {count} sayfa var. Paylaşmak ve eşitlemek için bir ekip alanına taşıyabilir veya bu cihazda tutabilirsiniz.",
   "workspace.moveNotes.prompt.other": "Bu cihazda oturum açmadan önce oluşturduğunuz {count} sayfa var. Paylaşmak ve eşitlemek için bir ekip alanına taşıyabilir veya bu cihazda tutabilirsiniz.",
   "workspace.moveNotes.title": "Yerel notlarınız taşınsın mı?",

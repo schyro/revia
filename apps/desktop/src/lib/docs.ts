@@ -91,7 +91,7 @@ function connect(entry: Entry, sync: SyncTarget) {
 export function acquireDoc(
   name: string,
   opts: { sync?: boolean } = {},
-): { doc: Y.Doc; ready: Promise<void>; handle: () => DocHandle; release: () => void } {
+): { doc: Y.Doc; ready: Promise<void>; handle: () => DocHandle; release: (immediate?: boolean) => void } {
   let entry = open.get(name);
   if (!entry) {
     const created: Entry = { name, doc: new Y.Doc(), provider: null, ready: Promise.resolve(), refs: 0, destroyed: false };
@@ -119,16 +119,19 @@ export function acquireDoc(
   current.refs += 1;
 
   let released = false;
-  const release = () => {
+  const release = (immediate = false) => {
     if (released) return;
     released = true;
     current.refs -= 1;
     if (current.refs > 0 || current.destroyed) return;
-    current.closeTimer = window.setTimeout(() => {
+    const close = () => {
       if (current.refs > 0 || open.get(name) !== current) return;
       open.delete(name);
       destroyEntry(current);
-    }, CLOSE_DELAY_MS);
+    };
+    // A local-only migration read must not mask the next background sync.
+    if (immediate && !current.provider) close();
+    else current.closeTimer = window.setTimeout(close, CLOSE_DELAY_MS);
   };
 
   return { doc: current.doc, ready: current.ready, handle: () => ({ doc: current.doc, provider: current.provider }), release };
