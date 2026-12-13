@@ -1,8 +1,8 @@
 import { create } from "zustand";
-import { en, type MessageKey } from "./i18n/en";
+import { en, type Catalog, type MessageKey, type PluralKey } from "./i18n/en";
 import { fallbackLanguage, getLocaleDefinition, locales, type Language } from "./i18n/locales";
 
-export type { MessageKey, Language };
+export type { MessageKey, Language, PluralKey };
 type Values = Record<string, string | number>;
 export type Translate = (key: MessageKey, values?: Values) => string;
 
@@ -53,10 +53,28 @@ export function setLanguage(language: Language): void {
   }
 }
 
+const pluralKeys: ReadonlySet<string> = new Set(
+  Object.keys(en).filter((key) => key.endsWith(".other")).map((key) => key.slice(0, -".other".length)),
+);
+
+const isPluralKey = (key: MessageKey): key is PluralKey => pluralKeys.has(key);
+
 function translator(language: Language): Translate {
   const { intlLocale, messages } = getLocaleDefinition(language);
+  const fallback: Catalog = en;
+  const rules = new Intl.PluralRules(intlLocale);
+  const fallbackRules = new Intl.PluralRules(getLocaleDefinition(fallbackLanguage).intlLocale);
+  const lookup = (key: MessageKey, values?: Values): string => {
+    if (!isPluralKey(key)) return messages[key] ?? en[key];
+    const count = typeof values?.count === "number" ? values.count : Number.NaN;
+    // A missing category degrades to the language's own `.other` before English.
+    return messages[`${key}.${rules.select(count)}`]
+      ?? messages[`${key}.other`]
+      ?? fallback[`${key}.${fallbackRules.select(count)}`]
+      ?? en[`${key}.other`];
+  };
   return (key, values) => {
-    const text = messages[key] ?? en[key];
+    const text = lookup(key, values);
     if (!values) return text;
     return text.replace(/\{(\w+)\}/g, (token, name: string) => {
       const value = values[name];

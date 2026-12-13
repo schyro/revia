@@ -78,7 +78,7 @@ export function RestoreBackupDialog({ open, teamspace, onClose }: { open: boolea
       {phase.step === "done" && (
         <>
           <p className="text-sm text-fg">
-            {t(phase.result.restored === 1 ? "backup.restore.restoredCount.one" : "backup.restore.restoredCount.other", { count: phase.result.restored })}
+            {t("backup.restore.restoredCount", { count: phase.result.restored })}
             {phase.result.failed.length > 0 && ` ${t("backup.restore.failedCount", { count: phase.result.failed.length })}`}
           </p>
           {phase.result.warnings.length > 0 && (

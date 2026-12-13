@@ -1,4 +1,4 @@
-import type { MessageKey } from "./en";
+import type { CatalogKey } from "./en";
 
 export const tr = {
   "archive.empty": "Arşiv boş.",
@@ -726,4 +726,4 @@ export const tr = {
   "workspace.moveNotes.title": "Yerel notlarınız taşınsın mı?",
   "workspace.teamspaceSettingsMenu": "Ekip alanı ayarları…",
   "workspace.teamspaces": "Ekip alanları",
-} as const satisfies Record<MessageKey, string>;
+} as const satisfies Record<CatalogKey, string>;

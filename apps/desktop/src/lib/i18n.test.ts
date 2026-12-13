@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { en, type MessageKey } from "./i18n/en";
+import { en, type Catalog, type CatalogKey } from "./i18n/en";
+import { locales } from "./i18n/locales";
 import { tr } from "./i18n/tr";
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
@@ -52,7 +53,7 @@ describe("desktop language", () => {
     setLanguage("tr");
     expect(document.documentElement.lang).toBe("tr");
     expect(getLocale()).toBe("tr-TR");
-    expect(translate("home.changesSinceLastVisit.other", { count: 1200 }))
+    expect(translate("home.changesSinceLastVisit", { count: 1200 }))
       .toBe("Son ziyaretinizden bu yana 1.200 sayfa değişti");
 
     vi.resetModules();
@@ -93,8 +94,57 @@ describe("desktop language", () => {
     expect(authErrorText("External diagnostic", translate)).toBe("External diagnostic");
   });
 
+  test("picks the plural form from the language's rules", async () => {
+    const { setLanguage, translate } = await import("./i18n");
+    expect(translate("dates.dayCount", { count: 1 })).toBe("1 day");
+    expect(translate("dates.dayCount", { count: 0 })).toBe("0 days");
+    expect(translate("dates.dayCount", { count: 2 })).toBe("2 days");
+    setLanguage("tr");
+    expect(translate("dates.dayCount", { count: 1 })).toBe(tr["dates.dayCount.one"].replace("{count}", "1"));
+    expect(translate("dates.dayCount", { count: 5 })).toBe(tr["dates.dayCount.other"].replace("{count}", "5"));
+  });
+
+  test("uses categories English lacks and degrades a missing one to the language's other form", async () => {
+    localStorage.setItem("revia-language", "tr");
+    vi.doMock("./i18n/locales", async (importOriginal) => {
+      const original = await importOriginal<typeof import("./i18n/locales")>();
+      const messages: Catalog = {
+        "dates.dayCount.one": "{count} den",
+        "dates.dayCount.few": "{count} dny",
+        "dates.dayCount.other": "{count} dni",
+      };
+      const czech = { ...original.locales.tr, intlLocale: "cs-CZ", messages };
+      return { ...original, locales: { ...original.locales, tr: czech }, getLocaleDefinition: (language: keyof typeof original.locales) => language === "tr" ? czech : original.locales[language] };
+    });
+    try {
+      const { translate } = await import("./i18n");
+      expect(translate("dates.dayCount", { count: 1 })).toBe("1 den");
+      expect(translate("dates.dayCount", { count: 3 })).toBe("3 dny");
+      expect(translate("dates.dayCount", { count: 7 })).toBe("7 dni");
+      // Czech has a "many" category for fractions, which this catalog leaves out.
+      expect(translate("dates.dayCount", { count: 1.5 })).toBe("1,5 dni");
+      // Keys the catalog lacks entirely come from English.
+      expect(translate("home.dueToday", { count: 1 })).toBe("1 task due today");
+    } finally {
+      vi.doUnmock("./i18n/locales");
+    }
+  });
+
+  test("every catalog has each plural form its language uses", () => {
+    const bases = Object.keys(en).filter((key) => key.endsWith(".other")).map((key) => key.slice(0, -".other".length));
+    for (const { intlLocale, messages } of Object.values(locales)) {
+      const categories = new Intl.PluralRules(intlLocale).resolvedOptions().pluralCategories;
+      const forms = messages as Record<string, string | undefined>;
+      for (const base of bases) {
+        for (const category of categories) {
+          expect(forms[`${base}.${category}`], `${intlLocale} ${base}.${category}`).toBeDefined();
+        }
+      }
+    }
+  });
+
   test("keeps all named placeholders in the Turkish catalog", () => {
-    for (const key of Object.keys(en) as MessageKey[]) {
+    for (const key of Object.keys(en) as CatalogKey[]) {
       expect(placeholders(tr[key]), key).toEqual(placeholders(en[key]));
     }
   });

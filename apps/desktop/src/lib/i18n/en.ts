@@ -726,4 +726,21 @@ export const en = {
   "workspace.teamspaces": "Teamspaces",
 } as const;
 
-export type MessageKey = keyof typeof en;
+/** Every key in a catalog, including the forms of counted messages. */
+export type CatalogKey = keyof typeof en;
+
+/** CLDR plural categories; `Intl.PluralRules` says which ones a language uses. */
+export type PluralCategory = Intl.LDMLPluralRule;
+
+/**
+ * Ids of counted messages. A catalog holds `<id>.one` and `<id>.other` plus any other
+ * category its language needs (`.few`, `.many`...); callers pass the bare id and a `count`.
+ */
+export type PluralKey = { [K in CatalogKey]: K extends `${infer Base}.other` ? Base : never }[CatalogKey];
+
+export type PluralFormKey = `${PluralKey}.${PluralCategory}`;
+
+/** Keys callers translate: plain messages and the ids of counted messages. */
+export type MessageKey = Exclude<CatalogKey, PluralFormKey> | PluralKey;
+
+export type Catalog = Partial<Record<CatalogKey | PluralFormKey, string>>;

@@ -169,7 +169,7 @@ export const RETENTION_CHOICES = [7, 30, 90, null] as const;
 
 /** Label of a retention period, e.g. "30 days" or "Never". */
 export function retentionLabel(days: number | null, t: Translate): string {
-  return days === null ? t("common.never") : t(days === 1 ? "dates.dayCount.one" : "dates.dayCount.other", { count: days });
+  return days === null ? t("common.never") : t("dates.dayCount", { count: days });
 }
 
 /** Live workspace settings (Trash retention). */

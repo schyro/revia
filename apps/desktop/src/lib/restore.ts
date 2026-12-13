@@ -141,12 +141,7 @@ export async function restoreFromBackup(
 
   if (unsynced.length > 0) {
     warnings.push(
-      translate(
-        unsynced.length === 1
-          ? "backup.restore.unsyncedCount.one"
-          : "backup.restore.unsyncedCount.other",
-        { count: unsynced.length },
-      ),
+      translate("backup.restore.unsyncedCount", { count: unsynced.length }),
     );
   }
   return { restored, failed, warnings };

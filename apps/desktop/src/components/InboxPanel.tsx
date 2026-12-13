@@ -26,7 +26,7 @@ export function relativeTime(at: number, now = Date.now(), locale = getLocale())
   if (diff < 60 * minute) return translate("dates.relative.minutesAgo", { count: Math.floor(diff / minute) });
   if (diff < 24 * 60 * minute) {
     const hours = Math.floor(diff / (60 * minute));
-    return translate(hours === 1 ? "dates.relative.hoursAgo.one" : "dates.relative.hoursAgo.other", { count: hours });
+    return translate("dates.relative.hoursAgo", { count: hours });
   }
   const date = new Date(at);
   const today = new Date(now);

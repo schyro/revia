@@ -70,11 +70,11 @@ export function HomePage() {
   const overdue = dueGroups.find((g) => g.bucket === "overdue")?.tasks.length ?? 0;
   const dueToday = dueGroups.find((g) => g.bucket === "today")?.tasks.length ?? 0;
   if (overdue > 0) summary.push(t("home.overdueCount", { count: overdue }));
-  if (dueToday > 0) summary.push(t(dueToday === 1 ? "home.dueToday.one" : "home.dueToday.other", { count: dueToday }));
+  if (dueToday > 0) summary.push(t("home.dueToday", { count: dueToday }));
   if (inTeamspace && lastVisit !== null) {
     const changed = allEdits.filter((edit) => edit.at > lastVisit).length;
     if (changed > 0) {
-      summary.push(t(changed === 1 ? "home.changesSinceLastVisit.one" : "home.changesSinceLastVisit.other", { count: changed }));
+      summary.push(t("home.changesSinceLastVisit", { count: changed }));
     }
   }
 

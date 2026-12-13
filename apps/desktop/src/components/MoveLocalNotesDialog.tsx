@@ -56,12 +56,7 @@ export function MoveLocalNotesDialog({ open, onClose }: { open: boolean; onClose
       <p className="text-sm text-muted">
         {count === null
           ? t("workspace.moveNotes.checking")
-          : t(
-              count === 1
-                ? "workspace.moveNotes.prompt.one"
-                : "workspace.moveNotes.prompt.other",
-              { count },
-            )}
+          : t("workspace.moveNotes.prompt", { count })}
       </p>
       <div className="mt-4 flex flex-col gap-1.5">
         {teamspaces.map((t) => (

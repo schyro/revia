@@ -153,17 +153,12 @@ export function TrashPage() {
     const due = purgeDueAt(page, retention);
     if (due === null) return null;
     const days = Math.max(0, Math.ceil((due - Date.now()) / DAY_MS));
-    return days === 0 ? t("trash.purge.today") : t(days === 1 ? "trash.purge.inDays.one" : "trash.purge.inDays.other", { count: days });
+    return days === 0 ? t("trash.purge.today") : t("trash.purge.inDays", { count: days });
   };
 
   const confirmationText = confirm?.page
     ? t("trash.deletePageConfirm", { name: confirm.page.title || t("common.untitled"), scope })
-    : confirm && t(
-        confirm.ids.length === 1
-          ? "trash.emptyConfirm.one"
-          : "trash.emptyConfirm.other",
-        { count: confirm.ids.length, scope },
-      );
+    : confirm && t("trash.emptyConfirm", { count: confirm.ids.length, scope });
 
   const actions = (
     <>

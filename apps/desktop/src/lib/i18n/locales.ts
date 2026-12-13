@@ -1,12 +1,12 @@
 import type { Dictionary } from "@blocknote/core";
 import { en as editorEnglish, tr as editorTurkish } from "@blocknote/core/locales";
-import { en, type MessageKey } from "./en";
+import { en, type Catalog } from "./en";
 import { tr } from "./tr";
 
 type LocaleDefinition = {
   label: string;
   intlLocale: string;
-  messages: Partial<Record<MessageKey, string>>;
+  messages: Catalog;
   editor?: Dictionary;
 };
 
