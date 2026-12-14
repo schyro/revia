@@ -1,3 +1,16 @@
+# Revia v0.11.0
+
+## What's new
+
+- **AI agents (MCP).** Revia can run a local MCP server, so AI agents such as Claude, Codex or Cursor can list, search and read your pages, query boards and tables, and work with tasks while Revia is running. It is off by default. Turn it on in Settings → AI agents and copy the HTTP or command (stdio) config shown there into your client.
+- **Changes by agents.** With Allow changes on, agents can create and update rows, check and add checklist items, and create pages. Changes are recorded as yours, and Ctrl+Z never undoes an agent's edit.
+- **Teamspaces for agents.** Agents can see your teamspaces and switch the app to another one.
+- **Archive and Trash for agents.** A separate switch, off by default, lets agents archive pages and rows, move them to the Trash, restore them, and remove checklist items. Nothing is deleted permanently.
+
+## Notes
+
+- The MCP server only answers while Revia is open, including in the tray, and only on this computer. It refuses requests from web pages, so browser-based MCP clients cannot connect.
+
 # Revia v0.10.0
 
 ## What's new
