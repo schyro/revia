@@ -49,9 +49,10 @@ export function useAppShortcuts() {
       } else if (key === "n" && event.shiftKey) {
         event.preventDefault();
         const found = open();
-        // Database rows live inside their board or table, so they and databases hold no subpages.
+        // Database rows live inside their board or table, so they and databases hold no
+        // subpages; neither do whiteboards.
         const parent = found?.all.find((p) => p.id === found.page.parentId);
-        const canHold = found && found.page.kind !== "database" && parent?.kind !== "database";
+        const canHold = found && found.page.kind !== "database" && !found.page.whiteboard && parent?.kind !== "database";
         create(canHold ? found.page.id : null);
       } else if (key === "i" && event.shiftKey) {
         // Only exists in a signed-in teamspace, and while the sidebar is shown.

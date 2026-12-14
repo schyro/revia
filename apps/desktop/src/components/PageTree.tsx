@@ -342,7 +342,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                 </>
               )}
             </Popover>
-            {!isDatabase && (
+            {!isDatabase && !isWhiteboard && (
               <RowAction label={isFolder ? t("pages.addToFolder") : t("pages.addSubpage")} onClick={addChild}>
                 <Plus className="size-3.5" />
               </RowAction>

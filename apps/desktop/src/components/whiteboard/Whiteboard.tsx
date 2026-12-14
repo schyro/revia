@@ -531,12 +531,17 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       if (!current) return;
       editingRef.current = null;
       setEditing(null);
-      // The text area goes away; keep keyboard shortcuts working on the board unless focus
-      // moved somewhere else (checked after the blur settles).
-      window.setTimeout(() => {
-        const active = document.activeElement;
-        if (!active || active === document.body) containerRef.current?.focus({ preventScroll: true });
-      });
+      // The text area goes away; keep keyboard shortcuts working on the board. Finished
+      // from the keyboard, the text area still has focus: take it over at once. Finished by
+      // a blur, focus is moving elsewhere: only take it if it went nowhere.
+      const container = containerRef.current;
+      const active = document.activeElement;
+      if (container && active instanceof HTMLTextAreaElement && container.contains(active)) container.focus({ preventScroll: true });
+      else
+        window.setTimeout(() => {
+          const now = document.activeElement;
+          if (!now || now === document.body) containerRef.current?.focus({ preventScroll: true });
+        });
       const el = current.draft ?? elementsRef.current.find((e) => e.id === current.id);
       if (!el) return;
       const size = el.type === "text" ? measureText(text, el.fontSize, themeRef.current) : null;

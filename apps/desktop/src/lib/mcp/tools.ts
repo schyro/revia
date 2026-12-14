@@ -565,6 +565,7 @@ function writeTools(): Tool[] {
         if (parentId !== null) {
           const parent = requirePage(all, parentId);
           if (parent.kind === "database") throw new ToolError(`"${parent.title}" is a database; use create_row.`);
+          if (parent.whiteboard) throw new ToolError(`"${parent.title}" is a whiteboard and cannot hold pages.`);
         }
         let id = "";
         workspaceDoc.transact(() => {
