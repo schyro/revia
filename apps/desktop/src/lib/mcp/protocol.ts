@@ -83,7 +83,9 @@ async function handleOne(message: unknown, tools: readonly Tool[], info: ServerI
         const protocolVersion = PROTOCOL_VERSIONS.find((v) => v === requested) ?? PROTOCOL_VERSIONS[0];
         return result(id, {
           protocolVersion,
-          capabilities: { tools: { listChanged: false } },
+          // Rust pushes notifications/tools/list_changed over the GET /mcp stream when the
+          // tool set changes (Settings > AI agents).
+          capabilities: { tools: { listChanged: true } },
           serverInfo: { name: info.name, version: info.version },
           ...(info.instructions ? { instructions: info.instructions } : {}),
         });

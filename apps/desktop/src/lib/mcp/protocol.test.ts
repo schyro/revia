@@ -25,7 +25,7 @@ describe("MCP protocol", () => {
   test("initialize echoes a supported version and falls back to the newest", async () => {
     const known = await call({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } });
     expect(known.result.protocolVersion).toBe("2025-03-26");
-    expect(known.result.capabilities.tools).toBeDefined();
+    expect(known.result.capabilities.tools).toEqual({ listChanged: true });
     expect(known.result.serverInfo).toEqual(info);
     const unknown = await call({ jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "1999-01-01" } });
     expect(unknown.result.protocolVersion).toBe(PROTOCOL_VERSIONS[0]);
