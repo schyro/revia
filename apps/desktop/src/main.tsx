@@ -7,6 +7,7 @@ import "./styles/app.css";
 import { router } from "./router";
 import { installAppScale } from "./lib/app-scale";
 import { installCloseToTray } from "./lib/desktop";
+import { installMcpServer } from "./lib/mcp/server";
 import { installNativeFeel } from "./lib/native-feel";
 import { installViewTransitionDoubleClick } from "./lib/view-transition-clicks";
 import { translate, useLanguage } from "./lib/i18n";
@@ -15,6 +16,7 @@ import "./lib/appearance";
 
 installNativeFeel();
 installCloseToTray();
+installMcpServer();
 installViewTransitionDoubleClick();
 const scaled = installAppScale();
 

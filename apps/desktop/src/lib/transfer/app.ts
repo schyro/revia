@@ -1,5 +1,5 @@
 import { readPages } from "@revia/core";
-import { acquireDoc, syncTarget, waitForSync } from "../docs";
+import { acquireDoc, openSyncedDoc, syncTarget } from "../docs";
 import { readLocalImage, saveLocalImage } from "../local-images";
 import { readTeamImage, saveTeamImage } from "../team-images";
 import { memberAvatar, type Member } from "../members";
@@ -14,18 +14,7 @@ import { saveExport } from "./save";
 /** How long to wait for an unsynced doc before exporting what is available locally. */
 const SYNC_WAIT_MS = 4000;
 
-async function openDoc(name: string) {
-  const { ready, handle, doc, release } = acquireDoc(name);
-  try {
-    await ready;
-    const provider = handle().provider;
-    if (provider) await waitForSync(provider, SYNC_WAIT_MS);
-  } catch (error) {
-    release();
-    throw error;
-  }
-  return { doc, release };
-}
+const openDoc = (name: string) => openSyncedDoc(name, SYNC_WAIT_MS);
 
 /** Exports a page and saves (or, for PDF, prints) it. Resolves false when the user cancelled saving. */
 export async function exportPage(

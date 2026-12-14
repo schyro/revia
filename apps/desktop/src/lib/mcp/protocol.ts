@@ -1,0 +1,131 @@
+/**
+ * The MCP server's JSON-RPC layer (ADR 0015): initialize, ping, tools/list and
+ * tools/call over whatever transport hands it a message body. Pure: no Tauri, no DOM.
+ */
+
+/** Newest first. A client asking for another version gets the newest. */
+export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+
+export type JsonSchema = { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties?: boolean };
+
+export type ToolAnnotations = {
+  title?: string;
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+};
+
+export type Tool = {
+  name: string;
+  description: string;
+  inputSchema: JsonSchema;
+  annotations: ToolAnnotations;
+  /** Returns the result as JSON-serializable data. Throw `ToolError` for a failure the agent should see. */
+  run: (args: Record<string, unknown>) => Promise<unknown>;
+};
+
+/** A failure reported to the agent as a tool result (`isError`), not as a protocol error. */
+export class ToolError extends Error {}
+
+export type ServerInfo = { name: string; version: string; instructions?: string };
+
+type JsonRpcId = string | number | null;
+type Message = { jsonrpc?: unknown; id?: JsonRpcId; method?: unknown; params?: unknown };
+
+const PARSE_ERROR = -32700;
+const INVALID_REQUEST = -32600;
+const METHOD_NOT_FOUND = -32601;
+const INVALID_PARAMS = -32602;
+const INTERNAL_ERROR = -32603;
+
+function error(id: JsonRpcId, code: number, message: string) {
+  return { jsonrpc: "2.0", id, error: { code, message } };
+}
+
+function result(id: JsonRpcId, value: unknown) {
+  return { jsonrpc: "2.0", id, result: value };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function callTool(tools: readonly Tool[], params: unknown) {
+  if (!isObject(params) || typeof params.name !== "string") throw new ParamsError("tools/call needs a tool name.");
+  const tool = tools.find((t) => t.name === params.name);
+  if (!tool) throw new ParamsError(`Unknown tool: ${params.name}`);
+  const args = params.arguments === undefined ? {} : params.arguments;
+  if (!isObject(args)) throw new ParamsError("Tool arguments must be an object.");
+  try {
+    const value = await tool.run(args);
+    return { content: [{ type: "text", text: JSON.stringify(value) }], isError: false };
+  } catch (e) {
+    if (e instanceof ToolError) return { content: [{ type: "text", text: e.message }], isError: true };
+    throw e;
+  }
+}
+
+class ParamsError extends Error {}
+
+async function handleOne(message: unknown, tools: readonly Tool[], info: ServerInfo): Promise<object | null> {
+  if (!isObject(message)) return error(null, INVALID_REQUEST, "Invalid request");
+  const msg = message as Message;
+  const id = msg.id ?? null;
+  const isRequest = "id" in msg && msg.id !== undefined;
+  // A notification, or a response to something we never asked: nothing to answer.
+  if (typeof msg.method !== "string") return isRequest ? error(id, INVALID_REQUEST, "Invalid request") : null;
+  if (!isRequest) return null;
+  try {
+    switch (msg.method) {
+      case "initialize": {
+        const requested = isObject(msg.params) ? msg.params.protocolVersion : undefined;
+        const protocolVersion = PROTOCOL_VERSIONS.find((v) => v === requested) ?? PROTOCOL_VERSIONS[0];
+        return result(id, {
+          protocolVersion,
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: info.name, version: info.version },
+          ...(info.instructions ? { instructions: info.instructions } : {}),
+        });
+      }
+      case "ping":
+        return result(id, {});
+      case "tools/list":
+        return result(id, {
+          tools: tools.map(({ name, description, inputSchema, annotations }) => ({
+            name,
+            ...(annotations.title ? { title: annotations.title } : {}),
+            description,
+            inputSchema,
+            annotations,
+          })),
+        });
+      case "tools/call":
+        return result(id, await callTool(tools, msg.params));
+      default:
+        return error(id, METHOD_NOT_FOUND, `Method not found: ${msg.method}`);
+    }
+  } catch (e) {
+    if (e instanceof ParamsError) return error(id, INVALID_PARAMS, e.message);
+    return error(id, INTERNAL_ERROR, e instanceof Error ? e.message : String(e));
+  }
+}
+
+/**
+ * Handles one HTTP request body (a message or a batch). Returns the response body, or
+ * an empty string when nothing needs an answer (notifications only).
+ */
+export async function handleMessage(body: string, tools: readonly Tool[], info: ServerInfo): Promise<string> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return JSON.stringify(error(null, PARSE_ERROR, "Parse error"));
+  }
+  if (Array.isArray(parsed)) {
+    const answers = (await Promise.all(parsed.map((m) => handleOne(m, tools, info)))).filter((a) => a !== null);
+    return answers.length ? JSON.stringify(answers) : "";
+  }
+  const answer = await handleOne(parsed, tools, info);
+  return answer ? JSON.stringify(answer) : "";
+}

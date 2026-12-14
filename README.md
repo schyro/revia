@@ -33,6 +33,7 @@ A Notion-like desktop app: nested pages, a block editor, kanban boards and table
 - **Teamspaces backed by GitHub.** Sign in with GitHub. A teamspace is a private repository; whoever can access the repository can access the teamspace.
 - **Shared images.** Paste, drop or choose an image in a teamspace. Revia optimizes it on your device, caches it locally and retries pending uploads when you reconnect.
 - **Hourly backups.** The relay commits binary snapshots of every changed document to the teamspace's repository. You can restore from the app.
+- **AI agents (MCP).** An optional local MCP server lets any MCP client list and read pages and work with tasks while Revia runs.
 - **Free to run.** The sync relay fits in Cloudflare's free plan.
 
 ## 🖼️ Screenshots
@@ -96,6 +97,15 @@ npx wrangler secret put SETUP_PASSWORD
 Secrets set with `wrangler secret put` (`GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY`, `TICKET_SECRET`) override what the setup page stored. That is also the way to replace the app later.
 
 </details>
+
+## 🤖 AI agents (MCP)
+
+Revia can run a local [MCP](https://modelcontextprotocol.io) server, so AI agents such as Claude, Codex or Cursor can work with the open teamspace. It is off by default. Turn it on under **Settings → AI agents**, then copy one of the two client configs shown there:
+
+- **HTTP** (`http://127.0.0.1:41730/mcp` with a bearer token) for clients that take a URL.
+- **Command** (`<path to Revia> --mcp`) for clients that launch a process. This bridge reads the token itself.
+
+Agents can list, search and read pages (as Markdown), read databases and query rows by property (for example `Status` is `To do` and `Assignee` is `me`). With **Allow changes** on, they can also create and update rows, check and add checklist items, and create pages. No tool deletes, moves or archives anything, and changes are recorded as yours. The server only answers while Revia is running, including in the tray. It only listens on this computer and refuses requests from web pages.
 
 ## Teamspace images and storage
 

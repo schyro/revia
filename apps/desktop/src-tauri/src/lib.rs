@@ -1,5 +1,6 @@
 mod export;
 mod github;
+mod mcp;
 mod search;
 mod store;
 
@@ -109,6 +110,16 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Runs `revia --mcp` (the MCP stdio bridge) instead of the app. Returns false when the
+/// process was not started for the bridge.
+pub fn run_mcp_bridge_if_requested() -> bool {
+    if !std::env::args().any(|arg| arg == mcp::BRIDGE_ARG) {
+        return false;
+    }
+    mcp::run_stdio_bridge();
+    true
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let system_locale = serde_json::to_string(&sys_locale::get_locale())
@@ -133,6 +144,7 @@ pub fn run() {
                 .build(),
         )
         .manage(github::AuthState::new())
+        .manage(mcp::McpState::new())
         .setup(|app| {
             // Release builds get `plugins.updater` (public key, endpoint) from CI through
             // `tauri build --config`; local builds have none, so they skip the updater.
@@ -149,6 +161,7 @@ pub fn run() {
                 build_tray(app)?;
             }
             store::init(app)?;
+            mcp::init(app);
             // The frontend shows the window through `app_ready` after its first paint.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -178,7 +191,11 @@ pub fn run() {
             github::relay_check,
             github::relay_connect,
             github::relay_ticket,
-            export::save_file
+            export::save_file,
+            mcp::mcp_status,
+            mcp::mcp_update,
+            mcp::mcp_frontend_ready,
+            mcp::mcp_respond
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

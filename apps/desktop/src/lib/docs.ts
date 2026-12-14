@@ -176,6 +176,23 @@ export function waitForSync(provider: YProvider, timeoutMs: number): Promise<boo
   });
 }
 
+/**
+ * Opens a doc and waits until it has loaded and, with a relay, synced (or `syncWaitMs`
+ * passed, after which what is available locally is used). Call `release` when done.
+ */
+export async function openSyncedDoc(name: string, syncWaitMs: number): Promise<{ doc: Y.Doc; release: () => void }> {
+  const { ready, handle, doc, release } = acquireDoc(name);
+  try {
+    await ready;
+    const provider = handle().provider;
+    if (provider) await waitForSync(provider, syncWaitMs);
+  } catch (error) {
+    release();
+    throw error;
+  }
+  return { doc, release };
+}
+
 // Module state (open docs, providers, session) cannot survive hot replacement; reload the page instead.
 if (import.meta.hot) {
   if (import.meta.hot.data.loaded) window.location.reload();

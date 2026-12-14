@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { Cloud, Info, Keyboard, Monitor, Palette, PanelLeft, Users, type LucideIcon } from "lucide-react";
+import { Bot, Cloud, Info, Keyboard, Monitor, Palette, PanelLeft, Users, type LucideIcon } from "lucide-react";
 import { Modal } from "../ui/Dialog";
 import { SignInDialog } from "../SignInDialog";
 import { RestoreBackupDialog } from "../RestoreBackupDialog";
@@ -9,12 +9,13 @@ import { AboutSettings } from "./AboutSettings";
 import { AccountSettings } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DesktopSettings } from "./DesktopSettings";
+import { McpSettings } from "./McpSettings";
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { SidebarSettings } from "./SidebarSettings";
 import { TeamspaceSettings } from "./TeamspaceSettings";
 import { useTranslation, type MessageKey } from "../../lib/i18n";
 
-export type AppSettingsTab = "appearance" | "sidebar" | "desktop" | "account" | "teamspace" | "shortcuts" | "about";
+export type AppSettingsTab = "appearance" | "sidebar" | "desktop" | "agents" | "account" | "teamspace" | "shortcuts" | "about";
 
 const OPEN_EVENT = "revia:open-app-settings";
 
@@ -30,6 +31,7 @@ const allTabs: { id: AppSettingsTab; labelKey: MessageKey; Icon: LucideIcon }[] 
   { id: "appearance", labelKey: "settings.appearance.title", Icon: Palette },
   { id: "sidebar", labelKey: "settings.sidebar.title", Icon: PanelLeft },
   { id: "desktop", labelKey: "settings.desktop.title", Icon: Monitor },
+  { id: "agents", labelKey: "settings.mcp.title", Icon: Bot },
   { id: "account", labelKey: "settings.account.title", Icon: Cloud },
   { id: "teamspace", labelKey: "settings.teamspace.title", Icon: Users },
   { id: "shortcuts", labelKey: "settings.shortcuts.title", Icon: Keyboard },
@@ -37,7 +39,7 @@ const allTabs: { id: AppSettingsTab; labelKey: MessageKey; Icon: LucideIcon }[] 
 ];
 
 // Window and startup settings mean nothing in a plain browser.
-const tabs = isTauri() ? allTabs : allTabs.filter((t) => t.id !== "desktop");
+const tabs = isTauri() ? allTabs : allTabs.filter((t) => t.id !== "desktop" && t.id !== "agents");
 
 /**
  * App-level settings (per device), opened from the sidebar gear or Ctrl+, (Cmd+, on
@@ -116,6 +118,7 @@ export function AppSettings() {
             {tab === "appearance" && <AppearanceSettings />}
             {tab === "sidebar" && <SidebarSettings />}
             {tab === "desktop" && <DesktopSettings />}
+            {tab === "agents" && <McpSettings />}
             {tab === "account" && <AccountSettings onSignIn={signIn} />}
             {tab === "teamspace" && <TeamspaceSettings onRestore={restore} />}
             {tab === "shortcuts" && <ShortcutsSettings />}

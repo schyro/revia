@@ -74,6 +74,11 @@ export function usePage(id: string): PageMeta | undefined {
   return usePages().find((page) => page.id === id);
 }
 
+/** Resolves once the active workspace doc has loaded from disk. */
+export function whenWorkspaceReady(): Promise<void> {
+  return workspaceReady;
+}
+
 export function useWorkspaceReady(): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
