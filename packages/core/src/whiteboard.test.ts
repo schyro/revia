@@ -35,6 +35,7 @@ describe("whiteboard elements", () => {
     const els = readElements(doc);
     expect(els.map((el) => el.id)).toEqual([a, b, c]);
     expect(els[1]).toMatchObject({ fill: "none", color: "default", strokeWidth: 2, strokeStyle: "solid", text: "" });
+    expect(els[1]).toMatchObject({ fontFamily: "sans", bold: false, highlight: "none", link: "", locked: false });
   });
 
   it("skips unknown types and keeps unknown fields", () => {
@@ -130,6 +131,14 @@ describe("whiteboard geometry", () => {
     fontSize: 20,
     points: [],
     src: "",
+    fontFamily: "sans",
+    bold: false,
+    italic: false,
+    underline: false,
+    strike: false,
+    highlight: "none",
+    link: "",
+    locked: false,
     ...fields,
   });
 

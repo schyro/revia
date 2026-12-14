@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import * as Y from "yjs";
 import {
   addElements,
@@ -22,27 +22,47 @@ import {
   type Vec,
   type WhiteboardElement,
   type WhiteboardPatch,
+  unionBoxes,
 } from "@revia/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { undoable, undoIn, whiteboardScope } from "../../lib/undo";
 import { saveExport } from "../../lib/transfer/save";
-import { useTranslation } from "../../lib/i18n";
+import { useTranslation, type MessageKey } from "../../lib/i18n";
+import { ArrowDownToLine, ArrowUpToLine, BoxSelect, Circle, Copy, Diamond, Frame, ImagePlus, Lock, LockOpen, Maximize, Square, StickyNote, Trash2, Type } from "lucide-react";
 import { ImageCache, renderPng, storeImage } from "./assets";
 import {
   contentBounds,
   drawElements,
   drawGrid,
+  drawLinkBadge,
   fontFor,
+  layoutText,
   LINE_HEIGHT,
+  LINK_BADGE_RADIUS,
+  linkBadgeCenter,
   measureText,
   readTheme,
-  SHAPE_PADDING,
   STICKY_PADDING,
-  strokeColor,
-  wrapText,
+  textAlignOf,
+  textColorOf,
+  textFont,
   type BoardTheme,
   type Viewport,
 } from "./render";
-import { ExportButton, StylePanel, Toolbar, ZoomControls, type BoardStyle, type Tool } from "./Controls";
+import {
+  BULLET,
+  ContextToolbar,
+  ExportButton,
+  hasStyledText,
+  normalizeLink,
+  setBullets,
+  Toolbar,
+  ZoomControls,
+  type BoardStyle,
+  type StyleChange,
+  type Tool,
+} from "./Controls";
+import { MenuItem, Popover, type PopoverHandle } from "../ui/Popover";
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
@@ -60,7 +80,19 @@ const DEFAULT_STYLE: BoardStyle = {
   strokeWidth: 2,
   strokeStyle: "solid",
   fontSize: 20,
+  fontFamily: "sans",
 };
+
+/** Connection dots sit this far outside the selection box, in screen pixels. */
+const DOT_GAP = 22;
+const DOT_RADIUS = 5;
+/** Gap between an element and the copy a connection dot click adds. */
+const COPY_GAP = 80;
+/** Elements a connection dot can copy when its arrow is dropped on empty board. */
+const COPYABLE = new Set(["sticky", "rect", "ellipse", "diamond"]);
+
+type Side = "n" | "e" | "s" | "w";
+const SIDE_DIRS: Record<Side, [number, number]> = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 const HANDLE_DIRS: Record<Handle, [number, number]> = {
@@ -76,7 +108,9 @@ const HANDLE_DIRS: Record<Handle, [number, number]> = {
 const CORNERS: Handle[] = ["nw", "ne", "se", "sw"];
 
 type Gesture =
-  | { kind: "pan"; last: Vec }
+  /** `menu`: started by the right button, which opens the context menu unless it moved. */
+  | { kind: "pan"; last: Vec; menu?: { start: Vec; moved: boolean } }
+  | { kind: "link"; fromId: string; side: Side; start: Vec; moved: boolean }
   | { kind: "marquee"; origin: Vec; additive: ReadonlySet<string> }
   | { kind: "move"; origin: Vec; ids: string[]; moved: boolean }
   | {
@@ -148,12 +182,30 @@ function draftElement(fields: NewWhiteboardElement & { id?: string }): Whiteboar
     fontSize: 20,
     points: [],
     src: "",
+    fontFamily: "sans",
+    bold: false,
+    italic: false,
+    underline: false,
+    strike: false,
+    highlight: "none",
+    link: "",
+    locked: false,
     ...fields,
   } as WhiteboardElement;
 }
 
-const hasText = (el: WhiteboardElement) =>
-  el.type === "sticky" || el.type === "text" || el.type === "rect" || el.type === "ellipse" || el.type === "diamond" || el.type === "frame";
+const hasText = (el: WhiteboardElement) => hasStyledText(el.type) || el.type === "frame";
+
+/** Opens a link from a board in the system browser; only web and mail links. */
+function openLink(url: string) {
+  const safe = normalizeLink(url);
+  if (!safe) return;
+  if (isTauri()) void invoke("plugin:opener|open_url", { url: safe }).catch((error: unknown) => console.error("Could not open the link", error));
+  else window.open(safe, "_blank", "noopener,noreferrer");
+}
+
+/** Elements a connection dot is offered on. */
+const canConnectFrom = (el: WhiteboardElement) => !el.locked && (hasStyledText(el.type) || el.type === "image");
 
 function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || !!target.closest("input, textarea, select"));
@@ -192,6 +244,11 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
   const pointerRef = useRef<Vec | null>(null);
   const frameRef = useRef(0);
   const saveViewTimer = useRef(0);
+  const barRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<PopoverHandle>(null);
+  const editorRef = useRef<EditorApi>(null);
+  const imageAtRef = useRef<Vec | null>(null);
+  const [menu, setMenu] = useState<{ at: Vec; id: string | null } | null>(null);
 
   const scope = whiteboardScope(pageId);
   const commit = useCallback(<T,>(fn: () => T) => undoable(scope, [doc], fn), [scope, doc]);
@@ -266,8 +323,28 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       const b = toScreen(elementBounds(el, byId));
       ctx.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
     }
-    if (selected.length === 1 && !gestureRef.current) {
+    for (const el of list) {
+      if (!el.link || el.id === editingRef.current?.id) continue;
+      const c = linkBadgeCenter(el, byId);
+      drawLinkBadge(ctx, { x: c.x * view.zoom + view.x, y: c.y * view.zoom + view.y }, theme);
+    }
+    ctx.strokeStyle = theme.accent;
+    ctx.fillStyle = theme.panel;
+    ctx.lineWidth = 1;
+    if (selected.length === 1 && !gestureRef.current && !selected[0]!.locked) {
       const el = selected[0]!;
+      if (toolRef.current === "select" && !editingRef.current && canConnectFrom(el)) {
+        const b = toScreen(elementBounds(el, byId));
+        ctx.save();
+        ctx.fillStyle = theme.accent;
+        for (const side of Object.keys(SIDE_DIRS) as Side[]) {
+          const p = dotPoint(b, side);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, DOT_RADIUS, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
       if (isConnector(el)) {
         const { start, end } = connectorEnds(el, byId);
         for (const p of [start, end]) {
@@ -315,7 +392,31 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       ctx.globalAlpha = 1;
       ctx.strokeRect(b.x, b.y, b.w, b.h);
     }
+    placeToolbar(list, byId, toScreen, width, height);
   }, [displayed, images, t]);
+
+  /** Floats the formatting toolbar above what it formats (below it near the top edge). */
+  const placeToolbar = (list: WhiteboardElement[], byId: Map<string, WhiteboardElement>, toScreen: (b: Box) => Box, width: number, height: number) => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const editingId = editingRef.current?.id;
+    const targets = list.filter((el) => selectionRef.current.has(el.id) || el.id === editingId);
+    const gesture = gestureRef.current;
+    if (targets.length === 0 || (gesture && gesture.kind !== "pan")) {
+      bar.style.visibility = "hidden";
+      return;
+    }
+    const b = toScreen(unionBoxes(targets.map((el) => elementBounds(el, byId)))!);
+    const w = bar.offsetWidth;
+    const h = bar.offsetHeight;
+    const gap = DOT_GAP + 18;
+    let top = b.y - gap - h;
+    if (top < 64) top = b.y + b.h + gap;
+    if (top + h > height - 8) top = Math.max(64, b.y - gap - h);
+    const left = Math.min(Math.max(8, b.x + b.w / 2 - w / 2), Math.max(8, width - w - 8));
+    bar.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    bar.style.visibility = "visible";
+  };
 
   const requestDraw = useCallback(() => {
     if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);
@@ -477,13 +578,13 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
   );
 
   const handleAt = useCallback(
-    (clientX: number, clientY: number): { id: string; handle: Handle | "start" | "end" } | null => {
+    (clientX: number, clientY: number): { id: string; handle: Handle | "start" | "end" | Side; dot?: boolean } | null => {
       if (selectionRef.current.size !== 1) return null;
       const [id] = selectionRef.current;
       const list = displayed();
       const byId = new Map(list.map((el) => [el.id, el]));
       const el = byId.get(id!);
-      if (!el) return null;
+      if (!el || el.locked) return null;
       const rect = canvasRef.current!.getBoundingClientRect();
       const view = viewRef.current;
       const sx = clientX - rect.left;
@@ -508,7 +609,33 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         w: b.w * view.zoom,
         h: b.h * view.zoom,
       };
+      if (toolRef.current === "select" && canConnectFrom(el)) {
+        for (const side of Object.keys(SIDE_DIRS) as Side[]) {
+          const p = dotPoint(screen, side);
+          if (Math.hypot(p.x - sx, p.y - sy) <= DOT_RADIUS + 4) return { id: el.id, handle: side, dot: true };
+        }
+      }
       for (const handle of handlesFor(el)) if (near(handlePoint(screen, handle))) return { id: el.id, handle };
+      return null;
+    },
+    [displayed],
+  );
+
+  /** The element whose link badge is under the pointer. */
+  const linkAt = useCallback(
+    (clientX: number, clientY: number): WhiteboardElement | null => {
+      const rect = canvasRef.current!.getBoundingClientRect();
+      const view = viewRef.current;
+      const list = displayed();
+      const byId = new Map(list.map((el) => [el.id, el]));
+      for (let i = list.length - 1; i >= 0; i--) {
+        const el = list[i]!;
+        if (!el.link) continue;
+        const c = linkBadgeCenter(el, byId);
+        const dx = c.x * view.zoom + view.x - (clientX - rect.left);
+        const dy = c.y * view.zoom + view.y - (clientY - rect.top);
+        if (Math.hypot(dx, dy) <= LINK_BADGE_RADIUS + 2) return el;
+      }
       return null;
     },
     [displayed],
@@ -518,7 +645,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
 
   const startEditing = useCallback(
     (el: WhiteboardElement, draft = false) => {
-      if (!hasText(el)) return;
+      if (!hasText(el) || el.locked) return;
       setSelection(draft ? new Set() : new Set([el.id]));
       setEditing({ id: el.id, draft: draft ? el : null });
     },
@@ -544,7 +671,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         });
       const el = current.draft ?? elementsRef.current.find((e) => e.id === current.id);
       if (!el) return;
-      const size = el.type === "text" ? measureText(text, el.fontSize, themeRef.current) : null;
+      const size = el.type === "text" ? measureText({ ...el, text }, themeRef.current) : null;
       if (current.draft) {
         // An empty new text element is not kept; an empty sticky note is.
         if (el.type === "text" && text.trim() === "") return;
@@ -575,7 +702,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
   );
 
   const deleteSelection = useCallback(() => {
-    const ids = [...selectionRef.current];
+    const ids = elementsRef.current.filter((el) => selectionRef.current.has(el.id) && !el.locked).map((el) => el.id);
     if (ids.length === 0) return;
     commit(() => deleteElements(doc, ids));
     setSelection(new Set());
@@ -589,6 +716,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       const { rank: _rank, ...fields } = el;
       const copy: NewWhiteboardElement = {
         ...fields,
+        locked: false,
         id: ids.get(el.id)!,
         x: el.x + offset.x,
         y: el.y + offset.y,
@@ -616,52 +744,86 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     if (source.length > 0) insertElements(cloneElements(source, { x: 24, y: 24 }, all));
   }, [cloneElements, insertElements]);
 
+  /**
+   * Applies `patch` to the selection, or to the new element being written when nothing is
+   * selected. Locked elements only take changes to `locked`.
+   */
   const patchSelection = useCallback(
     (patch: (el: WhiteboardElement) => Partial<WhiteboardElement> | null) => {
+      const theme = themeRef.current;
+      const fitted = (el: WhiteboardElement, change: Partial<WhiteboardElement>) => {
+        const next = { ...el, ...change } as WhiteboardElement;
+        // Free text keeps its box fitted to its text.
+        return el.type === "text" ? { ...change, ...measureText(next, theme) } : change;
+      };
+      const draft = editingRef.current?.draft;
+      if (selectionRef.current.size === 0 && draft) {
+        const change = patch(draft);
+        if (!change) return;
+        const next: Editing = { id: draft.id, draft: { ...draft, ...fitted(draft, change) } as WhiteboardElement };
+        editingRef.current = next;
+        setEditing(next);
+        return;
+      }
       const patches: WhiteboardPatch[] = [];
       for (const el of elementsRef.current) {
         if (!selectionRef.current.has(el.id)) continue;
         const change = patch(el);
-        if (!change) continue;
-        const next = { ...el, ...change };
-        // Free text keeps its box fitted to its text.
-        const size = el.type === "text" && "fontSize" in change ? measureText(next.text, next.fontSize, themeRef.current) : {};
-        patches.push({ id: el.id, ...change, ...size });
+        if (!change || (el.locked && !("locked" in change && Object.keys(change).length === 1))) continue;
+        patches.push({ id: el.id, ...fitted(el, change) });
       }
       if (patches.length > 0) commit(() => updateElements(doc, patches));
     },
     [commit, doc],
   );
 
-  const changeStyle = useCallback(
-    (change: Partial<BoardStyle>) => {
-      setStyle((current) => ({ ...current, ...change }));
+  const applyStyle = useCallback(
+    (change: StyleChange) => {
+      setStyle((current) => {
+        const next = { ...current };
+        if (change.color !== undefined) next.color = change.color;
+        if (change.stickyColor !== undefined) next.stickyColor = change.stickyColor;
+        if (change.fill !== undefined) next.fill = change.fill;
+        if (change.strokeWidth !== undefined) next.strokeWidth = change.strokeWidth;
+        if (change.strokeStyle !== undefined) next.strokeStyle = change.strokeStyle;
+        if (change.fontSize !== undefined) next.fontSize = change.fontSize;
+        if (change.fontFamily !== undefined) next.fontFamily = change.fontFamily;
+        return next;
+      });
+      // Bullets change the text, which the open editor owns until it is done.
+      if (change.bullets !== undefined && editorRef.current) {
+        editorRef.current.setBullets(change.bullets);
+        return;
+      }
       patchSelection((el) => {
         const patch: Partial<WhiteboardElement> = {};
+        const shape = el.type === "rect" || el.type === "ellipse" || el.type === "diamond";
+        const stroked = shape || isConnector(el) || el.type === "draw";
+        const texted = hasStyledText(el.type);
         if (change.stickyColor !== undefined && el.type === "sticky") patch.color = change.stickyColor;
         if (change.color !== undefined && el.type !== "sticky" && el.type !== "image" && el.type !== "frame") patch.color = change.color;
-        if (change.fill !== undefined && (el.type === "rect" || el.type === "ellipse" || el.type === "diamond")) patch.fill = change.fill;
-        if (
-          change.strokeWidth !== undefined &&
-          (isConnector(el) || el.type === "draw" || el.type === "rect" || el.type === "ellipse" || el.type === "diamond")
-        ) {
-          patch.strokeWidth = change.strokeWidth;
+        if (change.fill !== undefined && shape) patch.fill = change.fill;
+        if (change.strokeWidth !== undefined && stroked) patch.strokeWidth = change.strokeWidth;
+        if (change.strokeStyle !== undefined && stroked) patch.strokeStyle = change.strokeStyle;
+        if (texted) {
+          for (const key of ["fontSize", "fontFamily", "bold", "italic", "underline", "strike", "align", "highlight"] as const) {
+            if (change[key] !== undefined) Object.assign(patch, { [key]: change[key] });
+          }
+          if (change.textColor !== undefined) {
+            if (el.type === "text") patch.color = change.textColor;
+            else patch.textColor = change.textColor;
+          }
+          if (change.bullets !== undefined) patch.text = setBullets(el.text, change.bullets);
         }
-        if (
-          change.strokeStyle !== undefined &&
-          (isConnector(el) || el.type === "draw" || el.type === "rect" || el.type === "ellipse" || el.type === "diamond")
-        ) {
-          patch.strokeStyle = change.strokeStyle;
+        if (isConnector(el)) {
+          if (change.startHead !== undefined) patch.startHead = change.startHead;
+          if (change.endHead !== undefined) patch.endHead = change.endHead;
         }
-        if (change.fontSize !== undefined && hasText(el) && el.type !== "frame") patch.fontSize = change.fontSize;
+        if (change.link !== undefined) patch.link = change.link;
+        if (change.locked !== undefined) patch.locked = change.locked;
         return Object.keys(patch).length > 0 ? patch : null;
       });
     },
-    [patchSelection],
-  );
-
-  const setHeads = useCallback(
-    (which: "startHead" | "endHead", value: "none" | "arrow") => patchSelection((el) => (isConnector(el) ? { [which]: value } : null)),
     [patchSelection],
   );
 
@@ -742,22 +904,34 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     const p = toWorld(event.clientX, event.clientY);
     pointerRef.current = p;
     const current = toolRef.current;
-    if (event.button === 1 || (event.button === 0 && (current === "hand" || spaceRef.current))) {
+    const client = { x: event.clientX, y: event.clientY };
+    // The middle button pans; so does the right one, which opens the menu when it does not move.
+    if (event.button === 1 || event.button === 2 || (event.button === 0 && (current === "hand" || spaceRef.current))) {
       event.currentTarget.setPointerCapture(event.pointerId);
-      gestureRef.current = {
-        kind: "pan",
-        last: { x: event.clientX, y: event.clientY },
-      };
-      setCursor("grabbing");
+      gestureRef.current = { kind: "pan", last: client, ...(event.button === 2 ? { menu: { start: client, moved: false } } : {}) };
+      if (event.button !== 2) setCursor("grabbing");
       return;
     }
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const s = styleRef.current;
 
+    if (current === "select") {
+      const linked = linkAt(event.clientX, event.clientY);
+      if (linked) {
+        openLink(linked.link);
+        return;
+      }
+    }
+
     switch (current) {
       case "select": {
         const handle = handleAt(event.clientX, event.clientY);
+        if (handle?.dot) {
+          gestureRef.current = { kind: "link", fromId: handle.id, side: handle.handle as Side, start: client, moved: false };
+          requestDraw();
+          return;
+        }
         if (handle) {
           const el = elementsRef.current.find((e) => e.id === handle.id)!;
           if (handle.handle === "start" || handle.handle === "end")
@@ -770,7 +944,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
             gestureRef.current = {
               kind: "resize",
               id: el.id,
-              handle: handle.handle,
+              handle: handle.handle as Handle,
               original: el,
               box: elementBounds(el, new Map(elementsRef.current.map((e) => [e.id, e]))),
             };
@@ -790,12 +964,9 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
             next = new Set([hit.id]);
             setSelection(next);
           }
-          gestureRef.current = {
-            kind: "move",
-            origin: p,
-            ids: withFrameContents([...next], elementsRef.current),
-            moved: false,
-          };
+          // Locked elements stay where they are.
+          const ids = withFrameContents([...next], elementsRef.current).filter((id) => !elementsRef.current.find((el) => el.id === id)?.locked);
+          if (ids.length > 0) gestureRef.current = { kind: "move", origin: p, ids, moved: false };
           return;
         }
         const additive = event.shiftKey ? selectionRef.current : new Set<string>();
@@ -813,6 +984,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           h: STICKY_SIZE,
           color: s.stickyColor,
           fontSize: s.fontSize,
+          fontFamily: s.fontFamily,
         });
         setTool("select");
         startEditing(el, true);
@@ -826,6 +998,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           y: p.y - (s.fontSize * LINE_HEIGHT) / 2,
           color: s.color,
           fontSize: s.fontSize,
+          fontFamily: s.fontFamily,
         });
         setTool("select");
         startEditing(el, true);
@@ -853,7 +1026,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         return;
       case "eraser": {
         gestureRef.current = { kind: "erase" };
-        const hit = elementAt(p);
+        const hit = elementAt(p, (el) => !el.locked);
         if (hit) previewRef.current.faded.add(hit.id);
         requestDraw();
         return;
@@ -875,6 +1048,11 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     }
     switch (gesture.kind) {
       case "pan": {
+        if (gesture.menu && !gesture.menu.moved) {
+          if (Math.hypot(event.clientX - gesture.menu.start.x, event.clientY - gesture.menu.start.y) < 4) return;
+          gesture.menu.moved = true;
+          setCursor("grabbing");
+        }
         const view = viewRef.current;
         setView({
           ...view,
@@ -929,6 +1107,26 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
             },
           ],
         ]);
+        preview.bindTarget = target?.id ?? null;
+        requestDraw();
+        return;
+      }
+      case "link": {
+        if (!gesture.moved && Math.hypot(event.clientX - gesture.start.x, event.clientY - gesture.start.y) < 4) return;
+        gesture.moved = true;
+        const from = elementsRef.current.find((el) => el.id === gesture.fromId);
+        if (!from) return;
+        const target = bindTargetAt(p, from.id);
+        const box = normalizeBox(from);
+        preview.draft = draftElement({
+          type: "arrow",
+          ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, p),
+          startId: from.id,
+          endId: target?.id,
+          color: s.color,
+          strokeWidth: s.strokeWidth,
+          strokeStyle: s.strokeStyle,
+        });
         preview.bindTarget = target?.id ?? null;
         requestDraw();
         return;
@@ -997,7 +1195,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         return;
       }
       case "erase": {
-        const hit = elementAt(p);
+        const hit = elementAt(p, (el) => !el.locked);
         if (hit && !preview.faded.has(hit.id)) {
           preview.faded.add(hit.id);
           requestDraw();
@@ -1019,6 +1217,10 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     switch (gesture.kind) {
       case "pan":
         setCursor(toolRef.current === "hand" || spaceRef.current ? "grab" : "default");
+        if (gesture.menu && !gesture.menu.moved) openMenu(event.clientX, event.clientY);
+        break;
+      case "link":
+        finishLink(gesture, toWorld(event.clientX, event.clientY));
         break;
       case "move":
       case "resize":
@@ -1099,7 +1301,9 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     if (handle) {
       const h = handle.handle;
       return setCursor(
-        h === "start" || h === "end"
+        handle.dot
+          ? "crosshair"
+          : h === "start" || h === "end"
           ? "pointer"
           : h === "n" || h === "s"
             ? "ns-resize"
@@ -1110,13 +1314,62 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
                 : "nesw-resize",
       );
     }
-    setCursor(elementAt(p) ? "move" : "default");
+    if (linkAt(clientX, clientY)) return setCursor("pointer");
+    const hit = elementAt(p);
+    setCursor(hit ? (hit.locked ? "default" : "move") : "default");
+  };
+
+  /** Ends a drag from a connection dot: an arrow to what it was dropped on, or to a new copy. */
+  const finishLink = (gesture: Extract<Gesture, { kind: "link" }>, p: Vec) => {
+    const from = elementsRef.current.find((el) => el.id === gesture.fromId);
+    if (!from) return;
+    const s = styleRef.current;
+    const box = normalizeBox(from);
+    const arrow = { type: "arrow" as const, color: s.color, strokeWidth: s.strokeWidth, strokeStyle: s.strokeStyle };
+    const target = gesture.moved ? bindTargetAt(p, from.id) : null;
+    if (target) {
+      const tb = normalizeBox(target);
+      const [id] = commit(() =>
+        addElements(doc, [{ ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, { x: tb.x + tb.w / 2, y: tb.y + tb.h / 2 }), startId: from.id, endId: target.id }]),
+      );
+      setSelection(new Set([id!]));
+      return;
+    }
+    if (!COPYABLE.has(from.type)) {
+      if (!gesture.moved) return;
+      const [id] = commit(() => addElements(doc, [{ ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, p), startId: from.id }]));
+      setSelection(new Set([id!]));
+      return;
+    }
+    // A click puts the copy next to the element on the dot's side; a drag puts it where it was dropped.
+    const [dx, dy] = SIDE_DIRS[gesture.side];
+    const center = gesture.moved ? p : { x: box.x + box.w / 2 + dx * (box.w + COPY_GAP), y: box.y + box.h / 2 + dy * (box.h + COPY_GAP) };
+    const { id: _id, rank: _rank, text: _text, link: _link, locked: _locked, ...fields } = from;
+    const copyId = crypto.randomUUID();
+    commit(() =>
+      addElements(doc, [
+        { ...fields, id: copyId, text: "", x: center.x - box.w / 2, y: center.y - box.h / 2, w: box.w, h: box.h },
+        { ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, center), startId: from.id, endId: copyId },
+      ]),
+    );
+    const copy = elementsRef.current.find((el) => el.id === copyId);
+    if (copy) startEditing(copy);
+  };
+
+  /** Right-click menu at a screen point: for the element there, or for adding to the board. */
+  const openMenu = (clientX: number, clientY: number) => {
+    const at = toWorld(clientX, clientY);
+    const hit = elementAt(at);
+    if (hit && !selectionRef.current.has(hit.id)) setSelection(new Set([hit.id]));
+    setMenu({ at, id: hit?.id ?? null });
+    menuRef.current?.openAt(clientX, clientY);
   };
 
   const onDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
     if (editingRef.current) return;
     const p = toWorld(event.clientX, event.clientY);
     const hit = elementAt(p);
+    if (hit?.locked) return;
     if (hit && hasText(hit)) {
       startEditing(hit);
       return;
@@ -1131,13 +1384,14 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           y: p.y - (s.fontSize * LINE_HEIGHT) / 2,
           color: s.color,
           fontSize: s.fontSize,
+          fontFamily: s.fontFamily,
         }),
         true,
       );
     }
   };
 
-  // Wheel: pan, and zoom with Ctrl (also trackpad pinch).
+  // Wheel: zoom at the pointer; Shift+wheel pans sideways. Ctrl+wheel is also a trackpad pinch.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -1146,16 +1400,17 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       event.preventDefault();
       const rect = container.getBoundingClientRect();
       const view = viewRef.current;
-      if (event.ctrlKey || event.metaKey) {
-        zoomAt(view.zoom * Math.exp(-event.deltaY * 0.01), {
-          x: event.clientX - rect.left,
-          y: event.clientY - rect.top,
-        });
+      // Wheel deltas come in pixels, lines or pages.
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
+      if (event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        const dx = (event.deltaX || event.deltaY) * unit;
+        setView({ ...view, x: view.x - dx });
         return;
       }
-      const dx = event.shiftKey && event.deltaX === 0 ? event.deltaY : event.deltaX;
-      const dy = event.shiftKey && event.deltaX === 0 ? 0 : event.deltaY;
-      setView({ ...view, x: view.x - dx, y: view.y - dy });
+      // A pinch sends small deltas; a mouse wheel notch is about 100 pixels.
+      const rate = event.ctrlKey || event.metaKey ? 0.01 : 0.0015;
+      const step = Math.max(-0.5, Math.min(0.5, event.deltaY * unit * rate));
+      zoomAt(view.zoom * Math.exp(-step), { x: event.clientX - rect.left, y: event.clientY - rect.top });
     };
     container.addEventListener("wheel", onWheel, { passive: false });
     return () => container.removeEventListener("wheel", onWheel);
@@ -1214,7 +1469,8 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       const step = event.shiftKey ? 10 : 1;
       const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
       const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
-      const patches = movePatches(elementsRef.current, [...selectionRef.current], dx, dy);
+      const ids = elementsRef.current.filter((el) => selectionRef.current.has(el.id) && !el.locked).map((el) => el.id);
+      const patches = movePatches(elementsRef.current, ids, dx, dy);
       commit(() =>
         updateElements(
           doc,
@@ -1315,7 +1571,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         return;
       }
       const s = styleRef.current;
-      const size = measureText(text, s.fontSize, themeRef.current);
+      const size = measureText({ text, fontSize: s.fontSize, fontFamily: s.fontFamily, bold: false, italic: false }, themeRef.current);
       insertElements([
         {
           type: "text",
@@ -1325,6 +1581,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           ...size,
           color: s.color,
           fontSize: s.fontSize,
+          fontFamily: s.fontFamily,
         },
       ]);
     };
@@ -1348,6 +1605,50 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
   const selectedElements = elements.filter((el) => selection.has(el.id));
   const view = viewRef.current;
   const editingElement = editing ? (editing.draft ?? elements.find((el) => el.id === editing.id) ?? null) : null;
+  const toolbarTargets = selectedElements.length > 0 ? selectedElements : editing?.draft ? [editing.draft] : [];
+  const menuElement = menu?.id ? (elements.find((el) => el.id === menu.id) ?? null) : null;
+
+  /** Adds an element of `type` centered on `at`, from the right-click menu. */
+  const addFromMenu = (type: Tool, at: Vec) => {
+    const s = styleRef.current;
+    if (type === "sticky" || type === "text") {
+      startEditing(
+        draftElement({
+          id: crypto.randomUUID(),
+          type,
+          ...(type === "sticky"
+            ? { x: at.x - STICKY_SIZE / 2, y: at.y - STICKY_SIZE / 2, w: STICKY_SIZE, h: STICKY_SIZE, color: s.stickyColor }
+            : { x: at.x, y: at.y - (s.fontSize * LINE_HEIGHT) / 2, color: s.color }),
+          fontSize: s.fontSize,
+          fontFamily: s.fontFamily,
+        }),
+        true,
+      );
+      return;
+    }
+    if (type === "image") {
+      imageAtRef.current = at;
+      fileRef.current?.click();
+      return;
+    }
+    if (type !== "rect" && type !== "ellipse" && type !== "diamond" && type !== "frame") return;
+    const size = type === "frame" ? DEFAULT_FRAME : DEFAULT_SHAPE;
+    const fields = draftElement({
+      type,
+      x: at.x - size.w / 2,
+      y: at.y - size.h / 2,
+      ...size,
+      ...(type === "frame" ? {} : { color: s.color, fill: s.fill, strokeWidth: s.strokeWidth, strokeStyle: s.strokeStyle, fontSize: s.fontSize, fontFamily: s.fontFamily }),
+    });
+    const { id: _id, rank: _rank, ...rest } = fields;
+    insertElements([rest]);
+    containerRef.current?.focus({ preventScroll: true });
+  };
+  const menuAction = (close: () => void, action: () => void) => () => {
+    close();
+    action();
+    if (!editingRef.current) containerRef.current?.focus({ preventScroll: true });
+  };
 
   return (
     <div
@@ -1358,6 +1659,10 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       onBlur={() => {
         spaceRef.current = false;
       }}
+      onContextMenu={(event) => {
+        // The board has its own menu; text fields keep the system one.
+        if (!isTyping(event.target)) event.preventDefault();
+      }}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes("Files")) event.preventDefault();
       }}
@@ -1367,7 +1672,9 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         event.preventDefault();
         void addImageFiles(files, toWorld(event.clientX, event.clientY));
       }}
-      className="relative min-h-0 flex-1 overflow-hidden bg-bg outline-none select-none"
+      // The app's focus ring would outline the whole board; selection shows focus here.
+      style={{ outline: "none" }}
+      className="relative min-h-0 flex-1 overflow-hidden bg-bg select-none"
       aria-label={t("whiteboard.canvas")}
     >
       <canvas
@@ -1384,6 +1691,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       {editing && editingElement && (
         <TextEditor
           key={editing.id}
+          apiRef={editorRef}
           element={editingElement}
           view={view}
           theme={themeRef.current}
@@ -1415,22 +1723,74 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = "";
-          if (files.length > 0) void addImageFiles(files);
+          const at = imageAtRef.current ?? undefined;
+          imageAtRef.current = null;
+          if (files.length > 0) void addImageFiles(files, at);
         }}
       />
 
-      {(selectedElements.length > 0 || CREATION_TOOLS.has(tool)) && (
-        <StylePanel
-          style={style}
-          elements={selectedElements}
-          tool={tool}
-          onStyle={changeStyle}
-          onHeads={setHeads}
+      {toolbarTargets.length > 0 && (
+        <ContextToolbar
+          elements={toolbarTargets}
+          barRef={barRef}
+          onChange={applyStyle}
           onReorder={reorder}
           onDuplicate={duplicateSelection}
           onDelete={deleteSelection}
+          onOpenLink={openLink}
         />
       )}
+
+      <Popover
+        handleRef={menuRef}
+        returnFocus={false}
+        trigger={(props) => <span {...props} className="pointer-events-none absolute top-0 left-0 size-0" aria-hidden />}
+      >
+        {(close) =>
+          menu && menuElement ? (
+            <>
+              {hasText(menuElement) && !menuElement.locked && (
+                <MenuItem onClick={menuAction(close, () => startEditing(menuElement))}>
+                  <Type className="size-4 text-muted" /> {t("whiteboard.editText")}
+                </MenuItem>
+              )}
+              <MenuItem onClick={menuAction(close, duplicateSelection)}>
+                <Copy className="size-4 text-muted" /> {t("common.duplicate")}
+              </MenuItem>
+              <MenuItem onClick={menuAction(close, () => reorder("front"))}>
+                <ArrowUpToLine className="size-4 text-muted" /> {t("whiteboard.bringToFront")}
+              </MenuItem>
+              <MenuItem onClick={menuAction(close, () => reorder("back"))}>
+                <ArrowDownToLine className="size-4 text-muted" /> {t("whiteboard.sendToBack")}
+              </MenuItem>
+              <MenuItem onClick={menuAction(close, () => applyStyle({ locked: !menuElement.locked }))}>
+                {menuElement.locked ? <LockOpen className="size-4 text-muted" /> : <Lock className="size-4 text-muted" />}{" "}
+                {menuElement.locked ? t("whiteboard.unlock") : t("whiteboard.lock")}
+              </MenuItem>
+              {!menuElement.locked && (
+                <MenuItem danger onClick={menuAction(close, deleteSelection)}>
+                  <Trash2 className="size-4" /> {t("whiteboard.delete")}
+                </MenuItem>
+              )}
+            </>
+          ) : menu ? (
+            <>
+              {MENU_ADD.map(({ tool: item, Icon, label }) => (
+                <MenuItem key={item} onClick={menuAction(close, () => addFromMenu(item, menu.at))}>
+                  <Icon className="size-4 text-muted" /> {t(label)}
+                </MenuItem>
+              ))}
+              <div className="my-1 h-px bg-line" />
+              <MenuItem onClick={menuAction(close, () => setSelection(new Set(elementsRef.current.map((el) => el.id))))}>
+                <BoxSelect className="size-4 text-muted" /> {t("whiteboard.selectAll")}
+              </MenuItem>
+              <MenuItem onClick={menuAction(close, fitContent)}>
+                <Maximize className="size-4 text-muted" /> {t("whiteboard.zoomToFit")}
+              </MenuItem>
+            </>
+          ) : null
+        }
+      </Popover>
 
       <ZoomControls
         zoom={zoom}
@@ -1499,7 +1859,22 @@ const TOOL_KEYS: Record<string, Tool | undefined> = {
   i: "image",
 };
 
-const CREATION_TOOLS = new Set<Tool>(["sticky", "text", "rect", "ellipse", "diamond", "arrow", "line", "draw"]);
+/** What the right-click menu on an empty spot adds. */
+const MENU_ADD: { tool: Tool; Icon: typeof Square; label: MessageKey }[] = [
+  { tool: "sticky", Icon: StickyNote, label: "whiteboard.tool.sticky" },
+  { tool: "text", Icon: Type, label: "whiteboard.tool.text" },
+  { tool: "rect", Icon: Square, label: "whiteboard.tool.rect" },
+  { tool: "ellipse", Icon: Circle, label: "whiteboard.tool.ellipse" },
+  { tool: "diamond", Icon: Diamond, label: "whiteboard.tool.diamond" },
+  { tool: "frame", Icon: Frame, label: "whiteboard.tool.frame" },
+  { tool: "image", Icon: ImagePlus, label: "whiteboard.tool.image" },
+];
+
+/** A connection dot's position, just outside the middle of a side of the screen box `b`. */
+function dotPoint(b: Box, side: Side): Vec {
+  const [dx, dy] = SIDE_DIRS[side];
+  return { x: b.x + b.w / 2 + dx * (b.w / 2 + DOT_GAP), y: b.y + b.h / 2 + dy * (b.h / 2 + DOT_GAP) };
+}
 
 function handlesFor(el: WhiteboardElement): Handle[] {
   // Text and images keep their proportions, so only corners resize them.
@@ -1579,7 +1954,7 @@ function resizePatch(el: WhiteboardElement, box: Box, handle: Handle, p: Vec, sh
 
   if (el.type === "text") {
     const fontSize = Math.max(6, Math.round(el.fontSize * (next.h / Math.max(box.h, 1)) * 10) / 10);
-    const size = measureText(el.text, fontSize, theme);
+    const size = measureText({ ...el, fontSize }, theme);
     return {
       fontSize,
       ...size,
@@ -1599,6 +1974,9 @@ function resizePatch(el: WhiteboardElement, box: Box, handle: Handle, p: Vec, sh
   return next;
 }
 
+/** What the board can do to the open text editor. */
+type EditorApi = { setBullets: (on: boolean) => void };
+
 /** Text area over an element while its text is edited, matched to how the board draws it. */
 function TextEditor({
   element,
@@ -1606,21 +1984,26 @@ function TextEditor({
   theme,
   onDone,
   placeholder,
+  apiRef,
 }: {
   element: WhiteboardElement;
   view: Viewport;
   theme: BoardTheme;
   onDone: (text: string) => void;
   placeholder: string;
+  apiRef: Ref<EditorApi>;
 }) {
   const [value, setValue] = useState(element.text);
   const ref = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
+  const caret = useRef<number | null>(null);
   const finish = () => {
     if (done.current) return;
     done.current = true;
     onDone(ref.current?.value ?? value);
   };
+
+  useImperativeHandle(apiRef, () => ({ setBullets: (on) => setValue((current) => setBullets(current, on)) }), []);
 
   useEffect(() => {
     const area = ref.current;
@@ -1629,12 +2012,38 @@ function TextEditor({
     area.select();
   }, []);
 
+  useLayoutEffect(() => {
+    if (caret.current === null) return;
+    ref.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [value]);
+
+  /** Enter on a bulleted line starts the next bullet; on an empty bullet it ends the list. */
+  const continueBullets = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const area = event.currentTarget;
+    const pos = area.selectionStart;
+    if (pos !== area.selectionEnd) return;
+    const text = area.value;
+    const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
+    if (!text.startsWith(BULLET, lineStart)) return;
+    event.preventDefault();
+    const lineEnd = text.indexOf("\n", pos);
+    const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+    if (line.trim() === BULLET.trim()) {
+      caret.current = lineStart;
+      setValue(text.slice(0, lineStart) + text.slice(lineStart + line.length));
+    } else {
+      caret.current = pos + 1 + BULLET.length;
+      setValue(`${text.slice(0, pos)}\n${BULLET}${text.slice(pos)}`);
+    }
+  };
+
   const z = view.zoom;
   const b = normalizeBox(element);
-  const fontSize = element.fontSize * z;
+  const decoration = [element.underline ? "underline" : "", element.strike ? "line-through" : ""].filter(Boolean).join(" ");
   const base: CSSProperties = {
     position: "absolute",
-    font: fontFor(fontSize, theme),
+    font: textFont(element, theme, z),
     lineHeight: LINE_HEIGHT,
     padding: 0,
     margin: 0,
@@ -1643,35 +2052,18 @@ function TextEditor({
     background: "transparent",
     resize: "none",
     overflow: "hidden",
-    color: strokeColor(element.color, theme),
+    color: textColorOf(element, theme),
+    textAlign: textAlignOf(element),
+    textDecoration: decoration || "none",
   };
   let style: CSSProperties;
-  if (element.type === "sticky") {
-    style = {
-      ...base,
-      left: (b.x + STICKY_PADDING) * z + view.x,
-      top: (b.y + STICKY_PADDING) * z + view.y,
-      width: (b.w - STICKY_PADDING * 2) * z,
-      height: (b.h - STICKY_PADDING * 2) * z,
-      color: "#1f2330",
-      whiteSpace: "pre-wrap",
-      overflowWrap: "anywhere",
-    };
-  } else if (element.type === "text") {
-    const size = measureText(value || " ", element.fontSize, theme);
-    style = {
-      ...base,
-      left: b.x * z + view.x,
-      top: b.y * z + view.y,
-      width: size.w * z + fontSize,
-      height: size.h * z,
-      whiteSpace: "pre",
-    };
-  } else if (element.type === "frame") {
+  if (element.type === "frame") {
     style = {
       ...base,
       font: fontFor(13 * z, theme, 500),
       color: theme.muted,
+      textAlign: "left",
+      textDecoration: "none",
       left: (b.x + 2) * z + view.x,
       top: (b.y - FRAME_LABEL_HEIGHT) * z + view.y,
       width: Math.max(b.w, 160) * z,
@@ -1679,18 +2071,25 @@ function TextEditor({
       lineHeight: `${FRAME_LABEL_HEIGHT * z}px`,
       whiteSpace: "nowrap",
     };
-  } else {
-    const inset = element.type === "rect" ? SHAPE_PADDING : Math.max(SHAPE_PADDING, b.w * 0.15);
-    const width = Math.max(b.w - inset * 2, element.fontSize);
-    const lines = wrapText(value || " ", fontFor(element.fontSize, theme), width);
-    const height = lines.length * element.fontSize * LINE_HEIGHT;
+  } else if (element.type === "text") {
+    // Sized to the placeholder too, so it is not cut off while the text is empty.
+    const layout = layoutText({ ...element, w: 0 }, theme, value || placeholder);
     style = {
       ...base,
-      left: (b.x + (b.w - width) / 2) * z + view.x,
-      top: (b.y + (b.h - height) / 2) * z + view.y,
-      width: width * z,
-      height: height * z,
-      textAlign: "center",
+      left: b.x * z + view.x,
+      top: b.y * z + view.y,
+      width: layout.w * z + element.fontSize * z,
+      height: layout.h * z,
+      whiteSpace: "pre",
+    };
+  } else {
+    const layout = layoutText(element, theme, value || placeholder);
+    style = {
+      ...base,
+      left: layout.x * z + view.x,
+      top: (element.type === "sticky" ? b.y + STICKY_PADDING : layout.y) * z + view.y,
+      width: layout.w * z,
+      height: (element.type === "sticky" ? b.h - STICKY_PADDING * 2 : layout.h) * z,
       whiteSpace: "pre-wrap",
       overflowWrap: "anywhere",
     };
@@ -1709,7 +2108,9 @@ function TextEditor({
         if (event.key === "Escape" || (event.key === "Enter" && (event.ctrlKey || event.metaKey || element.type === "frame"))) {
           event.preventDefault();
           finish();
+          return;
         }
+        if (event.key === "Enter" && !event.shiftKey) continueBullets(event);
       }}
       style={style}
       className="z-10 placeholder:text-faint/70"

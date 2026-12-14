@@ -21,6 +21,10 @@ export type WhiteboardElementType = (typeof whiteboardElementTypes)[number];
 export const whiteboardColors = ["default", "gray", "red", "orange", "yellow", "green", "blue", "purple", "pink"] as const;
 export type WhiteboardColor = (typeof whiteboardColors)[number];
 
+/** Font families for text; clients map them to installed fonts. */
+export const whiteboardFonts = ["sans", "serif", "mono", "hand"] as const;
+export type WhiteboardFont = (typeof whiteboardFonts)[number];
+
 const Point = z.tuple([z.number(), z.number()]);
 
 /**
@@ -55,6 +59,22 @@ export const WhiteboardElement = z.looseObject({
   endHead: z.enum(["none", "arrow"]).optional().catch(undefined),
   /** Image reference (`revia-local-image:<id>` on this device); never the bytes. */
   src: z.string().catch(""),
+  // Text style, applied to the element's whole text.
+  fontFamily: z.enum(whiteboardFonts).catch("sans"),
+  bold: z.boolean().catch(false),
+  italic: z.boolean().catch(false),
+  underline: z.boolean().catch(false),
+  strike: z.boolean().catch(false),
+  /** Missing: left for text and notes, centered for shape labels. */
+  align: z.enum(["left", "center", "right"]).optional().catch(undefined),
+  /** Text color of notes and shape labels (`color` is a note's paper and a shape's stroke). */
+  textColor: z.string().optional().catch(undefined),
+  /** Background color behind the text, or "none". */
+  highlight: z.string().catch("none"),
+  /** A web address the element links to, or "". */
+  link: z.string().catch(""),
+  /** Locked elements cannot be moved, resized, edited or deleted until unlocked. */
+  locked: z.boolean().catch(false),
 });
 export type WhiteboardElement = z.infer<typeof WhiteboardElement>;
 

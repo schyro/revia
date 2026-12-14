@@ -83,6 +83,97 @@ export function fontFor(size: number, theme: BoardTheme, weight = 400): string {
   return `${weight} ${size}px ${theme.font}`;
 }
 
+/** Installed fonts per family name; the sans family is the app's own font. */
+export const FONT_STACKS: Readonly<Record<string, string>> = {
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: '"Cascadia Code", Consolas, ui-monospace, monospace',
+  hand: '"Segoe Print", "Comic Sans MS", "Bradley Hand", cursive',
+};
+
+export function familyStack(family: string, theme: BoardTheme): string {
+  return FONT_STACKS[family] ?? theme.font;
+}
+
+export type TextStyle = Pick<WhiteboardElement, "fontSize" | "fontFamily" | "bold" | "italic">;
+
+/** CSS font of an element's text, `scale` times its size. */
+export function textFont(el: TextStyle, theme: BoardTheme, scale = 1): string {
+  return `${el.italic ? "italic " : ""}${el.bold ? 700 : 400} ${el.fontSize * scale}px ${familyStack(el.fontFamily, theme)}`;
+}
+
+export function textAlignOf(el: Pick<WhiteboardElement, "type" | "align">): "left" | "center" | "right" {
+  return el.align ?? (el.type === "rect" || el.type === "ellipse" || el.type === "diamond" ? "center" : "left");
+}
+
+/** Text color: a note's ink, a shape label's color (its stroke unless set), or a text's color. */
+export function textColorOf(el: Pick<WhiteboardElement, "type" | "color" | "textColor">, theme: BoardTheme): string {
+  if (el.type === "sticky") return el.textColor ? (HUES[el.textColor] ?? STICKY_INK) : STICKY_INK;
+  if (el.type === "text") return strokeColor(el.color, theme);
+  return strokeColor(el.textColor ?? el.color, theme);
+}
+
+export type TextLayout = { x: number; y: number; w: number; h: number; lines: string[]; font: string; align: "left" | "center" | "right" };
+
+/** Where and how an element's text is laid out, in board units; the editor overlay uses it too. */
+export function layoutText(el: WhiteboardElement, theme: BoardTheme, text = el.text): TextLayout {
+  const b = normalizeBox(el);
+  const font = textFont(el, theme);
+  const align = textAlignOf(el);
+  const step = el.fontSize * LINE_HEIGHT;
+  if (el.type === "text") {
+    const lines = text.split("\n");
+    const size = measureText({ ...el, text }, theme);
+    return { x: b.x, y: b.y, w: Math.max(b.w, size.w), h: lines.length * step, lines, font, align };
+  }
+  if (el.type === "sticky") {
+    const w = Math.max(b.w - STICKY_PADDING * 2, el.fontSize);
+    const lines = wrapText(text, font, w);
+    return { x: b.x + STICKY_PADDING, y: b.y + STICKY_PADDING, w, h: lines.length * step, lines, font, align };
+  }
+  // Ellipses and diamonds have less room near their edges.
+  const inset = el.type === "rect" ? SHAPE_PADDING : Math.max(SHAPE_PADDING, b.w * 0.15);
+  const w = Math.max(b.w - inset * 2, el.fontSize);
+  const lines = wrapText(text, font, w);
+  const h = lines.length * step;
+  return { x: b.x + (b.w - w) / 2, y: b.y + (b.h - h) / 2, w, h, lines, font, align };
+}
+
+/** Draws laid-out text with alignment, highlight and decorations. */
+function drawText(ctx: CanvasRenderingContext2D, el: WhiteboardElement, layout: TextLayout, theme: BoardTheme) {
+  const step = el.fontSize * LINE_HEIGHT;
+  const color = textColorOf(el, theme);
+  const highlight = el.highlight && el.highlight !== "none" ? (HUES[el.highlight] ? `${HUES[el.highlight]}55` : withAlpha(theme.text, 0.15)) : null;
+  ctx.font = layout.font;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  layout.lines.forEach((line, i) => {
+    const width = ctx.measureText(line).width;
+    const x = layout.align === "center" ? layout.x + (layout.w - width) / 2 : layout.align === "right" ? layout.x + layout.w - width : layout.x;
+    const y = layout.y + step * i;
+    if (highlight && line.trim()) {
+      ctx.fillStyle = highlight;
+      ctx.fillRect(x - 2, y + step * 0.08, width + 4, step * 0.84);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(line, x, y + step / 2);
+    if ((el.underline || el.strike) && width > 0) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, el.fontSize / 16);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      if (el.underline) {
+        ctx.moveTo(x, y + step / 2 + el.fontSize * 0.42);
+        ctx.lineTo(x + width, y + step / 2 + el.fontSize * 0.42);
+      }
+      if (el.strike) {
+        ctx.moveTo(x, y + step / 2 + el.fontSize * 0.04);
+        ctx.lineTo(x + width, y + step / 2 + el.fontSize * 0.04);
+      }
+      ctx.stroke();
+    }
+  });
+}
+
 let measureContext: CanvasRenderingContext2D | null = null;
 function measurer(): CanvasRenderingContext2D {
   measureContext ??= document.createElement("canvas").getContext("2d")!;
@@ -132,15 +223,12 @@ export function wrapText(text: string, font: string, maxWidth: number | null): s
 }
 
 /** Size of a free text element: its widest line and all its lines. */
-export function measureText(text: string, fontSize: number, theme: BoardTheme): { w: number; h: number } {
+export function measureText(el: TextStyle & { text: string }, theme: BoardTheme): { w: number; h: number } {
   const ctx = measurer();
-  ctx.font = fontFor(fontSize, theme);
-  const lines = text.split("\n");
-  const w = Math.max(...lines.map((line) => ctx.measureText(line).width), fontSize * 0.5);
-  return {
-    w: Math.ceil(w) + 2,
-    h: Math.ceil(lines.length * fontSize * LINE_HEIGHT),
-  };
+  ctx.font = textFont(el, theme);
+  const lines = el.text.split("\n");
+  const w = Math.max(...lines.map((line) => ctx.measureText(line).width), el.fontSize * 0.5);
+  return { w: Math.ceil(w) + 2, h: Math.ceil(lines.length * el.fontSize * LINE_HEIGHT) };
 }
 
 export type Images = ReadonlyMap<string, HTMLImageElement | null>;
@@ -177,12 +265,6 @@ function shapePath(ctx: CanvasRenderingContext2D, el: WhiteboardElement) {
   }
 }
 
-function drawLines(ctx: CanvasRenderingContext2D, lines: string[], x: number, y: number, fontSize: number, align: "left" | "center") {
-  ctx.textAlign = align;
-  ctx.textBaseline = "middle";
-  const step = fontSize * LINE_HEIGHT;
-  lines.forEach((line, i) => ctx.fillText(line, x, y + step * i + step / 2));
-}
 
 function arrowHead(ctx: CanvasRenderingContext2D, from: Vec, to: Vec, width: number) {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
@@ -238,19 +320,14 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: WhiteboardElement
         ctx.beginPath();
         ctx.rect(b.x, b.y, b.w, b.h);
         ctx.clip();
-        const font = fontFor(el.fontSize, theme);
-        ctx.font = font;
-        ctx.fillStyle = STICKY_INK;
-        drawLines(ctx, wrapText(el.text, font, b.w - STICKY_PADDING * 2), b.x + STICKY_PADDING, b.y + STICKY_PADDING, el.fontSize, "left");
+        drawText(ctx, el, layoutText(el, theme), theme);
         ctx.restore();
       }
       break;
     }
     case "text": {
       if (!showText) break;
-      ctx.font = fontFor(el.fontSize, theme);
-      ctx.fillStyle = strokeColor(el.color, theme);
-      drawLines(ctx, el.text.split("\n"), b.x, b.y, el.fontSize, "left");
+      drawText(ctx, el, layoutText(el, theme), theme);
       break;
     }
     case "rect":
@@ -266,16 +343,7 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: WhiteboardElement
       ctx.lineWidth = el.strokeWidth;
       dash(ctx, el);
       ctx.stroke();
-      if (showText && el.text) {
-        const font = fontFor(el.fontSize, theme);
-        ctx.font = font;
-        ctx.fillStyle = strokeColor(el.color, theme);
-        // Ellipses and diamonds have less room near their edges.
-        const inset = el.type === "rect" ? SHAPE_PADDING : Math.max(SHAPE_PADDING, b.w * 0.15);
-        const lines = wrapText(el.text, font, Math.max(b.w - inset * 2, el.fontSize));
-        const height = lines.length * el.fontSize * LINE_HEIGHT;
-        drawLines(ctx, lines, b.x + b.w / 2, b.y + (b.h - height) / 2, el.fontSize, "center");
-      }
+      if (showText && el.text) drawText(ctx, el, layoutText(el, theme), theme);
       break;
     }
     case "line":
@@ -349,6 +417,37 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: WhiteboardElement
 export function drawElements(ctx: CanvasRenderingContext2D, elements: WhiteboardElement[], env: DrawEnv) {
   for (const el of elements) if (el.type === "frame") drawElement(ctx, el, env);
   for (const el of elements) if (el.type !== "frame") drawElement(ctx, el, env);
+}
+
+/** Radius of the link badge, in screen pixels. */
+export const LINK_BADGE_RADIUS = 9;
+
+/** Center of an element's link badge: its top-right corner. */
+export function linkBadgeCenter(el: WhiteboardElement, byId: ReadonlyMap<string, WhiteboardElement>): Vec {
+  const b = elementBounds(el, byId);
+  return { x: b.x + b.w, y: b.y };
+}
+
+/** Draws a link badge centered on `c`, in screen pixels. */
+export function drawLinkBadge(ctx: CanvasRenderingContext2D, c: Vec, theme: BoardTheme) {
+  ctx.save();
+  ctx.fillStyle = theme.accent;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, LINK_BADGE_RADIUS, 0, Math.PI * 2);
+  ctx.fill();
+  // A small "open" arrow.
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(c.x - 3.5, c.y + 3.5);
+  ctx.lineTo(c.x + 3.5, c.y - 3.5);
+  ctx.moveTo(c.x - 1, c.y - 3.5);
+  ctx.lineTo(c.x + 3.5, c.y - 3.5);
+  ctx.lineTo(c.x + 3.5, c.y + 1);
+  ctx.stroke();
+  ctx.restore();
 }
 
 export type Viewport = { x: number; y: number; zoom: number };
