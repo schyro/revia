@@ -37,6 +37,7 @@ function locationOf(pages: PageMeta[], page: PageMeta, t: Translate): string {
 
 function kindLabel(pages: PageMeta[], page: PageMeta, t: Translate): string {
   if (page.folder) return t("pages.folder");
+  if (page.whiteboard) return t("whiteboard.title");
   if (page.kind === "database") return t("database.board.title");
   const parent = pages.find((p) => p.id === page.parentId);
   return t(parent?.kind === "database" ? "database.row.title" : "pages.page");

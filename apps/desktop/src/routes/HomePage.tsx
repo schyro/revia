@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { CalendarCheck, ChevronDown, FileText, Folder, History, LayoutTemplate, Search, SquareKanban, Users } from "lucide-react";
+import { CalendarCheck, ChevronDown, FileText, Folder, History, LayoutTemplate, Presentation, Search, SquareKanban, Users } from "lucide-react";
 import { groupByDue, type DueBucket, type PageMeta } from "@revia/core";
 import { formatDate } from "../components/database/meta";
 import { relativeTime } from "../components/InboxPanel";
@@ -19,7 +19,7 @@ import { loadRecentVisits } from "../lib/recent-pages";
 import { indexScope } from "../lib/search-index";
 import { currentUserId, useSession } from "../lib/session";
 import { pageTemplatesOf } from "../lib/templates";
-import { usePages } from "../lib/workspace";
+import { isLocalWorkspace, usePages } from "../lib/workspace";
 import { useLocale, useTranslation, type MessageKey } from "../lib/i18n";
 
 const RECENT_SHOWN = 6;
@@ -48,7 +48,7 @@ export function HomePage() {
   const pages = usePages();
   const user = useSession((s) => s.user);
   const inTeamspace = useSession((s) => s.activeRepoId !== null && s.user !== null);
-  const { newPage, newBoard, newFolder, newFromTemplate } = useCreateActions();
+  const { newPage, newBoard, newWhiteboard, newFolder, newFromTemplate } = useCreateActions();
   const templates = pageTemplatesOf(pages);
   const favorites = useFavoritePages();
   const { tasks, today } = useMyTasks();
@@ -121,6 +121,11 @@ export function HomePage() {
               <ActionButton icon={<SquareKanban className="size-3.5" />} onClick={newBoard}>
                 {t("database.board.new")}
               </ActionButton>
+              {isLocalWorkspace() && (
+                <ActionButton icon={<Presentation className="size-3.5" />} onClick={newWhiteboard}>
+                  {t("whiteboard.new")}
+                </ActionButton>
+              )}
               <ActionButton icon={<Folder className="size-3.5" />} onClick={newFolder}>
                 {t("pages.newFolder")}
               </ActionButton>

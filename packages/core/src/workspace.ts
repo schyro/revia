@@ -144,6 +144,8 @@ export function createPage(
     isTemplate?: boolean;
     /** Creates a folder (kind "page", no content; see `PageMeta.folder`). */
     folder?: boolean;
+    /** Creates a whiteboard (kind "page"; see `PageMeta.whiteboard`). */
+    whiteboard?: boolean;
   },
 ): string {
   const id = crypto.randomUUID();
@@ -162,6 +164,7 @@ export function createPage(
     page.set("archived", false);
     if (input.isTemplate) page.set("isTemplate", true);
     if (input.folder) page.set("folder", true);
+    if (input.whiteboard) page.set("whiteboard", true);
   });
   return id;
 }

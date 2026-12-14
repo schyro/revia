@@ -20,6 +20,15 @@ export function useCreateActions() {
     newPage: () => open(markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() })))),
     newBoard: () => open(markCreated(undoableTree(createDatabase))),
     newTable: () => open(markCreated(undoableTree(() => createDatabase("empty")))),
+    /** Whiteboards exist only in the device workspace until their canvas can sync. */
+    newWhiteboard: () =>
+      open(
+        markCreated(
+          undoableTree(() =>
+            createPage(workspaceDoc, { title: "", parentId: null, kind: "page", whiteboard: true, createdBy: currentUserId() }),
+          ),
+        ),
+      ),
     /** Reveal the folder in the page tree, or open its folder view when the tree is hidden. */
     newFolder: () => {
       const id = markCreated(

@@ -157,6 +157,11 @@ export const PageMeta = z.looseObject({
    * Older clients see it as an empty page that still holds its children (ADR 0007).
    */
   folder: z.boolean().optional(),
+  /**
+   * A whiteboard: a canvas of notes, shapes and images instead of editor content, stored in
+   * the page doc's `whiteboard` map (see whiteboard.ts). Older clients see an empty page.
+   */
+  whiteboard: z.boolean().optional(),
   /** Last content change (ms, throttled). Lets clients re-sync only pages that changed. */
   updatedAt: z.number().optional(),
   /** User id of whoever made the change recorded in `updatedAt`. Older clients do not set it. */

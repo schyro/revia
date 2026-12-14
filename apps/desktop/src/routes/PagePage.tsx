@@ -12,6 +12,7 @@ import { DatabaseContent } from "../components/database/DatabaseContent";
 import { PropertyList } from "../components/database/PropertyList";
 import { Backlinks } from "../components/Backlinks";
 import { MeetingDetails } from "../components/meetings/MeetingFields";
+import { Whiteboard } from "../components/whiteboard/Whiteboard";
 import { Editor, type EditorHandle } from "../components/Editor";
 import { focusEditorOnBlankClick } from "../components/editor/blank-click";
 import { useDatabaseDoc, useDatabaseState } from "../lib/database";
@@ -85,6 +86,9 @@ export function PagePage() {
         </span>
       </header>
 
+      {page.whiteboard ? (
+        <WhiteboardBody page={page} />
+      ) : (
       <div className="flex-1 overflow-y-auto">
         {page.folder ? (
           <FolderBody page={page} pages={pages} />
@@ -99,7 +103,37 @@ export function PagePage() {
           <DocumentBody page={page} databaseId={parent?.kind === "database" ? parent.id : null} />
         )}
       </div>
+      )}
     </div>
+  );
+}
+
+/** A whiteboard fills the page area; its title sits in the board's top bar. */
+function WhiteboardBody({ page }: { page: PageMeta }) {
+  const doc = usePageDoc(page.id);
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {doc ? <Whiteboard key={page.id} page={page} doc={doc.doc} title={<WhiteboardTitle page={page} />} /> : <div className="flex-1 bg-bg" />}
+    </div>
+  );
+}
+
+function WhiteboardTitle({ page }: { page: PageMeta }) {
+  const t = useTranslation();
+  const rename = (title: string) => undoableTree(() => updatePage(workspaceDoc, page.id, { title }), { mergeKey: `title:${page.id}` });
+  return (
+    <input
+      data-app-undo
+      data-board-ui
+      value={page.title}
+      onChange={(event) => rename(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+      }}
+      placeholder={t("whiteboard.title")}
+      aria-label={t("pages.pageTitle")}
+      className="h-10 w-44 rounded-card border border-line bg-panel px-3 text-[14px] font-semibold shadow-card outline-none placeholder:text-faint focus:border-accent/60"
+    />
   );
 }
 

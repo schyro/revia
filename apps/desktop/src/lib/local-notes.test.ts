@@ -33,7 +33,7 @@ function fixture() {
     node.setAttribute("url", "revia-local-image:" + id);
     return node;
   });
-  return { local, target, images };
+  return { local, target, images, page };
 }
 
 beforeEach(() => {
@@ -59,4 +59,14 @@ test("uploads to the chosen teamspace once per image and patches all nested bloc
   expect(readPages(target)).toHaveLength(1);
   expect(readPages(local)).toHaveLength(0);
   for (const image of images) expect(image.getAttribute("url")).toBe("revia-asset:1");
+});
+
+test("whiteboards stay on this device and become top-level when their parent moves", async () => {
+  const { local, target, page } = fixture();
+  vi.mocked(saveTeamImage).mockResolvedValue({ url: "revia-asset:1", name: "test.webp" });
+  const board = createPage(local, { kind: "page", parentId: page, title: "Board", whiteboard: true, createdBy: "local" });
+  docs.set(docName.page(board), new Y.Doc());
+  await moveLocalNotes(target, space);
+  expect(readPages(target).map((p) => p.id)).toEqual([page]);
+  expect(readPages(local)).toMatchObject([{ id: board, parentId: null, whiteboard: true }]);
 });

@@ -60,8 +60,10 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const [favorite, toggleFavorite] = useFavorite(page.id);
   const isDatabase = page.kind === "database";
   const isFolder = page.folder === true;
+  // A whiteboard holds no pages of its own.
+  const isWhiteboard = page.whiteboard === true;
   // Database rows live inside the board/table, not in the sidebar.
-  const children = isDatabase ? [] : childrenOf(pages, page.id);
+  const children = isDatabase || isWhiteboard ? [] : childrenOf(pages, page.id);
   const active = params.pageId === page.id;
 
   // A folder has no content of its own, so clicking it opens or closes it instead.
@@ -128,7 +130,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
     setDrop(null);
     if (!draggedId || draggedId === page.id || descendantIds(pages, draggedId).has(page.id)) return;
 
-    if (position === "inside" && isDatabase) return;
+    if (position === "inside" && (isDatabase || isWhiteboard)) return;
     if (position === "inside") {
       undoableTree(() => movePage(workspaceDoc, draggedId, { parentId: page.id }));
       expand(true);
@@ -183,7 +185,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
 
         <button
           type="button"
-          disabled={isDatabase}
+          disabled={isDatabase || isWhiteboard}
           aria-label={expanded ? t("common.collapse") : t("common.expand")}
           onClick={(event) => {
             event.stopPropagation();
@@ -259,7 +261,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                   >
                     <Pencil className="size-3.5 text-muted" /> {t("common.rename")}
                   </MenuItem>
-                  {!isDatabase && (
+                  {!isDatabase && !isWhiteboard && (
                     <MenuItem
                       onClick={() => {
                         close();
@@ -298,16 +300,18 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                       <LayoutTemplate className="size-3.5 text-muted" /> {t("templates.save")}
                     </MenuItem>
                   )}
-                  <MenuSeparator />
-                  <MenuItem
-                    onClick={() => {
-                      close();
-                      setExporting(true);
-                    }}
-                  >
-                    <FileDown className="size-3.5 text-muted" /> {t("transfer.exportMenu")}
-                  </MenuItem>
-                  {!isDatabase && (
+                  {!isWhiteboard && <MenuSeparator />}
+                  {!isWhiteboard && (
+                    <MenuItem
+                      onClick={() => {
+                        close();
+                        setExporting(true);
+                      }}
+                    >
+                      <FileDown className="size-3.5 text-muted" /> {t("transfer.exportMenu")}
+                    </MenuItem>
+                  )}
+                  {!isDatabase && !isWhiteboard && (
                     <MenuItem
                       onClick={() => {
                         close();

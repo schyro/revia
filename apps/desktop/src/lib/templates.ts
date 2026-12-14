@@ -63,6 +63,7 @@ function createCopies(
     kind: source.kind,
     createdBy: currentUserId(),
     ...(opts.isTemplate ? { isTemplate: true } : {}),
+    ...(source.whiteboard ? { whiteboard: true } : {}),
   });
   copies.push({ sourceId: source.id, newId, kind: source.kind });
   if (source.kind === "page") {

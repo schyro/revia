@@ -2,7 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { ExportFile } from "./export";
 import { translate } from "../i18n";
 
-const FILTERS: Record<string, string> = { md: "Markdown", html: "HTML", pdf: "PDF" };
+const FILTERS: Record<string, string> = { md: "Markdown", html: "HTML", pdf: "PDF", png: "PNG" };
 
 /**
  * Saves an export: in the desktop app through the native save dialog (the Rust side picks

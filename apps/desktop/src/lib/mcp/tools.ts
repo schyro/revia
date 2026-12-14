@@ -144,7 +144,7 @@ function pageSummary(all: PageMeta[], page: PageMeta) {
   return {
     id: page.id,
     title: page.title || "Untitled",
-    kind: page.folder ? "folder" : page.kind,
+    kind: page.folder ? "folder" : page.whiteboard ? "whiteboard" : page.kind,
     parentId: page.parentId,
     path: pathOf(all, page),
     ...(page.archived ? { archived: true } : {}),
@@ -541,7 +541,7 @@ function writeTools(): Tool[] {
       run: async (args) => {
         const all = await pages();
         const page = requirePage(all, str(args, "pageId"));
-        if (page.kind === "database" || page.folder) throw new ToolError(`"${page.title}" has no page content.`);
+        if (page.kind === "database" || page.folder || page.whiteboard) throw new ToolError(`"${page.title}" has no page content.`);
         const items = Array.isArray(args.items) ? args.items.filter((t): t is string => typeof t === "string" && t.trim() !== "") : [];
         if (items.length === 0) throw new ToolError(`"items" needs at least one non-empty string.`);
         const { doc, release } = await openSyncedDoc(docName.page(page.id), SYNC_WAIT_MS);

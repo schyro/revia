@@ -2,6 +2,7 @@ import * as Y from "yjs";
 import { WorkspaceSettings, type PageMeta } from "./schema";
 import { childrenOf, descendantIds, readPages } from "./workspace";
 import { rankBetween } from "./order";
+import { clearWhiteboard } from "./whiteboard";
 import { templateTreeIds } from "./templates";
 
 // Archive and Trash are separate. Archiving hides a page until someone restores it.
@@ -230,8 +231,11 @@ export function removePages(doc: Y.Doc, ids: Iterable<string>, origin?: unknown)
 
 /** Deletes a page doc's content, so its text leaves the relay and later backups. */
 export function clearPageDoc(doc: Y.Doc): void {
-  const content = doc.getXmlFragment("content");
-  if (content.length > 0) content.delete(0, content.length);
+  doc.transact(() => {
+    const content = doc.getXmlFragment("content");
+    if (content.length > 0) content.delete(0, content.length);
+    clearWhiteboard(doc);
+  });
 }
 
 /** Deletes everything in a database doc (schema, views, row values, settings). */

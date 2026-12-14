@@ -1,5 +1,6 @@
 import * as Y from "yjs";
 import { MENTION_NODE } from "./page-text";
+import { copyWhiteboard } from "./whiteboard";
 import type { PageMeta } from "./schema";
 
 // The core tsconfig has neither DOM nor Node typings; every supported runtime provides this global.
@@ -12,7 +13,7 @@ declare const crypto: { randomUUID(): string };
 
 /**
  * Clones every node of `from`'s `content` fragment into the empty `content` fragment
- * of `to`, in one transaction. Mentions in the copy get new ids (and `by`/`at`), so
+ * of `to`, in one transaction, and a whiteboard's elements likewise. Mentions in the copy get new ids (and `by`/`at`), so
  * each copy counts as a new mention. Throws when the target already has content.
  */
 export function copyContent(from: Y.Doc, to: Y.Doc, opts: { by?: string; at?: number } = {}): void {
@@ -24,6 +25,8 @@ export function copyContent(from: Y.Doc, to: Y.Doc, opts: { by?: string; at?: nu
     .toArray()
     .filter((node): node is Y.XmlElement | Y.XmlText => node instanceof Y.XmlElement || node instanceof Y.XmlText)
     .map((node) => node.clone());
+  // A whiteboard's canvas lives in the same page doc.
+  copyWhiteboard(from, to);
   if (nodes.length === 0) return;
   to.transact(() => {
     target.insert(0, nodes);

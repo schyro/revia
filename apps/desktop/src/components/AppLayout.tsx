@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { readPages, trashedTreeIds } from "@revia/core";
-import { databaseScope, TREE_SCOPE, useUndoShortcuts } from "../lib/undo";
+import { databaseScope, TREE_SCOPE, useUndoShortcuts, whiteboardScope } from "../lib/undo";
 import { useAppShortcuts } from "../lib/app-shortcuts";
 import { createBackgroundSync } from "../lib/background-sync";
 import { startImageSync } from "../lib/team-images";
@@ -240,6 +240,7 @@ function useAppUndo() {
       const page = openPage()?.page;
       if (!page) return scopes;
       if (page.kind === "database") scopes.push(databaseScope(page.id));
+      if (page.whiteboard) scopes.push(whiteboardScope(page.id));
       const parent = current.current.pages.find((p) => p.id === page.parentId);
       if (parent?.kind === "database") scopes.push(databaseScope(parent.id));
       return scopes;

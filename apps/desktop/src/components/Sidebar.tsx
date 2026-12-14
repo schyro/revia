@@ -3,12 +3,12 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useFavoritePages, useFavorite } from "../lib/favorites";
 import { useInbox } from "../lib/inbox";
 import { InboxPanel } from "./InboxPanel";
-import { Archive, CalendarDays, ChevronRight, FileText, Folder, History, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeft, PanelLeftClose, Plus, Search, Settings, SquareKanban, Star, Table2, Trash2 } from "lucide-react";
+import { Archive, CalendarDays, ChevronRight, FileText, Folder, History, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeft, PanelLeftClose, Plus, Presentation, Search, Settings, SquareKanban, Star, Table2, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { MenuItem, MenuLabel, MenuSeparator, openContextMenu, Popover, Submenu, type PopoverHandle } from "./ui/Popover";
 import { updatePage, type PageMeta } from "@revia/core";
-import { usePages, workspaceDoc } from "../lib/workspace";
+import { isLocalWorkspace, usePages, workspaceDoc } from "../lib/workspace";
 import { undoableTree } from "../lib/undo";
 import { createPageTemplate, pageTemplatesOf } from "../lib/templates";
 import { signOut, userColor, useSession } from "../lib/session";
@@ -37,11 +37,13 @@ export function Sidebar() {
   const openSidebarMenu = openContextMenu(contextMenu);
 
   const templates = pageTemplatesOf(usePages());
-  const { newPage, newBoard, newTable, newFolder, newFromTemplate } = useCreateActions();
+  const { newPage, newBoard, newTable, newWhiteboard, newFolder, newFromTemplate } = useCreateActions();
+  const local = isLocalWorkspace();
   const createItems = [
     { label: t("pages.page"), Icon: FileText, create: newPage },
     { label: t("database.board.title"), Icon: SquareKanban, create: newBoard },
     { label: t("database.table.title"), Icon: Table2, create: newTable },
+    ...(local ? [{ label: t("whiteboard.title"), Icon: Presentation, create: newWhiteboard }] : []),
     { label: t("pages.folder"), Icon: Folder, create: newFolder },
   ];
   const creationMenu = (close: () => void) => createItems.map(({ label, Icon, create }) => (

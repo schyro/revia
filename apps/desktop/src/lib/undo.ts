@@ -22,6 +22,11 @@ export function databaseScope(databaseId: string): string {
   return `database:${databaseId}`;
 }
 
+/** History of one whiteboard's canvas (its page doc). */
+export function whiteboardScope(pageId: string): string {
+  return `whiteboard:${pageId}`;
+}
+
 type Step = { manager: Y.UndoManager; count: number };
 type Entry = { steps: Step[]; at: number; mergeKey?: string };
 type Scope = {
