@@ -483,11 +483,11 @@ pub fn run_stdio_bridge() {
                 Ok(answer) => answer,
                 Err(message) => bridge_error(&line, &message),
             };
-            if let Some(answer) = answer {
-                if let Ok(mut out) = stdout.lock() {
-                    let _ = writeln!(out, "{}", answer.trim());
-                    let _ = out.flush();
-                }
+            if let Some(answer) = answer
+                && let Ok(mut out) = stdout.lock()
+            {
+                let _ = writeln!(out, "{}", answer.trim());
+                let _ = out.flush();
             }
         }));
     }

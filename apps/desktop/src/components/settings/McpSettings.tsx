@@ -3,14 +3,14 @@ import { mcpStatus, newMcpToken, updateMcp, type McpPatch, type McpStatus } from
 import { useTranslation } from "../../lib/i18n";
 import { CheckBox } from "../ui/CheckBox";
 import { SecondaryButton } from "../ui/Dialog";
-import { SettingRow, SettingsHeading } from "./controls";
+import { Segmented, SettingRow, SettingsHeading } from "./controls";
 
 function errorText(e: unknown): string {
   return typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
 }
 
 /** A read-only code block with a Copy button. */
-function CodeBlock({ title, text }: { title: string; text: string }) {
+function CodeBlock({ text }: { text: string }) {
   const t = useTranslation();
   const [copied, setCopied] = useState(false);
   const copy = () => {
@@ -23,12 +23,11 @@ function CodeBlock({ title, text }: { title: string; text: string }) {
       .catch((e: unknown) => console.error("Could not copy to the clipboard", e));
   };
   return (
-    <div className="mt-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="text-[14px] text-fg">{title}</div>
+    <div className="relative mt-3">
+      <div className="absolute top-2 right-2">
         <SecondaryButton onClick={copy}>{copied ? t("settings.mcp.copied") : t("settings.mcp.copy")}</SecondaryButton>
       </div>
-      <pre className="mt-2 overflow-x-auto rounded-control border border-line bg-panel-2 p-3 text-[12.5px] leading-relaxed select-text">{text}</pre>
+      <pre className="overflow-x-auto rounded-control border border-line bg-panel-2 p-3 text-[12.5px] leading-relaxed select-text">{text}</pre>
     </div>
   );
 }
@@ -39,6 +38,7 @@ export function McpSettings() {
   const [status, setStatus] = useState<McpStatus | null>(null);
   const [portInput, setPortInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [transport, setTransport] = useState<"http" | "stdio">("http");
 
   useEffect(() => {
     let active = true;
@@ -169,13 +169,35 @@ export function McpSettings() {
       {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
       {status?.enabled && (
         <div className="mt-6 border-t border-line pt-5">
-          <h3 className="text-[15px] font-semibold">{t("settings.mcp.connect")}</h3>
-          <CodeBlock title={t("settings.mcp.httpClients")} text={httpConfig} />
-          {commandConfig && <CodeBlock title={t("settings.mcp.commandClients")} text={commandConfig} />}
-          <div className="mt-4 flex items-center gap-3">
-            <SecondaryButton onClick={() => apply({ token: newMcpToken() })}>{t("settings.mcp.regenerate")}</SecondaryButton>
-            <span className="text-[13px] text-muted">{t("settings.mcp.regenerateNote")}</span>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-[15px] font-semibold">{t("settings.mcp.connect")}</h3>
+            {commandConfig && (
+              <Segmented
+                label={t("settings.mcp.connect")}
+                value={transport}
+                options={[
+                  { value: "http", label: t("settings.mcp.http") },
+                  { value: "stdio", label: t("settings.mcp.stdio") },
+                ]}
+                onChange={setTransport}
+              />
+            )}
           </div>
+          {transport === "stdio" && commandConfig ? (
+            <>
+              <p className="mt-2 text-[13.5px] text-muted">{t("settings.mcp.stdioDescription")}</p>
+              <CodeBlock text={commandConfig} />
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-[13.5px] text-muted">{t("settings.mcp.httpDescription")}</p>
+              <CodeBlock text={httpConfig} />
+              <div className="mt-4 flex items-center gap-3">
+                <SecondaryButton onClick={() => apply({ token: newMcpToken() })}>{t("settings.mcp.regenerate")}</SecondaryButton>
+                <span className="text-[13px] text-muted">{t("settings.mcp.regenerateNote")}</span>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

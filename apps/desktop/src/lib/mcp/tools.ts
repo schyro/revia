@@ -377,15 +377,15 @@ function readTools(): Tool[] {
       run: async () => {
         const all = await pages();
         const databases = visible(all, false).filter((p) => p.kind === "database");
-        const result = [];
-        for (const database of databases) {
-          result.push(
-            await withDatabase(database.id, (_doc, properties, current) => ({
+        // In parallel: offline, each doc waits up to SYNC_WAIT_MS for the relay.
+        const result = await Promise.all(
+          databases.map((database) =>
+            withDatabase(database.id, (_doc, properties, current) => ({
               ...pageSummary(current, database),
               properties: properties.map(describeProperty),
             })),
-          );
-        }
+          ),
+        );
         return { databases: result };
       },
     },
