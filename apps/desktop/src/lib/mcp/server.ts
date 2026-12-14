@@ -21,8 +21,8 @@ export function installMcpServer(): void {
   void listen<{ id: number; body: string }>("mcp-request", async ({ payload }) => {
     let body: string;
     try {
-      const { allowWrites } = await invoke<{ allowWrites: boolean }>("mcp_status");
-      body = await handleMessage(payload.body, mcpTools({ allowWrites }), info);
+      const { allowWrites, allowRemoval } = await invoke<{ allowWrites: boolean; allowRemoval: boolean }>("mcp_status");
+      body = await handleMessage(payload.body, mcpTools({ allowWrites, allowRemoval }), info);
     } catch (error) {
       console.error("MCP request failed", error);
       body = JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error" } });

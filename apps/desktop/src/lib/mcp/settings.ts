@@ -6,13 +6,15 @@ export interface McpStatus {
   port: number;
   token: string;
   allowWrites: boolean;
+  /** With `allowWrites`: agents may also archive, trash and restore. */
+  allowRemoval: boolean;
   running: boolean;
   error: string | null;
   /** Path of the app executable, used by command (stdio) clients as `<executable> --mcp`. */
   executable: string | null;
 }
 
-export type McpPatch = Partial<Pick<McpStatus, "enabled" | "port" | "token" | "allowWrites">>;
+export type McpPatch = Partial<Pick<McpStatus, "enabled" | "port" | "token" | "allowWrites" | "allowRemoval">>;
 
 export function mcpStatus(): Promise<McpStatus> {
   return invoke<McpStatus>("mcp_status");

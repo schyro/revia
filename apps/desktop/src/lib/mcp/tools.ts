@@ -8,26 +8,39 @@ import {
   docName,
   hiddenTreeIds,
   inactiveTreeIds,
+  isTrashed,
   readPages,
   readProperties,
   readViews,
+  restoreFromArchive,
+  restoreFromTrash,
   setValue,
   sortOptions,
+  trashPage,
+  trashedTreeIds,
   updatePage,
   type PageMeta,
   type PropertyDefinition,
 } from "@revia/core";
 import type * as Y from "yjs";
 import { createRow, readViewRows, valueWriter, type Row } from "../database";
-import { acquireDoc, openSyncedDoc } from "../docs";
+import { acquireDoc, openSyncedDoc, waitForSync } from "../docs";
 import { useMembersStore } from "../members";
 import { searchPages } from "../search";
 import { activeTeamspace, currentUserId, useSession } from "../session";
 import { headlessEditor } from "../transfer/headless";
 import { writePageContent } from "../transfer/import";
 import { blocksToMarkdown, type Blocks } from "../transfer/serialize";
-import { ancestorsOf, isLocalWorkspace, whenWorkspaceReady, workspaceDoc } from "../workspace";
-import { addChecklistItems, readChecklist, setChecklistItem } from "./checklist";
+import { router } from "../../router";
+import {
+  ancestorsOf,
+  isLocalWorkspace,
+  whenWorkspaceOpened,
+  whenWorkspaceReady,
+  workspaceDoc,
+  workspaceProvider,
+} from "../workspace";
+import { addChecklistItems, deleteChecklistItem, readChecklist, setChecklistItem } from "./checklist";
 import { ToolError, type JsonSchema, type Tool } from "./protocol";
 import { findProperty, isDone, matchesCondition, toReadableValue, toStoredValue, type Person } from "./values";
 
@@ -38,6 +51,8 @@ export const MCP_ORIGIN = "mcp";
 const SYNC_WAIT_MS = 5000;
 const DEFAULT_ROW_LIMIT = 100;
 const MAX_MARKDOWN = 200_000;
+/** How long switch_teamspace waits for the app to open the other teamspace. */
+const SWITCH_TIMEOUT_MS = 15_000;
 
 // ---------------------------------------------------------------------------
 // Argument readers
@@ -192,24 +207,76 @@ async function fillNewPage(pageId: string, markdown: string): Promise<void> {
 // ---------------------------------------------------------------------------
 // Tools
 
+const LOCAL_NAME = "Local notes (this device only)";
+
+function teamspaceList() {
+  const { teamspaces, activeRepoId } = useSession.getState();
+  return [
+    { name: "local", fullName: LOCAL_NAME, active: activeRepoId === null },
+    ...teamspaces.map((t) => ({ name: t.fullName, fullName: t.fullName, active: t.repoId === activeRepoId })),
+  ];
+}
+
+async function describeWorkspace() {
+  await whenWorkspaceReady();
+  const team = activeTeamspace();
+  const user = useSession.getState().user;
+  return {
+    teamspace: isLocalWorkspace() ? LOCAL_NAME : (team?.fullName ?? "Unknown teamspace"),
+    user: user ? { id: String(user.id), login: user.login } : null,
+    people: people(),
+    teamspaces: teamspaceList(),
+  };
+}
+
+/** Finds a teamspace by full name ("owner/repo"), repo name, or "local". Null is the local workspace. */
+function findTeamspace(key: string): number | null {
+  const lower = key.trim().toLowerCase();
+  if (lower === "local" || lower === LOCAL_NAME.toLowerCase()) return null;
+  const { teamspaces } = useSession.getState();
+  const match =
+    teamspaces.find((t) => t.fullName.toLowerCase() === lower) ??
+    teamspaces.find((t) => t.fullName.split("/").pop()?.toLowerCase() === lower) ??
+    teamspaces.find((t) => String(t.repoId) === key.trim());
+  if (!match) {
+    throw new ToolError(`Unknown teamspace "${key}". Teamspaces: local, ${teamspaces.map((t) => t.fullName).join(", ") || "none"}.`);
+  }
+  return match.repoId;
+}
+
 function readTools(): Tool[] {
   return [
     {
+      name: "switch_teamspace",
+      description:
+        "Switches the Revia app to another teamspace (the window switches too, as with the teamspace picker); every other tool then works there. " +
+        'Use the names from get_workspace, or "local" for the notes kept on this device.',
+      inputSchema: schema({ teamspace: { type: "string" } }, ["teamspace"]),
+      annotations: { title: "Switch teamspace", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      run: async (args) => {
+        const repoId = findTeamspace(str(args, "teamspace"));
+        const session = useSession.getState();
+        if (session.activeRepoId !== repoId) {
+          void router.navigate({ to: "/", viewTransition: false });
+          session.setActive(repoId);
+        }
+        if (!(await whenWorkspaceOpened(repoId, SWITCH_TIMEOUT_MS))) {
+          throw new ToolError("Revia did not open that teamspace in time. Try again.");
+        }
+        await whenWorkspaceReady();
+        const provider = workspaceProvider();
+        if (provider) await waitForSync(provider, SYNC_WAIT_MS);
+        return describeWorkspace();
+      },
+    },
+    {
       name: "get_workspace",
       description:
-        "Describes the teamspace open in Revia: its name, the signed-in user, and the people that person values can name. Call this first.",
+        "Describes the teamspace open in Revia: its name, the signed-in user, the people that person values can name, " +
+        "and every teamspace on this device (switch with switch_teamspace). Call this first.",
       inputSchema: schema({}),
       annotations: { title: "Get workspace", readOnlyHint: true, openWorldHint: false },
-      run: async () => {
-        await whenWorkspaceReady();
-        const team = activeTeamspace();
-        const user = useSession.getState().user;
-        return {
-          teamspace: isLocalWorkspace() ? "Local notes (this device only)" : (team?.fullName ?? "Unknown teamspace"),
-          user: user ? { id: String(user.id), login: user.login } : null,
-          people: people(),
-        };
-      },
+      run: describeWorkspace,
     },
     {
       name: "list_pages",
@@ -219,10 +286,14 @@ function readTools(): Tool[] {
       inputSchema: schema({
         parentId: { type: "string", description: "Only list direct children of this page or folder." },
         includeArchived: { type: "boolean", description: "Include archived pages. Default false." },
+        inTrash: { type: "boolean", description: "List only what is in the Trash (pages and rows moved there), for restore_page." },
       }),
       annotations: { title: "List pages", readOnlyHint: true, openWorldHint: false },
       run: async (args) => {
         const all = await pages();
+        if (optBool(args, "inTrash")) {
+          return { trash: all.filter(isTrashed).map((page) => ({ ...pageSummary(all, page), deletedAt: new Date(page.deletedAt!).toISOString() })) };
+        }
         const parentId = optStr(args, "parentId");
         const list = visible(all, optBool(args, "includeArchived") ?? false).filter(
           (page) => !page.meeting && !isRow(all, page) && (parentId === null || page.parentId === parentId),
@@ -507,7 +578,77 @@ function writeTools(): Tool[] {
   ];
 }
 
-/** The tools offered; without write access only the read tools. */
-export function mcpTools(opts: { allowWrites: boolean }): Tool[] {
-  return opts.allowWrites ? [...readTools(), ...writeTools()] : readTools();
+function removeTools(): Tool[] {
+  const editWorkspace = (fn: () => void) => workspaceDoc.transact(fn, MCP_ORIGIN);
+  return [
+    {
+      name: "archive_page",
+      description: "Archives a page, folder, database or database row with everything inside it. It leaves the sidebar and views; restore_page brings it back.",
+      inputSchema: schema({ pageId: { type: "string" } }, ["pageId"]),
+      annotations: { title: "Archive", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      run: async (args) => {
+        const all = await pages();
+        const page = requirePage(all, str(args, "pageId"));
+        if (!page.archived) editWorkspace(() => updatePage(workspaceDoc, page.id, { archived: true }));
+        return { ...pageSummary(readPages(workspaceDoc), requirePage(readPages(workspaceDoc), page.id)), archived: true };
+      },
+    },
+    {
+      name: "move_to_trash",
+      description:
+        "Moves a page, folder, database or database row (with everything inside it) to the Trash. " +
+        "It can be restored with restore_page until the teamspace's Trash period ends; then it is deleted for good.",
+      inputSchema: schema({ pageId: { type: "string" } }, ["pageId"]),
+      annotations: { title: "Move to Trash", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      run: async (args) => {
+        const all = await pages();
+        const page = requirePage(all, str(args, "pageId"));
+        editWorkspace(() => trashPage(workspaceDoc, page.id, { by: currentUserId(), at: Date.now() }));
+        return { id: page.id, title: page.title || "Untitled", inTrash: true };
+      },
+    },
+    {
+      name: "restore_page",
+      description: "Takes a page out of the Trash or the Archive. Ids of trashed pages come from list_pages with inTrash.",
+      inputSchema: schema({ pageId: { type: "string" } }, ["pageId"]),
+      annotations: { title: "Restore", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      run: async (args) => {
+        const all = await pages();
+        const id = str(args, "pageId");
+        const page = all.find((p) => p.id === id);
+        if (!page) throw new ToolError(`No page with id "${id}".`);
+        if (isTrashed(page)) editWorkspace(() => restoreFromTrash(workspaceDoc, id));
+        else if (page.archived) editWorkspace(() => restoreFromArchive(workspaceDoc, id));
+        else if (trashedTreeIds(all).has(id)) throw new ToolError("This page is inside a trashed page; restore that one instead.");
+        const now = readPages(workspaceDoc);
+        const after = now.find((p) => p.id === id)!;
+        return { ...pageSummary(now, after), inTrash: isTrashed(after), archived: after.archived };
+      },
+    },
+    {
+      name: "delete_checklist_item",
+      description: "Removes a checklist item (and anything nested under it) from a page. Item ids come from get_page.",
+      inputSchema: schema({ pageId: { type: "string" }, itemId: { type: "string" } }, ["pageId", "itemId"]),
+      annotations: { title: "Delete checklist item", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      run: async (args) => {
+        const all = await pages();
+        const page = requirePage(all, str(args, "pageId"));
+        const { doc, release } = await openSyncedDoc(docName.page(page.id), SYNC_WAIT_MS);
+        try {
+          return { removed: deleteChecklistItem(doc.getXmlFragment("content"), str(args, "itemId"), MCP_ORIGIN) };
+        } finally {
+          release();
+        }
+      },
+    },
+  ];
+}
+
+/**
+ * The tools offered: reading always; creating and changing with `allowWrites`; archiving,
+ * trashing and restoring also need `allowRemoval`. Nothing deletes permanently.
+ */
+export function mcpTools(opts: { allowWrites: boolean; allowRemoval: boolean }): Tool[] {
+  if (!opts.allowWrites) return readTools();
+  return opts.allowRemoval ? [...readTools(), ...writeTools(), ...removeTools()] : [...readTools(), ...writeTools()];
 }

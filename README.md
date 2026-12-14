@@ -105,7 +105,7 @@ Revia can run a local [MCP](https://modelcontextprotocol.io) server, so AI agent
 - **HTTP** (`http://127.0.0.1:41730/mcp` with a bearer token) for clients that take a URL.
 - **Command** (`<path to Revia> --mcp`) for clients that launch a process. This bridge reads the token itself.
 
-Agents can list, search and read pages (as Markdown), read databases and query rows by property (for example `Status` is `To do` and `Assignee` is `me`). With **Allow changes** on, they can also create and update rows, check and add checklist items, and create pages. No tool deletes, moves or archives anything, and changes are recorded as yours. The server only answers while Revia is running, including in the tray. It only listens on this computer and refuses requests from web pages.
+Agents can list, search and read pages (as Markdown), read databases, query rows by property (for example `Status` is `To do` and `Assignee` is `me`) and switch the app to another teamspace. With **Allow changes** on, they can also create and update rows, check and add checklist items, and create pages. **Allow archiving and Trash** (off by default) also lets them archive, move to the Trash, restore, and remove checklist items. Nothing is ever deleted permanently, and changes are recorded as yours. The server only answers while Revia is running, including in the tray. It only listens on this computer and refuses requests from web pages.
 
 ## Teamspace images and storage
 

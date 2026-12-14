@@ -139,3 +139,18 @@ export function addChecklistItems(fragment: Y.XmlFragment, texts: readonly strin
   const current = new Map(after.map((item) => [item.id, item]));
   return ids.map((id) => current.get(id)).filter((item): item is ChecklistItem => item !== undefined);
 }
+
+/** Removes a checklist item and its nested blocks. Returns the removed item. */
+export function deleteChecklistItem(fragment: Y.XmlFragment, itemId: string, origin: unknown): ChecklistItem {
+  let found: { container: Y.XmlElement; depth: number } | null = null;
+  containers(fragment, 0, (container, depth) => {
+    if (!found && container.getAttribute("id") === itemId && contentNode(container)?.nodeName === CHECK) found = { container, depth };
+  });
+  if (!found) throw new ToolError(`No checklist item with id "${itemId}" on this page. Read the page again for current ids.`);
+  const { container, depth } = found as { container: Y.XmlElement; depth: number };
+  const content = contentNode(container)!;
+  const item = { id: itemId, text: text(content).trim(), checked: isChecked(content.getAttribute("checked")), depth };
+  const parent = container.parent as Y.XmlElement;
+  fragment.doc!.transact(() => parent.delete(parent.toArray().indexOf(container), 1), origin);
+  return item;
+}

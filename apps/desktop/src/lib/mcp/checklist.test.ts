@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksToYXmlFragment, yXmlFragmentToBlocks } from "@blocknote/core/yjs";
 import { headlessEditor, type HeadlessBlock } from "../transfer/headless";
-import { addChecklistItems, readChecklist, setChecklistItem } from "./checklist";
+import { addChecklistItems, deleteChecklistItem, readChecklist, setChecklistItem } from "./checklist";
 
 function page(markdown: string) {
   const doc = new Y.Doc();
@@ -59,5 +59,13 @@ describe("MCP checklist", () => {
     const added = addChecklistItems(fragment, ["first"], null, "mcp");
     expect(added).toHaveLength(1);
     expect(readChecklist(fragment)[0]).toMatchObject({ text: "first", checked: false });
+  });
+
+  test("deletes an item with its nested items", () => {
+    const fragment = page("- [ ] one\n- [ ] two\n  - [ ] nested\n- [ ] three\n");
+    const two = readChecklist(fragment)[1];
+    expect(deleteChecklistItem(fragment, two.id, "mcp").text).toBe("two");
+    expect(readChecklist(fragment).map((i) => i.text)).toEqual(["one", "three"]);
+    expect(() => deleteChecklistItem(fragment, two.id, "mcp")).toThrow(/No checklist item/);
   });
 });

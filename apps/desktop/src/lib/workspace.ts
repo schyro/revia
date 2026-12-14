@@ -16,6 +16,10 @@ let workspaceReady: Promise<void> = Promise.resolve();
 let unobserve: (() => void) | null = null;
 let localActive = true;
 
+/** Repo id of the workspace opened last (null: local), undefined before the first open. */
+let openedRepoId: number | null | undefined;
+const openedListeners = new Set<() => void>();
+
 let pages: PageMeta[] = [];
 const listeners = new Set<() => void>();
 
@@ -49,6 +53,25 @@ export function openWorkspace(repoId: number | null, sync: SyncTarget | null): v
       createPage(workspaceDoc, { title: translate("pages.gettingStarted"), icon: "👋", parentId: null, kind: "page", createdBy: currentUserId() });
     }
     publish();
+  });
+  openedRepoId = repoId;
+  openedListeners.forEach((listener) => listener());
+}
+
+/** Resolves once the workspace of `repoId` (null: local) is the open one, or false after `timeoutMs`. */
+export function whenWorkspaceOpened(repoId: number | null, timeoutMs: number): Promise<boolean> {
+  if (openedRepoId === repoId) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const done = (ok: boolean) => {
+      window.clearTimeout(timer);
+      openedListeners.delete(check);
+      resolve(ok);
+    };
+    const check = () => {
+      if (openedRepoId === repoId) done(true);
+    };
+    const timer = window.setTimeout(() => done(false), timeoutMs);
+    openedListeners.add(check);
   });
 }
 

@@ -134,6 +134,13 @@ export function McpSettings() {
                 onClick={() => apply({ allowWrites: !status.allowWrites })}
               />
             </SettingRow>
+            <SettingRow label={t("settings.mcp.allowRemoval")} description={t("settings.mcp.allowRemovalDescription")}>
+              <CheckBox
+                checked={status.allowWrites && status.allowRemoval}
+                label={t("settings.mcp.allowRemoval")}
+                onClick={status.allowWrites ? () => apply({ allowRemoval: !status.allowRemoval }) : undefined}
+              />
+            </SettingRow>
             <SettingRow label={t("settings.mcp.port")} description={t("settings.mcp.portDescription")}>
               <input
                 type="number"

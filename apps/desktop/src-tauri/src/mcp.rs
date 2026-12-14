@@ -44,6 +44,9 @@ pub struct McpConfig {
     /// Off: agents get only the read tools.
     #[serde(default = "default_allow_writes")]
     allow_writes: bool,
+    /// On (with `allow_writes`): agents may also archive, trash and restore.
+    #[serde(default)]
+    allow_removal: bool,
 }
 
 fn default_allow_writes() -> bool {
@@ -61,6 +64,7 @@ impl Default for McpConfig {
             port: DEFAULT_PORT,
             token: String::new(),
             allow_writes: true,
+            allow_removal: false,
         }
     }
 }
@@ -72,6 +76,7 @@ pub struct McpStatus {
     port: u16,
     token: String,
     allow_writes: bool,
+    allow_removal: bool,
     running: bool,
     /// Why the server is not running although enabled (for example, the port is taken).
     error: Option<String>,
@@ -320,6 +325,7 @@ fn status(app: &AppHandle, state: &McpState) -> Result<McpStatus, String> {
         port: config.port,
         token: config.token,
         allow_writes: config.allow_writes,
+        allow_removal: config.allow_removal,
         running: runtime.server.is_some(),
         error: runtime.error.clone(),
         executable: std::env::current_exe().ok().map(|p| p.display().to_string()),
@@ -341,6 +347,7 @@ pub fn mcp_update(
     port: Option<u16>,
     token: Option<String>,
     allow_writes: Option<bool>,
+    allow_removal: Option<bool>,
 ) -> Result<McpStatus, String> {
     let mut config = load_config(&app, &state)?;
     let restart = enabled.is_some() || port.is_some() || token.is_some();
@@ -362,8 +369,11 @@ pub fn mcp_update(
     if let Some(allow_writes) = allow_writes {
         config.allow_writes = allow_writes;
     }
+    if let Some(allow_removal) = allow_removal {
+        config.allow_removal = allow_removal;
+    }
     save_config(&app, &state, &config)?;
-    // Write access is read per request; only listener settings need a restart.
+    // Write and removal access are read per request; only listener settings need a restart.
     if restart {
         apply(&app, &state, &config);
     }
