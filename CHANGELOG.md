@@ -1,3 +1,22 @@
+# Revia v0.12.0
+
+## What's new
+
+- **Whiteboards.** Add a whiteboard from **+** next to Pages: a free canvas with sticky notes, shapes, text, connectors, a pen, images and frames. Connectors curve and stay attached to the shapes they join. A floating format bar sets fonts, colors, bold, links and bulleted, numbered or checklist text; right-click for more, and zoom with the mouse wheel. Export the board or a selection as PNG. Whiteboards live on this device for now and do not sync to teamspaces yet.
+- **Invite links.** Choose **Invite people…** in the teamspace menu to get a `revia://join` link. Clicking it opens Revia and joins the teamspace; it can also be pasted under **Join with invite link…**. The link holds no password: only people you add to the teamspace's repository on GitHub can open it.
+- **Getting started guide.** New devices get a guide page with a short checklist. Add it again any time from Settings → About.
+- **Keyboard navigation in boards and tables.** Move between cells and cards with the arrow keys, edit a cell, open a row or card, and move cards between columns. See Settings → Shortcuts.
+- **Page tree keys.** F2 renames, Delete moves the page to the Trash, the menu key opens its menu, and typing jumps to a page by its first letters.
+- **Tray and taskbar.** The tray menu can create a page and open search. The taskbar button shows the number of unread notifications and the progress of an update download.
+- **150 more page icons**, sorted into groups.
+
+## Changes
+
+- The window title shows the open page.
+- Pages show a loading skeleton when they take a moment to open, and empty boards, meetings and templates say what to do next.
+- AI agents connected through MCP are told when their list of tools changes, for example after you turn Allow changes on or off in Settings.
+- The whole sidebar scrolls as one, not just the page tree.
+
 # Revia v0.11.0
 
 ## What's new
