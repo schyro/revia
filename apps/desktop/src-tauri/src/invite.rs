@@ -42,9 +42,13 @@ fn queue(app: &AppHandle, links: impl IntoIterator<Item = String>) {
 pub fn init(app: &tauri::App) {
     app.manage(InviteState::default());
     let handle = app.handle().clone();
-    // Installers register the scheme; a dev build registers it for this executable.
+    // Installers register the scheme. A dev build registers it for its own executable only
+    // when REVIA_DEV_DEEP_LINK=1, since that takes `revia://` links away from an installed
+    // Revia until it is reinstalled.
     #[cfg(all(debug_assertions, any(windows, target_os = "linux")))]
-    let _ = app.deep_link().register_all();
+    if std::env::var_os("REVIA_DEV_DEEP_LINK").is_some_and(|value| value == "1") {
+        let _ = app.deep_link().register_all();
+    }
     if let Ok(Some(urls)) = app.deep_link().get_current() {
         queue(&handle, urls.into_iter().map(|url| url.to_string()));
     }

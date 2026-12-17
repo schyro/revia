@@ -13,6 +13,17 @@ use tauri::menu::{CheckMenuItem, MenuItem};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_window_state::StateFlags;
 
+/// The identifier in `tauri.conf.json`, used by release builds.
+#[cfg(not(debug_assertions))]
+pub(crate) const IDENTIFIER: &str = "io.github.schyro.revia";
+/// Debug builds (`tauri dev`) run as a separate app, "Revia Dev", so they start next to an
+/// installed Revia instead of handing over to it through the single-instance lock, and keep
+/// their own data dir, keychain entry, start-at-login entry and MCP port.
+#[cfg(debug_assertions)]
+pub(crate) const IDENTIFIER: &str = "io.github.schyro.revia.dev";
+#[cfg(debug_assertions)]
+const DEV_NAME: &str = "Revia Dev";
+
 /// Launch argument the autostart entry passes, so a login start stays in the tray.
 const HIDDEN_ARG: &str = "--hidden";
 
@@ -103,6 +114,9 @@ fn set_tray_labels(app: AppHandle, labels: TrayLabels) -> Result<(), String> {
 /// Sets the tray icon's hover text, for example with the unread inbox count.
 #[tauri::command]
 fn set_tray_tooltip(app: AppHandle, text: String) -> Result<(), String> {
+    // Tells the two tray icons apart while an installed Revia runs too.
+    #[cfg(debug_assertions)]
+    let text = text.replacen("Revia", DEV_NAME, 1);
     #[cfg(desktop)]
     if let Some(tray) = app.tray_by_id("main") {
         tray.set_tooltip(Some(text)).map_err(|error| error.to_string())?;
@@ -194,7 +208,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &items)?;
 
     let mut tray = TrayIconBuilder::with_id("main")
-        .tooltip("Revia")
+        .tooltip(app.package_info().name.clone())
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -245,6 +259,16 @@ pub fn run_mcp_bridge_if_requested() -> bool {
 pub fn run() {
     let system_locale = serde_json::to_string(&sys_locale::get_locale())
         .unwrap_or_else(|_| "null".to_owned());
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(debug_assertions)]
+    {
+        // Plugins and paths read these at runtime: the single-instance lock and the data
+        // dirs use the identifier, the start-at-login entry uses the name.
+        context.config_mut().identifier = IDENTIFIER.to_owned();
+        context.config_mut().product_name = Some(DEV_NAME.to_owned());
+        context.package_info_mut().name = DEV_NAME.to_owned();
+    }
     tauri::Builder::default()
         // Must be registered first. Two processes sharing revia.db could lose data
         // when one compacts, so a second launch focuses the running window instead.
@@ -324,6 +348,6 @@ pub fn run() {
             mcp::mcp_frontend_ready,
             mcp::mcp_respond
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

@@ -24,10 +24,15 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// Launch argument that runs the stdio bridge instead of the app.
 pub const BRIDGE_ARG: &str = "--mcp";
-/// Must match `identifier` in `tauri.conf.json`: the bridge finds `mcp.json` without Tauri.
-const IDENTIFIER: &str = "io.github.schyro.revia";
+/// The app's identifier: the bridge finds `mcp.json` without Tauri.
+use crate::IDENTIFIER;
 const CONFIG_FILE: &str = "mcp.json";
+/// Debug builds default to another port, so agents set up for an installed Revia never
+/// reach a dev build that happens to run alone.
+#[cfg(not(debug_assertions))]
 pub const DEFAULT_PORT: u16 = 41730;
+#[cfg(debug_assertions)]
+pub const DEFAULT_PORT: u16 = 41731;
 const PATH: &str = "/mcp";
 const MAX_BODY: u64 = 4 * 1024 * 1024;
 /// A tool may wait for a doc to sync from the relay; give up well after that.

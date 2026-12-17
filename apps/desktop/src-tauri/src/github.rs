@@ -20,7 +20,7 @@ use tokio::sync::watch;
 
 /// File in the app config dir that holds the chosen relay.
 const RELAY_FILE: &str = "relay.json";
-const KEYCHAIN_SERVICE: &str = "io.github.schyro.revia";
+const KEYCHAIN_SERVICE: &str = crate::IDENTIFIER;
 const KEYCHAIN_USER: &str = "github";
 const USER_AGENT: &str = "revia-desktop";
 const DEVICE_CODE_URL: &str = "https://github.com/login/device/code";
