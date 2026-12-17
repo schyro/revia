@@ -80,120 +80,125 @@ export function Sidebar() {
         </button>
       </div>
 
-      <nav className="flex flex-col gap-0.5 px-2">
-        {!hidden.includes("home") && (
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
-            activeProps={{ className: "bg-panel-2 !text-fg" }}
-            activeOptions={{ exact: true }}
-          >
-            <House className="size-4" />
-            {t("navigation.home")}
-          </Link>
-        )}
-        {!hidden.includes("search") && (
-          <button
-            type="button"
-            onClick={openQuickSwitcher}
-            className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13.5px] text-muted hover:bg-hover hover:text-fg"
-          >
-            <Search className="size-4" />
-            <span className="flex-1">{t("search.title")}</span>
-            <span className="text-[11px] text-faint">{quickSwitcherHint}</span>
-          </button>
-        )}
-        {!hidden.includes("meetings") && (
-          <Link
-            to="/meetings"
-            className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
-            activeProps={{ className: "bg-panel-2 !text-fg" }}
-          >
-            <CalendarDays className="size-4" />
-            {t("navigation.meetings")}
-          </Link>
-        )}
-        {!hidden.includes("inbox") && <InboxLink />}
-        {!hidden.includes("tasks") && <MyTasksLink />}
-      </nav>
+      {/* Everything between the teamspace switcher and the account row scrolls as one. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-full flex-col">
+          <nav className="flex flex-col gap-0.5 px-2">
+            {!hidden.includes("home") && (
+              <Link
+                to="/"
+                className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
+                activeProps={{ className: "bg-panel-2 !text-fg" }}
+                activeOptions={{ exact: true }}
+              >
+                <House className="size-4" />
+                {t("navigation.home")}
+              </Link>
+            )}
+            {!hidden.includes("search") && (
+              <button
+                type="button"
+                onClick={openQuickSwitcher}
+                className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-[13.5px] text-muted hover:bg-hover hover:text-fg"
+              >
+                <Search className="size-4" />
+                <span className="flex-1">{t("search.title")}</span>
+                <span className="text-[11px] text-faint">{quickSwitcherHint}</span>
+              </button>
+            )}
+            {!hidden.includes("meetings") && (
+              <Link
+                to="/meetings"
+                className="flex items-center gap-2.5 rounded-control px-2.5 py-1.5 text-[13.5px] text-muted hover:bg-hover hover:text-fg"
+                activeProps={{ className: "bg-panel-2 !text-fg" }}
+              >
+                <CalendarDays className="size-4" />
+                {t("navigation.meetings")}
+              </Link>
+            )}
+            {!hidden.includes("inbox") && <InboxLink />}
+            {!hidden.includes("tasks") && <MyTasksLink />}
+          </nav>
 
-      {!hidden.includes("favorites") && <FavoritesSection />}
+          {!hidden.includes("favorites") && <FavoritesSection />}
 
-      {!hidden.includes("pages") && <div className="mt-4 flex items-center justify-between pr-3 pb-1 pl-3">
-        <button
-          type="button"
-          aria-expanded={!pagesCollapsed}
-          onClick={() => toggleCollapsed("pages")}
-          className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
-        >
-          <ChevronRight data-open={!pagesCollapsed || undefined} className={`m-chevron size-3 ${pagesCollapsed ? "" : "rotate-90"}`} />
-          {t("navigation.pages")}
-        </button>
-        <Popover
-          placement="bottom-end"
-          trigger={(props) => (
+          {!hidden.includes("pages") && <div className="mt-4 flex items-center justify-between pr-3 pb-1 pl-3">
             <button
               type="button"
-              {...props}
-              title={t("common.new")}
-              aria-label={t("navigation.createWorkspaceItem")}
-              className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+              aria-expanded={!pagesCollapsed}
+              onClick={() => toggleCollapsed("pages")}
+              className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase hover:text-fg"
             >
-              <Plus className="size-4" />
+              <ChevronRight data-open={!pagesCollapsed || undefined} className={`m-chevron size-3 ${pagesCollapsed ? "" : "rotate-90"}`} />
+              {t("navigation.pages")}
             </button>
-          )}
-        >
-          {(close) => (
-            <>
-              {creationMenu(close)}
-              {templates.length > 0 && (
+            <Popover
+              placement="bottom-end"
+              trigger={(props) => (
+                <button
+                  type="button"
+                  {...props}
+                  title={t("common.new")}
+                  aria-label={t("navigation.createWorkspaceItem")}
+                  className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+                >
+                  <Plus className="size-4" />
+                </button>
+              )}
+            >
+              {(close) => (
                 <>
-                  <MenuSeparator />
-                  <MenuLabel>{t("templates.fromTemplate")}</MenuLabel>
-                  {templates.map((template) => (
-                    <MenuItem
-                      key={template.id}
-                      onClick={() => {
-                        close();
-                        newFromTemplate(template.id);
-                      }}
-                    >
-                      {hasOwnIcon(template) ? (
-                        <PageIcon page={template} size={14} />
-                      ) : (
-                        <LayoutTemplate className="size-3.5 text-muted" />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">{template.title || t("common.untitled")}</span>
-                    </MenuItem>
-                  ))}
+                  {creationMenu(close)}
+                  {templates.length > 0 && (
+                    <>
+                      <MenuSeparator />
+                      <MenuLabel>{t("templates.fromTemplate")}</MenuLabel>
+                      {templates.map((template) => (
+                        <MenuItem
+                          key={template.id}
+                          onClick={() => {
+                            close();
+                            newFromTemplate(template.id);
+                          }}
+                        >
+                          {hasOwnIcon(template) ? (
+                            <PageIcon page={template} size={14} />
+                          ) : (
+                            <LayoutTemplate className="size-3.5 text-muted" />
+                          )}
+                          <span className="min-w-0 flex-1 truncate">{template.title || t("common.untitled")}</span>
+                        </MenuItem>
+                      ))}
+                    </>
+                  )}
                 </>
               )}
-            </>
-          )}
-        </Popover>
-      </div>}
+            </Popover>
+          </div>}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {!hidden.includes("pages") && (
-          <Collapse open={!pagesCollapsed}>
-            <PageTree />
-          </Collapse>
-        )}
-        {!hidden.includes("templates") && <TemplatesSection templates={templates} />}
+          <div className="flex-1 px-2 pb-3">
+            {!hidden.includes("pages") && (
+              <Collapse open={!pagesCollapsed}>
+                <PageTree />
+              </Collapse>
+            )}
+            {!hidden.includes("templates") && <TemplatesSection templates={templates} />}
+          </div>
+
+          {(!hidden.includes("archive") || !hidden.includes("trash") || !hidden.includes("changelog")) && (
+            <nav className="flex flex-col gap-0.5 border-t border-line px-2 py-1.5">
+              {!hidden.includes("archive") && <FooterLink to="/archive" label={t("navigation.archive")} icon={<Archive className="size-4" />} />}
+              {!hidden.includes("trash") && <FooterLink to="/trash" label={t("navigation.trash")} icon={<Trash2 className="size-4" />} />}
+              {!hidden.includes("changelog") && (
+                <button type="button" onClick={openChangelog} className="flex items-center gap-2.5 rounded-control px-2.5 py-1 text-left text-[13px] text-muted hover:bg-hover hover:text-fg">
+                  <History className="size-4" />
+                  {t("navigation.changelog")}
+                </button>
+              )}
+            </nav>
+          )}
+        </div>
       </div>
-
-      {(!hidden.includes("archive") || !hidden.includes("trash") || !hidden.includes("changelog")) && (
-        <nav className="flex flex-col gap-0.5 border-t border-line px-2 py-1.5">
-          {!hidden.includes("archive") && <FooterLink to="/archive" label={t("navigation.archive")} icon={<Archive className="size-4" />} />}
-          {!hidden.includes("trash") && <FooterLink to="/trash" label={t("navigation.trash")} icon={<Trash2 className="size-4" />} />}
-          {!hidden.includes("changelog") && (
-            <button type="button" onClick={openChangelog} className="flex items-center gap-2.5 rounded-control px-2.5 py-1 text-left text-[13px] text-muted hover:bg-hover hover:text-fg">
-              <History className="size-4" />
-              {t("navigation.changelog")}
-            </button>
-          )}
-        </nav>
-      )}
 
       <div className="flex flex-col gap-2 border-t border-line p-3">
         <UpdateBanner />
@@ -302,7 +307,7 @@ function FavoritesSection() {
         </button>
       </div>
       <Collapse open={expanded}>
-        <Tree label={t("navigation.favorites")} className="mt-1 flex max-h-[30vh] flex-col gap-px overflow-y-auto">
+        <Tree label={t("navigation.favorites")} className="mt-1 flex flex-col gap-px">
           {favorites.map((page) => (
             <FavoriteRow key={page.id} page={page} />
           ))}
