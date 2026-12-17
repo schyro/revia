@@ -49,6 +49,21 @@ const GROUPS: { titleKey: MessageKey; shortcuts: Shortcut[] }[] = [
     ],
   },
   {
+    titleKey: "shortcuts.group.databases",
+    shortcuts: [
+      { actionKey: "shortcuts.moveCursor", keys: [["↑"], ["↓"], ["←"], ["→"]] },
+      { actionKey: "shortcuts.nextCell", keys: [["Tab"], [SHIFT, "Tab"]] },
+      { actionKey: "shortcuts.editCell", keys: [["Enter"]] },
+      { actionKey: "shortcuts.leaveCell", keys: [["Esc"]] },
+      { actionKey: "shortcuts.selectRow", keys: [["Space"]] },
+      { actionKey: "shortcuts.openRow", keys: [[MOD, "Enter"]] },
+      { actionKey: "shortcuts.openCard", keys: [["Enter"]] },
+      { actionKey: "shortcuts.moveCard", keys: [[MOD, SHIFT, "←"], [MOD, SHIFT, "→"]] },
+      { actionKey: "shortcuts.reorderCard", keys: [[MOD, SHIFT, "↑"], [MOD, SHIFT, "↓"]] },
+      { actionKey: "shortcuts.openMenu", keys: [[SHIFT, "F10"], ["≣"]] },
+    ],
+  },
+  {
     titleKey: "shortcuts.group.editor",
     shortcuts: [
       { actionKey: "shortcuts.insertBlock", keys: [["/"]] },

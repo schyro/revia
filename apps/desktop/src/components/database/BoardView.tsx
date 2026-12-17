@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import type * as Y from "yjs";
 import {
   closestCenter,
@@ -51,6 +51,11 @@ import { OptionEditMenu } from "./OptionEditMenu";
 import { useTranslation } from "../../lib/i18n";
 
 const NONE = "__none";
+const isMac = /mac/i.test(navigator.platform);
+
+/** The focusable part of a card (the drag handle that also opens it). */
+const cardActivator = (board: HTMLElement | null, rowId: string) =>
+  board?.querySelector<HTMLElement>(`[data-board-card="${window.CSS.escape(rowId)}"] [data-card-activator]`) ?? null;
 const columnKey = (optionId: string) => `col:${optionId}`;
 
 type Column = { key: string; option: SelectOption | undefined; name: string; color: string; rows: Row[] };
@@ -123,6 +128,15 @@ export function BoardView({
   // Use the page padding for first-column avatars without widening the gaps.
   const leftEdgePadding = syncTarget() ? "-ml-8 pl-8" : "";
   useCardSlides(boardRef, rows.some((r) => r.page.id === activeId) ? activeId : null);
+  // The one card in the Tab order (roving tab stop), and a card to focus after it moved.
+  const [focusedCard, setFocusedCard] = useState<string | null>(null);
+  const pendingFocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = pendingFocus.current;
+    if (!id) return;
+    pendingFocus.current = null;
+    cardActivator(boardRef.current, id)?.focus();
+  });
   const groupBy = properties.find((p) => p.id === view.groupBy && isOptionType(p.type) && p.type !== "multiSelect");
 
   if (!groupBy) {
@@ -235,6 +249,83 @@ export function BoardView({
     );
   };
 
+  const tabbableCard = rows.some((r) => r.page.id === focusedCard)
+    ? focusedCard
+    : (columns.find((c) => c.rows.length > 0)?.rows[0]?.page.id ?? null);
+
+  /**
+   * Arrow keys move between cards (left and right to the nearest card of the next column
+   * that has any); Ctrl+Shift+arrows (Cmd on macOS) move the card to the neighbouring
+   * column, or up and down within its column. Returns whether the key was used.
+   */
+  const onCardKey = (event: KeyboardEvent<HTMLElement>, rowId: string): boolean => {
+    const columnIndex = columns.findIndex((c) => c.rows.some((r) => r.page.id === rowId));
+    const column = columns[columnIndex];
+    if (!column) return false;
+    const index = column.rows.findIndex((r) => r.page.id === rowId);
+    const focus = (row: Row | undefined) => {
+      if (!row) return;
+      const node = cardActivator(boardRef.current, row.page.id);
+      node?.focus();
+      node?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+
+    if ((isMac ? event.metaKey : event.ctrlKey) && event.shiftKey && !event.altKey) {
+      if (step !== 0) {
+        const to = columns[columnIndex + step];
+        if (!to) return true;
+        const at = Math.min(index, to.rows.length);
+        pendingFocus.current = rowId;
+        undoableRows(databaseId, doc, () =>
+          moveRow(doc, rowId, {
+            afterId: to.rows[at - 1]?.page.id ?? null,
+            beforeId: to.rows[at]?.page.id ?? null,
+            values: { [groupBy.id]: to.option?.id },
+          }),
+        );
+        return true;
+      }
+      const delta = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+      // Sorted views order cards by their values, so there is no place to move them to.
+      if (delta === 0 || view.sorts.length > 0) return delta !== 0;
+      const at = index + delta;
+      if (at < 0 || at >= column.rows.length) return true;
+      const others = column.rows.filter((r) => r.page.id !== rowId);
+      pendingFocus.current = rowId;
+      undoableRows(databaseId, doc, () =>
+        moveRow(doc, rowId, { afterId: others[at - 1]?.page.id ?? null, beforeId: others[at]?.page.id ?? null }),
+      );
+      return true;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
+
+    switch (event.key) {
+      case "ArrowUp":
+        focus(column.rows[index - 1]);
+        return true;
+      case "ArrowDown":
+        focus(column.rows[index + 1]);
+        return true;
+      case "Home":
+        focus(column.rows[0]);
+        return true;
+      case "End":
+        focus(column.rows[column.rows.length - 1]);
+        return true;
+      case "ArrowLeft":
+      case "ArrowRight":
+        for (let i = columnIndex + step; i >= 0 && i < columns.length; i += step) {
+          const next = columns[i]!.rows;
+          if (next.length === 0) continue;
+          focus(next[Math.min(index, next.length - 1)]);
+          break;
+        }
+        return true;
+    }
+    return false;
+  };
+
   const addCard = (column: Column) => {
     const last = column.rows[column.rows.length - 1];
     const id = markCreated(
@@ -281,6 +372,9 @@ export function BoardView({
                       cardStyle={cardStyle}
                       tint={column.option?.color}
                       onOpen={onOpen}
+                      tabbable={row.page.id === tabbableCard}
+                      onFocusCard={() => setFocusedCard(row.page.id)}
+                      onNavKey={(event) => onCardKey(event, row.page.id)}
                     />
                   ))}
                 </SortableContext>
@@ -575,6 +669,9 @@ function SortableCard({
   cardStyle,
   tint,
   onOpen,
+  tabbable,
+  onFocusCard,
+  onNavKey,
 }: {
   databaseId: string;
   doc: Y.Doc;
@@ -584,11 +681,39 @@ function SortableCard({
   cardStyle: BoardCardStyle;
   tint?: string;
   onOpen: (id: string) => void;
+  /** Whether the card is the board's Tab stop. */
+  tabbable: boolean;
+  onFocusCard: () => void;
+  /** Arrow key navigation and moves; returns whether the key was used. */
+  onNavKey: (event: KeyboardEvent<HTMLElement>) => boolean;
 }) {
   const [renaming, setRenaming] = useState(false);
   const menuHandle = useRef<PopoverHandle>(null);
   const t = useTranslation();
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const activatorRef = useRef<HTMLDivElement | null>(null);
+  // A rename started from the keyboard gives focus back to the card when it ends.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (renaming || !refocus.current) return;
+    refocus.current = false;
+    activatorRef.current?.focus();
+  }, [renaming]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (renaming || event.target !== event.currentTarget || event.nativeEvent.isComposing) return;
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+    if ((event.key === "F10" && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) || (event.key === "ContextMenu" && plain)) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      menuHandle.current?.openAt(rect.right - 8, rect.top + 8);
+    } else if ((event.key === "Enter" || event.key === " ") && plain) {
+      onOpen(row.page.id);
+    } else if (event.key === "F2" && plain) {
+      refocus.current = true;
+      setRenaming(true);
+    } else if (!onNavKey(event)) return;
+    event.preventDefault();
+  };
   useGrowIn(row.page.id, cardRef);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.page.id,
@@ -621,8 +746,17 @@ function SortableCard({
       {/* The menu stays outside this element: it renders in a portal, and React bubbles its
           events through the component tree, which would start a drag or open the peek. */}
       <div
-        ref={setActivatorNodeRef}
+        ref={(node) => {
+          setActivatorNodeRef(node);
+          activatorRef.current = node;
+        }}
         {...(renaming ? {} : { ...attributes, ...listeners })}
+        tabIndex={tabbable ? 0 : -1}
+        aria-label={row.page.title || t("common.untitled")}
+        data-card-activator
+        onFocus={onFocusCard}
+        onKeyDown={onKeyDown}
+        className="rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
         data-peek-opener
         onClick={() => {
           if (!renaming) onOpen(row.page.id);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type Ref } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type Ref } from "react";
 import type * as Y from "yjs";
 import { Archive, ArrowUpRight, Copy, Ellipsis, PanelRight, Plus, Trash2, Type } from "lucide-react";
 import {
@@ -67,7 +67,7 @@ export function TableView({
   return (
     <div ref={containerRef}>
       <div className="overflow-x-auto rounded-card border border-line bg-panel/60">
-        <div className="min-w-max" role="table">
+        <div className="min-w-max" role="grid" aria-label={t("database.table.title")} onKeyDown={(event) => onGridKey(event, onOpen)}>
           <div role="row" className="grid border-b border-line text-[12.5px] text-muted" style={{ gridTemplateColumns: columns }}>
             <div role="columnheader" className="grid place-items-center">
               <SelectBox
@@ -182,6 +182,105 @@ function useSelectionShortcuts(
   }, [active, containerRef]);
 }
 
+/** Every body cell is a stop of the cell cursor; the controls inside it are its editors. */
+const cellProps = { "data-cell": true, tabIndex: -1 } as const;
+const cellFocus = "outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset";
+
+const isMac = /mac/i.test(navigator.platform);
+
+/**
+ * The table's cell cursor (an ARIA grid). On a cell: arrows, Home and End (with Ctrl, the
+ * first or last row) move it; Tab and Shift+Tab move right and left, wrapping to the next
+ * row; Enter edits the cell (focuses its text field, or presses its button); Ctrl+Enter
+ * opens the row; Space selects the row; Shift+F10 or the menu key opens the row menu.
+ * In an editor, Enter (in a text field) and Escape go back to the cell, and Tab moves on.
+ */
+function onGridKey(event: ReactKeyboardEvent<HTMLElement>, onOpen: (rowId: string) => void) {
+  if (event.nativeEvent.isComposing) return;
+  const target = event.target as HTMLElement;
+  const grid = event.currentTarget;
+  const cell = target.closest<HTMLElement>("[data-cell]");
+  const row = cell?.closest<HTMLElement>("[data-grid-row]");
+  if (!cell || !row || !grid.contains(row)) return;
+  const rows = [...grid.querySelectorAll<HTMLElement>("[data-grid-row]")];
+  const cellsOf = (r: HTMLElement) => [...r.querySelectorAll<HTMLElement>(":scope > [data-cell]")];
+  const r = rows.indexOf(row);
+  const c = cellsOf(row).indexOf(cell);
+  const onCell = target === cell;
+  const textField = target.matches("input, textarea, [contenteditable='true']");
+  const mod = isMac ? event.metaKey : event.ctrlKey;
+  const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+
+  const done = () => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const go = (rowIndex: number, cellIndex: number) => {
+    const nextRow = rows[Math.max(0, Math.min(rows.length - 1, rowIndex))];
+    if (!nextRow) return;
+    const cells = cellsOf(nextRow);
+    const next = cells[Math.max(0, Math.min(cells.length - 1, cellIndex))];
+    next?.focus();
+    next?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    done();
+  };
+
+  if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    const cells = cellsOf(row);
+    if (event.shiftKey) {
+      if (c > 0) go(r, c - 1);
+      else if (r > 0) go(r - 1, Infinity);
+    } else if (c < cells.length - 1) go(r, c + 1);
+    else if (r < rows.length - 1) go(r + 1, 0);
+    // Past the last or first cell, Tab leaves the table as usual.
+    return;
+  }
+
+  if (!onCell) {
+    if ((event.key === "Escape" && plain) || (event.key === "Enter" && plain && textField)) {
+      cell.focus();
+      done();
+      return;
+    }
+    // Buttons and check boxes have no use for arrows, so the cursor keeps moving from them.
+    if (textField) return;
+  }
+
+  switch (event.key) {
+    case "ArrowUp":
+      return go(r - 1, c);
+    case "ArrowDown":
+      return go(r + 1, c);
+    case "ArrowLeft":
+      return go(r, c - 1);
+    case "ArrowRight":
+      return go(r, c + 1);
+    case "Home":
+      return go(mod ? 0 : r, 0);
+    case "End":
+      return go(mod ? rows.length - 1 : r, Infinity);
+  }
+  if (!onCell) return;
+
+  if (event.key === "Enter" && mod && !event.altKey && !event.shiftKey) {
+    onOpen(row.dataset.gridRow!);
+    done();
+  } else if (event.key === "Enter" && plain) {
+    const editor = cell.querySelector<HTMLElement>("input, textarea, button, [role='checkbox']");
+    if (editor instanceof HTMLInputElement) {
+      editor.focus();
+      editor.select();
+    } else editor?.click();
+    done();
+  } else if (event.key === " " && plain) {
+    row.querySelector<HTMLElement>(":scope > [data-cell] [role='checkbox']")?.click();
+    done();
+  } else if ((event.key === "F10" && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) || (event.key === "ContextMenu" && plain)) {
+    row.querySelector<HTMLElement>("[data-row-menu]")?.click();
+    done();
+  }
+}
+
 function TableRow({
   databaseId,
   doc,
@@ -213,6 +312,7 @@ function TableRow({
       ref={rowRef}
       data-motion-item={row.page.id}
       role="row"
+      data-grid-row={row.page.id}
       aria-selected={selected}
       className={`group grid border-b border-line ${selected ? "bg-accent/10" : "hover:bg-hover/50"}`}
       style={{ gridTemplateColumns: columns }}
@@ -222,10 +322,10 @@ function TableRow({
         openMenu(event);
       }}
     >
-      <div role="cell" className="grid place-items-center">
+      <div role="gridcell" {...cellProps} className={`grid place-items-center ${cellFocus}`}>
         <SelectBox label={t("database.selection.selectNamed", { name: row.page.title || t("common.untitled") })} checked={selected} onClick={onSelect} />
       </div>
-      <div role="cell" className="flex items-center gap-1 px-1.5 py-1">
+      <div role="gridcell" {...cellProps} className={`flex items-center gap-1 px-1.5 py-1 ${cellFocus}`}>
         <PageIcon page={row.page} size={16} fallback={false} className="ml-1" />
         <input
           data-app-undo
@@ -249,11 +349,11 @@ function TableRow({
         </button>
       </div>
       {shown.map((property) => (
-        <div key={property.id} role="cell" className="flex items-center border-l border-line px-1.5 py-0.5">
+        <div key={property.id} role="gridcell" {...cellProps} className={`flex items-center border-l border-line px-1.5 py-0.5 ${cellFocus}`}>
           <ValueEditor doc={doc} property={property} rowId={row.page.id} raw={row.values[property.id]} />
         </div>
       ))}
-      <div className="grid place-items-center border-l border-line">
+      <div role="gridcell" {...cellProps} className={`grid place-items-center border-l border-line ${cellFocus}`}>
         <RowMenu handleRef={menuHandle} databaseId={databaseId} doc={doc} row={row} onOpen={onOpen} />
       </div>
     </div>
@@ -293,6 +393,7 @@ function RowMenu({
           {...triggerProps}
           // Keeps an open row peek from closing before the menu is used.
           data-peek-opener
+          data-row-menu
           title={t("database.row.actions")}
           aria-label={t("common.actionsFor", { name: row.page.title || t("common.untitled") })}
           className={`grid size-6 place-items-center rounded-md text-muted group-hover:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
