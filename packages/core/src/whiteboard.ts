@@ -55,6 +55,9 @@ export const WhiteboardElement = z.looseObject({
   /** Element a line or arrow end is attached to; its position then follows that element. */
   startId: z.string().optional().catch(undefined),
   endId: z.string().optional().catch(undefined),
+  /** Side an attached end leaves its element from; missing: the side facing the other end. */
+  startSide: z.enum(["n", "e", "s", "w"]).optional().catch(undefined),
+  endSide: z.enum(["n", "e", "s", "w"]).optional().catch(undefined),
   startHead: z.enum(["none", "arrow"]).optional().catch(undefined),
   endHead: z.enum(["none", "arrow"]).optional().catch(undefined),
   /** Image reference (`revia-local-image:<id>` on this device); never the bytes. */
@@ -269,44 +272,78 @@ const center = (box: Box): Vec => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 
 /** Gap between an attached connector end and the outline of its element. */
 export const CONNECTOR_GAP = 6;
 
+export type Side = "n" | "e" | "s" | "w";
+export const SIDE_DIRS: Readonly<Record<Side, Vec>> = { n: { x: 0, y: -1 }, e: { x: 1, y: 0 }, s: { x: 0, y: 1 }, w: { x: -1, y: 0 } };
+
+/** The side of `box` that faces `toward`, judged relative to the box's proportions. */
+export function sideToward(box: Box, toward: Vec): Side {
+  const b = normalizeBox(box);
+  const c = center(b);
+  const dx = (toward.x - c.x) / Math.max(b.w / 2, 1e-6);
+  const dy = (toward.y - c.y) / Math.max(b.h / 2, 1e-6);
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "e" : "w";
+  return dy >= 0 ? "s" : "n";
+}
+
+/** The middle of a side of `box`, pushed out by `gap`. It lies on the outline of rectangles, ellipses and diamonds alike. */
+export function sidePoint(box: Box, side: Side, gap = CONNECTOR_GAP): Vec {
+  const b = normalizeBox(box);
+  const c = center(b);
+  const d = SIDE_DIRS[side];
+  return { x: c.x + d.x * (b.w / 2 + gap), y: c.y + d.y * (b.h / 2 + gap) };
+}
+
 /**
- * Where the ray from the center of `target` toward `toward` leaves its outline, pushed
- * out by `gap`. Uses the real outline for ellipses and diamonds.
+ * A connector as a cubic Bezier curve. An attached end sits in the middle of one side of
+ * its element and leaves it at a right angle; the curve then bends toward the other end.
+ * A connector with no attached end is straight.
  */
-export function outlinePoint(target: Pick<WhiteboardElement, "type" | "x" | "y" | "w" | "h">, toward: Vec, gap = CONNECTOR_GAP): Vec {
-  const box = normalizeBox(target);
-  const c = center(box);
-  const dx = toward.x - c.x;
-  const dy = toward.y - c.y;
-  const length = Math.hypot(dx, dy);
-  if (length < 1e-6) return c;
-  const hw = Math.max(box.w / 2, 1e-6);
-  const hh = Math.max(box.h / 2, 1e-6);
-  let s: number;
-  if (target.type === "ellipse") s = 1 / Math.hypot(dx / hw, dy / hh);
-  else if (target.type === "diamond") s = 1 / (Math.abs(dx) / hw + Math.abs(dy) / hh);
-  else s = Math.min(Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity);
-  return { x: c.x + dx * s + (dx / length) * gap, y: c.y + dy * s + (dy / length) * gap };
+export type ConnectorPath = { start: Vec; c1: Vec; c2: Vec; end: Vec };
+
+export function connectorPath(el: WhiteboardElement, byId: ReadonlyMap<string, WhiteboardElement>): ConnectorPath {
+  const startTarget = el.startId ? byId.get(el.startId) : undefined;
+  const endTarget = el.endId ? byId.get(el.endId) : undefined;
+  const startBox = startTarget ? normalizeBox(startTarget) : null;
+  const endBox = endTarget ? normalizeBox(endTarget) : null;
+  // Where each end aims when choosing a side: the other element's center, or the free end.
+  const startAim = startBox ? center(startBox) : storedEnd(el, 0);
+  const endAim = endBox ? center(endBox) : storedEnd(el, 1);
+  const startSide = startBox ? (el.startSide ?? sideToward(startBox, endAim)) : null;
+  const start = startBox && startSide ? sidePoint(startBox, startSide) : startAim;
+  // The end faces where the curve comes from: the start point once it is fixed on a side.
+  const endSide = endBox ? (el.endSide ?? sideToward(endBox, startSide ? start : startAim)) : null;
+  const end = endBox && endSide ? sidePoint(endBox, endSide) : endAim;
+  const reach = Math.min(Math.max(Math.hypot(end.x - start.x, end.y - start.y) * 0.45, 24), 180);
+  const out = (p: Vec, side: Side | null): Vec => (side ? { x: p.x + SIDE_DIRS[side].x * reach, y: p.y + SIDE_DIRS[side].y * reach } : p);
+  return { start, c1: out(start, startSide), c2: out(end, endSide), end };
 }
 
 /** Absolute end points of a line or arrow; attached ends follow their element. */
 export function connectorEnds(el: WhiteboardElement, byId: ReadonlyMap<string, WhiteboardElement>): { start: Vec; end: Vec } {
-  const startTarget = el.startId ? byId.get(el.startId) : undefined;
-  const endTarget = el.endId ? byId.get(el.endId) : undefined;
-  const startAnchor = startTarget ? center(normalizeBox(startTarget)) : storedEnd(el, 0);
-  const endAnchor = endTarget ? center(normalizeBox(endTarget)) : storedEnd(el, 1);
-  return {
-    start: startTarget ? outlinePoint(startTarget, endAnchor) : startAnchor,
-    end: endTarget ? outlinePoint(endTarget, startAnchor) : endAnchor,
-  };
+  const { start, end } = connectorPath(el, byId);
+  return { start, end };
+}
+
+/** Points along a connector's curve, from start to end. */
+export function connectorSamples(el: WhiteboardElement, byId: ReadonlyMap<string, WhiteboardElement>, steps = 24): Vec[] {
+  const { start, c1, c2, end } = connectorPath(el, byId);
+  if (c1.x === start.x && c1.y === start.y && c2.x === end.x && c2.y === end.y) return [start, end];
+  const points: Vec[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = 1 - t;
+    const a = u * u * u;
+    const b = 3 * u * u * t;
+    const c = 3 * u * t * t;
+    const d = t * t * t;
+    points.push({ x: a * start.x + b * c1.x + c * c2.x + d * end.x, y: a * start.y + b * c1.y + c * c2.y + d * end.y });
+  }
+  return points;
 }
 
 /** Axis-aligned bounds of an element as drawn (without stroke width). */
 export function elementBounds(el: WhiteboardElement, byId: ReadonlyMap<string, WhiteboardElement>): Box {
-  if (isConnector(el)) {
-    const { start, end } = connectorEnds(el, byId);
-    return normalizeBox({ x: start.x, y: start.y, w: end.x - start.x, h: end.y - start.y });
-  }
+  if (isConnector(el)) return unionBoxes(connectorSamples(el, byId).map((p) => ({ ...p, w: 0, h: 0 })))!;
   if (el.type === "draw") {
     if (el.points.length === 0) return { x: el.x, y: el.y, w: 0, h: 0 };
     let minX = Infinity;
@@ -367,8 +404,9 @@ export const FRAME_LABEL_HEIGHT = 22;
 export function hitTest(el: WhiteboardElement, p: Vec, tolerance: number, byId: ReadonlyMap<string, WhiteboardElement>): boolean {
   const tol = tolerance + el.strokeWidth / 2;
   if (isConnector(el)) {
-    const { start, end } = connectorEnds(el, byId);
-    return distanceToSegment(p, start, end) <= tol;
+    const pts = connectorSamples(el, byId);
+    for (let i = 1; i < pts.length; i++) if (distanceToSegment(p, pts[i - 1]!, pts[i]!) <= tol) return true;
+    return false;
   }
   if (el.type === "draw") {
     const pts = el.points.map(([x, y]) => ({ x: el.x + x, y: el.y + y }));

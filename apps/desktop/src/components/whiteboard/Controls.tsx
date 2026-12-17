@@ -31,6 +31,8 @@ import {
   TextAlignCenter,
   TextAlignEnd,
   List,
+  ListChecks,
+  ListOrdered,
   Link2,
   Lock,
   LockOpen,
@@ -46,6 +48,7 @@ import { isConnector, whiteboardColors, type WhiteboardElement, type WhiteboardF
 import { useTranslation, type MessageKey } from "../../lib/i18n";
 import { MenuItem, Popover } from "../ui/Popover";
 import { FONT_STACKS, HUES, STICKY_PAPER, stickyPaper } from "./render";
+import { listKind, type ListKind } from "./lists";
 
 export type Tool = "select" | "hand" | "sticky" | "text" | "rect" | "ellipse" | "diamond" | "arrow" | "line" | "draw" | "eraser" | "frame" | "image";
 
@@ -194,31 +197,18 @@ export type StyleChange = Partial<{
   align: "left" | "center" | "right";
   textColor: string;
   highlight: string;
-  bullets: boolean;
+  list: ListKind | null;
   startHead: "none" | "arrow";
   endHead: "none" | "arrow";
   link: string;
   locked: boolean;
 }>;
 
-/** True when every non-empty line starts with a bullet. */
-export function hasBullets(text: string): boolean {
-  const lines = text.split("\n").filter((line) => line.trim() !== "");
-  return lines.length > 0 && lines.every((line) => line.startsWith(BULLET));
-}
-
-export const BULLET = "• ";
-
-/** Adds or removes a bullet on every non-empty line. */
-export function setBullets(text: string, on: boolean): string {
-  return text
-    .split("\n")
-    .map((line) => {
-      if (!on) return line.startsWith(BULLET) ? line.slice(BULLET.length) : line;
-      return line.trim() === "" || line.startsWith(BULLET) ? line : BULLET + line;
-    })
-    .join("\n");
-}
+const LISTS: { kind: ListKind; label: MessageKey; Icon: typeof List }[] = [
+  { kind: "bullet", label: "whiteboard.style.list.bullet", Icon: List },
+  { kind: "number", label: "whiteboard.style.list.number", Icon: ListOrdered },
+  { kind: "check", label: "whiteboard.style.list.check", Icon: ListChecks },
+];
 
 /** Only web and mail links open from a board. Returns the normalized link, or null. */
 export function normalizeLink(raw: string): string | null {
@@ -332,6 +322,8 @@ export function ContextToolbar({
   };
   const align = texted ? (texted.align ?? (isShape(texted.type) ? "center" : "left")) : "left";
   const AlignIcon = align === "center" ? TextAlignCenter : align === "right" ? TextAlignEnd : TextAlignStart;
+  const currentList = texted ? listKind(texted.text) : null;
+  const ListIcon = LISTS.find((item) => item.kind === currentList)?.Icon ?? List;
   const endHead = connector ? (connector.endHead ?? (connector.type === "arrow" ? "arrow" : "none")) : "none";
   const startHead = connector?.startHead ?? "none";
 
@@ -487,9 +479,42 @@ export function ContextToolbar({
               >
                 <AlignIcon className="size-4" />
               </BarButton>
-              <BarButton label={t("whiteboard.style.bullets")} active={hasBullets(texted.text)} onClick={() => onChange({ bullets: !hasBullets(texted.text) })}>
-                <List className="size-4" />
-              </BarButton>
+              <Popover
+                placement="bottom"
+                initialFocus={-1}
+                returnFocus={false}
+                trigger={(props, open) => (
+                  <button
+                    {...props}
+                    onMouseDown={keepFocus}
+                    type="button"
+                    title={t("whiteboard.style.list")}
+                    aria-label={t("whiteboard.style.list")}
+                    aria-pressed={currentList !== null}
+                    className={`${iconButton} ${currentList ? "bg-accent/15 text-accent hover:bg-accent/20 hover:text-accent" : open ? "bg-hover text-fg" : ""}`}
+                  >
+                    <ListIcon className="size-4" />
+                  </button>
+                )}
+              >
+                {(close) => (
+                  // Keeps the focus in the text that is being edited.
+                  <div onMouseDown={keepFocus}>
+                    {LISTS.map(({ kind, label, Icon }) => (
+                      <MenuItem
+                        key={kind}
+                        active={currentList === kind}
+                        onClick={() => {
+                          onChange({ list: currentList === kind ? null : kind });
+                          close();
+                        }}
+                      >
+                        <Icon className="size-4 text-muted" /> {t(label)}
+                      </MenuItem>
+                    ))}
+                  </div>
+                )}
+              </Popover>
               {divider}
               <BarPopover
                 label={t("whiteboard.style.textColor")}

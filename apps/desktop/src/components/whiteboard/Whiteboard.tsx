@@ -31,6 +31,7 @@ import { useTranslation, type MessageKey } from "../../lib/i18n";
 import { ArrowDownToLine, ArrowUpToLine, BoxSelect, Circle, Copy, Diamond, Frame, ImagePlus, Lock, LockOpen, Maximize, Square, StickyNote, Trash2, Type } from "lucide-react";
 import { ImageCache, renderPng, storeImage } from "./assets";
 import {
+  checkboxAt,
   contentBounds,
   drawElements,
   drawGrid,
@@ -49,13 +50,12 @@ import {
   type BoardTheme,
   type Viewport,
 } from "./render";
+import { nextPrefix, prefixLength, renumber, setList, toggleCheck, type ListKind } from "./lists";
 import {
-  BULLET,
   ContextToolbar,
   ExportButton,
   hasStyledText,
   normalizeLink,
-  setBullets,
   Toolbar,
   ZoomControls,
   type BoardStyle,
@@ -247,6 +247,8 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
   const barRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<PopoverHandle>(null);
   const editorRef = useRef<EditorApi>(null);
+  /** Text in the open editor, ahead of the doc, so the selection box can follow it. */
+  const liveTextRef = useRef<string | null>(null);
   const imageAtRef = useRef<Vec | null>(null);
   const [menu, setMenu] = useState<{ at: Vec; id: string | null } | null>(null);
 
@@ -264,6 +266,14 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
   }, []);
 
   // Rendering -----------------------------------------------------------------------------
+
+  /** Bounds as shown: a free text being edited is sized to its live text (or the placeholder). */
+  const shownBounds = (el: WhiteboardElement, byId: ReadonlyMap<string, WhiteboardElement>): Box => {
+    const live = liveTextRef.current;
+    if (el.type !== "text" || el.id !== editingRef.current?.id || live === null) return elementBounds(el, byId);
+    const size = measureText({ ...el, text: live || t("whiteboard.typeHere") }, themeRef.current);
+    return { x: el.x, y: el.y, ...size };
+  };
 
   /** Elements as shown: the doc's with in-progress changes and the draft applied. */
   const displayed = useCallback((): WhiteboardElement[] => {
@@ -318,9 +328,11 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     ctx.fillStyle = theme.panel;
     ctx.lineWidth = 1;
     const selected = list.filter((el) => selectionRef.current.has(el.id));
-    for (const el of selected) {
-      if (isConnector(el)) continue;
-      const b = toScreen(elementBounds(el, byId));
+    const editingId = editingRef.current?.id;
+    // The element being written is framed like a selected one, new or not.
+    for (const el of list) {
+      if (isConnector(el) || !(selectionRef.current.has(el.id) || el.id === editingId)) continue;
+      const b = toScreen(shownBounds(el, byId));
       ctx.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
     }
     for (const el of list) {
@@ -353,7 +365,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           ctx.fill();
           ctx.stroke();
         }
-      } else {
+      } else if (!editingRef.current) {
         for (const handle of handlesFor(el)) {
           const p = handlePoint(toScreen(elementBounds(el, byId)), handle);
           ctx.beginPath();
@@ -396,7 +408,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
   }, [displayed, images, t]);
 
   /** Floats the formatting toolbar above what it formats (below it near the top edge). */
-  const placeToolbar = (list: WhiteboardElement[], byId: Map<string, WhiteboardElement>, toScreen: (b: Box) => Box, width: number, height: number) => {
+  const placeToolbar = (list: WhiteboardElement[], byId: ReadonlyMap<string, WhiteboardElement>, toScreen: (b: Box) => Box, width: number, height: number) => {
     const bar = barRef.current;
     if (!bar) return;
     const editingId = editingRef.current?.id;
@@ -406,7 +418,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       bar.style.visibility = "hidden";
       return;
     }
-    const b = toScreen(unionBoxes(targets.map((el) => elementBounds(el, byId)))!);
+    const b = toScreen(unionBoxes(targets.map((el) => shownBounds(el, byId)))!);
     const w = bar.offsetWidth;
     const h = bar.offsetHeight;
     const gap = DOT_GAP + 18;
@@ -652,11 +664,20 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     [setSelection],
   );
 
+  const onEditorInput = useCallback(
+    (text: string) => {
+      liveTextRef.current = text;
+      requestDraw();
+    },
+    [requestDraw],
+  );
+
   const finishEditing = useCallback(
     (text: string) => {
       const current = editingRef.current;
       if (!current) return;
       editingRef.current = null;
+      liveTextRef.current = null;
       setEditing(null);
       // The text area goes away; keep keyboard shortcuts working on the board. Finished
       // from the keyboard, the text area still has focus: take it over at once. Finished by
@@ -790,9 +811,9 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         if (change.fontFamily !== undefined) next.fontFamily = change.fontFamily;
         return next;
       });
-      // Bullets change the text, which the open editor owns until it is done.
-      if (change.bullets !== undefined && editorRef.current) {
-        editorRef.current.setBullets(change.bullets);
+      // Lists change the text, which the open editor owns until it is done.
+      if (change.list !== undefined && editorRef.current) {
+        editorRef.current.setList(change.list);
         return;
       }
       patchSelection((el) => {
@@ -813,7 +834,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
             if (el.type === "text") patch.color = change.textColor;
             else patch.textColor = change.textColor;
           }
-          if (change.bullets !== undefined) patch.text = setBullets(el.text, change.bullets);
+          if (change.list !== undefined) patch.text = setList(el.text, change.list);
         }
         if (isConnector(el)) {
           if (change.startHead !== undefined) patch.startHead = change.startHead;
@@ -953,6 +974,15 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         }
         const hit = elementAt(p);
         if (hit) {
+          // A press on a checklist box toggles it instead of starting a drag.
+          if (!event.shiftKey && !hit.locked && hasStyledText(hit.type)) {
+            const line = checkboxAt(hit, themeRef.current, p.x, p.y);
+            if (line !== null) {
+              setSelection(new Set([hit.id]));
+              commit(() => updateElements(doc, [{ id: hit.id, text: toggleCheck(hit.text, line) }]));
+              return;
+            }
+          }
           let next = selectionRef.current;
           if (event.shiftKey) {
             next = new Set(next);
@@ -1104,6 +1134,8 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
             {
               ...connectorPoints(start, end),
               [gesture.which === "start" ? "startId" : "endId"]: target?.id,
+              // A re-attached end picks the side facing the other end again.
+              [gesture.which === "start" ? "startSide" : "endSide"]: undefined,
             },
           ],
         ]);
@@ -1122,6 +1154,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           type: "arrow",
           ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, p),
           startId: from.id,
+          startSide: gesture.side,
           endId: target?.id,
           color: s.color,
           strokeWidth: s.strokeWidth,
@@ -1330,14 +1363,14 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     if (target) {
       const tb = normalizeBox(target);
       const [id] = commit(() =>
-        addElements(doc, [{ ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, { x: tb.x + tb.w / 2, y: tb.y + tb.h / 2 }), startId: from.id, endId: target.id }]),
+        addElements(doc, [{ ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, { x: tb.x + tb.w / 2, y: tb.y + tb.h / 2 }), startId: from.id, startSide: gesture.side, endId: target.id }]),
       );
       setSelection(new Set([id!]));
       return;
     }
     if (!COPYABLE.has(from.type)) {
       if (!gesture.moved) return;
-      const [id] = commit(() => addElements(doc, [{ ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, p), startId: from.id }]));
+      const [id] = commit(() => addElements(doc, [{ ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, p), startId: from.id, startSide: gesture.side }]));
       setSelection(new Set([id!]));
       return;
     }
@@ -1349,7 +1382,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     commit(() =>
       addElements(doc, [
         { ...fields, id: copyId, text: "", x: center.x - box.w / 2, y: center.y - box.h / 2, w: box.w, h: box.h },
-        { ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, center), startId: from.id, endId: copyId },
+        { ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, center), startId: from.id, startSide: gesture.side, endId: copyId },
       ]),
     );
     const copy = elementsRef.current.find((el) => el.id === copyId);
@@ -1696,6 +1729,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           view={view}
           theme={themeRef.current}
           onDone={finishEditing}
+          onInput={onEditorInput}
           placeholder={t("whiteboard.typeHere")}
         />
       )}
@@ -1975,7 +2009,7 @@ function resizePatch(el: WhiteboardElement, box: Box, handle: Handle, p: Vec, sh
 }
 
 /** What the board can do to the open text editor. */
-type EditorApi = { setBullets: (on: boolean) => void };
+type EditorApi = { setList: (kind: ListKind | null) => void };
 
 /** Text area over an element while its text is edited, matched to how the board draws it. */
 function TextEditor({
@@ -1983,6 +2017,7 @@ function TextEditor({
   view,
   theme,
   onDone,
+  onInput,
   placeholder,
   apiRef,
 }: {
@@ -1990,6 +2025,8 @@ function TextEditor({
   view: Viewport;
   theme: BoardTheme;
   onDone: (text: string) => void;
+  /** Called with the text whenever it changes, before it is saved. */
+  onInput: (text: string) => void;
   placeholder: string;
   apiRef: Ref<EditorApi>;
 }) {
@@ -2003,7 +2040,7 @@ function TextEditor({
     onDone(ref.current?.value ?? value);
   };
 
-  useImperativeHandle(apiRef, () => ({ setBullets: (on) => setValue((current) => setBullets(current, on)) }), []);
+  useImperativeHandle(apiRef, () => ({ setList: (kind) => setValue((current) => setList(current, kind)) }), []);
 
   useEffect(() => {
     const area = ref.current;
@@ -2012,29 +2049,37 @@ function TextEditor({
     area.select();
   }, []);
 
+  useLayoutEffect(() => onInput(value), [onInput, value]);
+
   useLayoutEffect(() => {
     if (caret.current === null) return;
     ref.current?.setSelectionRange(caret.current, caret.current);
     caret.current = null;
   }, [value]);
 
-  /** Enter on a bulleted line starts the next bullet; on an empty bullet it ends the list. */
-  const continueBullets = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  /** Replaces the text, keeping numbers sequential and the caret at `pos` of the unrenumbered text. */
+  const update = (text: string, pos: number) => {
+    caret.current = renumber(text.slice(0, pos)).length;
+    setValue(renumber(text));
+  };
+
+  /** Enter on a list line starts the next item; on an empty item it ends the list. */
+  const continueList = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const area = event.currentTarget;
     const pos = area.selectionStart;
     if (pos !== area.selectionEnd) return;
     const text = area.value;
     const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
-    if (!text.startsWith(BULLET, lineStart)) return;
-    event.preventDefault();
     const lineEnd = text.indexOf("\n", pos);
     const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
-    if (line.trim() === BULLET.trim()) {
-      caret.current = lineStart;
-      setValue(text.slice(0, lineStart) + text.slice(lineStart + line.length));
+    const prefix = nextPrefix(line);
+    const own = prefixLength(line);
+    if (!prefix || pos < lineStart + own) return;
+    event.preventDefault();
+    if (line.trim() === line.slice(0, own).trim()) {
+      update(text.slice(0, lineStart) + text.slice(lineStart + line.length), lineStart);
     } else {
-      caret.current = pos + 1 + BULLET.length;
-      setValue(`${text.slice(0, pos)}\n${BULLET}${text.slice(pos)}`);
+      update(`${text.slice(0, pos)}\n${prefix}${text.slice(pos)}`, pos + 1 + prefix.length);
     }
   };
 
@@ -2101,7 +2146,13 @@ function TextEditor({
       value={value}
       spellCheck={false}
       placeholder={placeholder}
-      onChange={(event) => setValue(event.target.value)}
+      onChange={(event) => {
+        const area = event.target;
+        const next = renumber(area.value);
+        // Renumbering can change the length of the text before the caret; keep the caret in place.
+        if (next !== area.value) update(area.value, area.selectionStart);
+        else setValue(next);
+      }}
       onBlur={finish}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -2110,7 +2161,7 @@ function TextEditor({
           finish();
           return;
         }
-        if (event.key === "Enter" && !event.shiftKey) continueBullets(event);
+        if (event.key === "Enter" && !event.shiftKey) continueList(event);
       }}
       style={style}
       className="z-10 placeholder:text-faint/70"

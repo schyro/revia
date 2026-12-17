@@ -8,7 +8,9 @@ import {
   deleteElements,
   elementBounds,
   hitTest,
-  outlinePoint,
+  connectorPath,
+  sidePoint,
+  sideToward,
   readElements,
   reorderElements,
   updateElements,
@@ -142,13 +144,27 @@ describe("whiteboard geometry", () => {
     ...fields,
   });
 
-  it("finds outline points of rectangles, ellipses and diamonds", () => {
-    expect(outlinePoint(el({ type: "rect" }), { x: 300, y: 50 }, 0)).toEqual({ x: 100, y: 50 });
-    const e = outlinePoint(el({ type: "ellipse" }), { x: 300, y: 300 }, 0);
-    expect(Math.hypot(e.x - 50, e.y - 50)).toBeCloseTo(50);
-    const d = outlinePoint(el({ type: "diamond" }), { x: 300, y: 300 }, 0);
-    expect(d.x).toBeCloseTo(75);
-    expect(d.y).toBeCloseTo(75);
+  it("attaches connector ends to the middle of the facing side", () => {
+    const box = { x: 0, y: 0, w: 100, h: 50 };
+    expect(sideToward(box, { x: 300, y: 40 })).toBe("e");
+    expect(sideToward(box, { x: 60, y: -300 })).toBe("n");
+    expect(sidePoint(box, "w", 0)).toEqual({ x: 0, y: 25 });
+    expect(sidePoint(box, "s", 6)).toEqual({ x: 50, y: 56 });
+  });
+
+  it("curves attached connectors out of their sides and keeps free ones straight", () => {
+    const a = el({ id: "a", type: "rect" });
+    const b = el({ id: "b", type: "rect", x: 300, y: 200 });
+    const byId = new Map([[a.id, a], [b.id, b]]);
+    const arrow = el({ id: "c", type: "arrow", startId: "a", endId: "b" });
+    const path = connectorPath(arrow, byId);
+    expect(path.start).toEqual({ x: 106, y: 50 });
+    expect(path.c1.y).toBe(path.start.y);
+    expect(path.c1.x).toBeGreaterThan(path.start.x);
+    // A fixed side wins over the facing one.
+    expect(connectorPath({ ...arrow, startSide: "s" }, byId).start).toEqual({ x: 50, y: 106 });
+    const free = connectorPath(el({ type: "line", x: 0, y: 0, points: [[0, 0], [40, 30]] }), byId);
+    expect(free).toEqual({ start: { x: 0, y: 0 }, c1: { x: 0, y: 0 }, c2: { x: 40, y: 30 }, end: { x: 40, y: 30 } });
   });
 
   it("hits unfilled shapes on the outline only", () => {

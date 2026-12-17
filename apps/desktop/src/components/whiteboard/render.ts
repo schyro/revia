@@ -1,4 +1,4 @@
-import { connectorEnds, elementBounds, FRAME_LABEL_HEIGHT, isConnector, normalizeBox, type Box, type Vec, type WhiteboardElement } from "@revia/core";
+import { connectorPath, elementBounds, FRAME_LABEL_HEIGHT, isConnector, normalizeBox, type Box, type Vec, type WhiteboardElement } from "@revia/core";
 
 /** Theme values read from the app's CSS variables, so the board follows the active theme. */
 export type BoardTheme = {
@@ -138,6 +138,37 @@ export function layoutText(el: WhiteboardElement, theme: BoardTheme, text = el.t
   return { x: b.x + (b.w - w) / 2, y: b.y + (b.h - h) / 2, w, h, lines, font, align };
 }
 
+/**
+ * The index of the text line whose checklist box (☐ or ☑) is at board point (x, y), or null.
+ * Only the first laid-out line of a paragraph carries a box; wrapped lines do not.
+ */
+export function checkboxAt(el: WhiteboardElement, theme: BoardTheme, x: number, y: number): number | null {
+  if (!el.text.includes("☐") && !el.text.includes("☑")) return null;
+  const layout = layoutText(el, theme);
+  const step = el.fontSize * LINE_HEIGHT;
+  const row = Math.floor((y - layout.y) / step);
+  if (row < 0 || row >= layout.lines.length) return null;
+  // Map the laid-out row back to its paragraph: a paragraph takes as many rows as it wraps into.
+  const paragraphs = el.text.split("\n");
+  let rowOfParagraph = 0;
+  for (let index = 0; index < paragraphs.length; index++) {
+    const paragraph = paragraphs[index]!;
+    const rows = el.type === "text" ? 1 : wrapText(paragraph, layout.font, layout.w).length;
+    if (row >= rowOfParagraph + rows) {
+      rowOfParagraph += rows;
+      continue;
+    }
+    if (row !== rowOfParagraph || !/^[☐☑] /.test(paragraph)) return null;
+    const ctx = measurer();
+    ctx.font = layout.font;
+    const lineWidth = ctx.measureText(layout.lines[row] ?? "").width;
+    const left = layout.align === "center" ? layout.x + (layout.w - lineWidth) / 2 : layout.align === "right" ? layout.x + layout.w - lineWidth : layout.x;
+    const glyph = ctx.measureText(paragraph[0]!).width;
+    return x >= left - 3 && x <= left + glyph + 3 ? index : null;
+  }
+  return null;
+}
+
 /** Draws laid-out text with alignment, highlight and decorations. */
 function drawText(ctx: CanvasRenderingContext2D, el: WhiteboardElement, layout: TextLayout, theme: BoardTheme) {
   const step = el.fontSize * LINE_HEIGHT;
@@ -266,16 +297,28 @@ function shapePath(ctx: CanvasRenderingContext2D, el: WhiteboardElement) {
 }
 
 
-function arrowHead(ctx: CanvasRenderingContext2D, from: Vec, to: Vec, width: number) {
+/**
+ * A filled arrowhead at `to`, pointing along the curve's last direction (`from` is the
+ * nearest distinct control point). `span` caps it on very short connectors.
+ */
+function arrowHead(ctx: CanvasRenderingContext2D, from: Vec, to: Vec, width: number, span: number) {
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
-  const length = Math.min(10 + width * 3, Math.hypot(to.x - from.x, to.y - from.y) * 0.6);
+  const length = Math.min(8 + width * 3, span * 0.6);
+  const spread = 0.42;
   ctx.beginPath();
-  for (const side of [-1, 1]) {
-    ctx.moveTo(to.x, to.y);
-    ctx.lineTo(to.x - length * Math.cos(angle + side * 0.45), to.y - length * Math.sin(angle + side * 0.45));
-  }
+  ctx.moveTo(to.x, to.y);
+  ctx.lineTo(to.x - length * Math.cos(angle - spread), to.y - length * Math.sin(angle - spread));
+  ctx.lineTo(to.x - length * Math.cos(angle + spread), to.y - length * Math.sin(angle + spread));
+  ctx.closePath();
   ctx.setLineDash([]);
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.fill();
   ctx.stroke();
+}
+
+/** The first of `points` that differs from `p`, or `p` itself. */
+function awayFrom(p: Vec, points: Vec[]): Vec {
+  return points.find((q) => Math.hypot(q.x - p.x, q.y - p.y) > 0.5) ?? p;
 }
 
 function smoothPath(ctx: CanvasRenderingContext2D, points: Vec[]) {
@@ -348,18 +391,19 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: WhiteboardElement
     }
     case "line":
     case "arrow": {
-      const { start, end } = connectorEnds(el, env.byId);
+      const { start, c1, c2, end } = connectorPath(el, env.byId);
+      const endHead = (el.endHead ?? (el.type === "arrow" ? "arrow" : "none")) === "arrow";
+      const startHead = (el.startHead ?? "none") === "arrow";
+      const span = Math.hypot(end.x - start.x, end.y - start.y);
       ctx.strokeStyle = strokeColor(el.color, theme);
       ctx.lineWidth = el.strokeWidth;
       dash(ctx, el);
       ctx.beginPath();
       ctx.moveTo(start.x, start.y);
-      ctx.lineTo(end.x, end.y);
+      ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y);
       ctx.stroke();
-      const endHead = el.endHead ?? (el.type === "arrow" ? "arrow" : "none");
-      const startHead = el.startHead ?? "none";
-      if (endHead === "arrow") arrowHead(ctx, start, end, el.strokeWidth);
-      if (startHead === "arrow") arrowHead(ctx, end, start, el.strokeWidth);
+      if (endHead) arrowHead(ctx, awayFrom(end, [c2, c1, start]), end, el.strokeWidth, span);
+      if (startHead) arrowHead(ctx, awayFrom(start, [c1, c2, end]), start, el.strokeWidth, span);
       break;
     }
     case "draw": {
