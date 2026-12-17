@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2 } from "lucide-react";
 import { authCancel, authErrorText, authStart, authWait, relayConnect, type DeviceCode, type RelayConfig } from "../lib/auth-api";
 import { loadRelay, loadUser, useSession } from "../lib/session";
+import { parseInvite, useInvites } from "../lib/invite";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 import { useTranslation } from "../lib/i18n";
 import { Trans } from "./ui/Trans";
@@ -16,7 +17,18 @@ const RELAY_PLACEHOLDER = "https://revia-relay.example.workers.dev";
  * opens GitHub, waits for approval). The device flow starts only after the
  * confirmation.
  */
-export function SignInDialog({ open, onClose, onSignedIn }: { open: boolean; onClose: () => void; onSignedIn?: () => void }) {
+export function SignInDialog({
+  open,
+  onClose,
+  onSignedIn,
+  relay: givenRelay,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSignedIn?: () => void;
+  /** A relay already connected (from an invite): start at the confirmation step. */
+  relay?: RelayConfig | null;
+}) {
   const t = useTranslation();
   const setUser = useSession((s) => s.setUser);
   const setRelay = useSession((s) => s.setRelay);
@@ -42,7 +54,8 @@ export function SignInDialog({ open, onClose, onSignedIn }: { open: boolean; onC
     setStep("relay");
     setUrl(saved?.url ?? (import.meta.env.DEV ? "http://localhost:8787" : ""));
     setConnecting(false);
-    setChosenRelay(null);
+    setChosenRelay(givenRelay ?? null);
+    if (givenRelay) setStep("confirm");
     setCode(null);
     setError(null);
     setCopied(false);
@@ -52,6 +65,7 @@ export function SignInDialog({ open, onClose, onSignedIn }: { open: boolean; onC
       // render one frame in the device step, which would start the flow unconfirmed.
       setStep("relay");
     };
+    // The relay is read when the dialog opens; a later change must not restart it.
   }, [open]);
 
   useEffect(() => {
@@ -80,6 +94,13 @@ export function SignInDialog({ open, onClose, onSignedIn }: { open: boolean; onC
   }, [open, step, setUser]);
 
   const connect = () => {
+    // A pasted invite link carries the relay and the teamspace: hand it to the invite flow.
+    const invite = parseInvite(url);
+    if (invite) {
+      useInvites.getState().open(invite);
+      onClose();
+      return;
+    }
     const id = run.current;
     setConnecting(true);
     setError(null);

@@ -17,6 +17,7 @@ import { openWorkspace, usePages, useWorkspaceReady, workspaceDoc, workspaceProv
 import { MoveLocalNotesPrompt } from "./MoveLocalNotesDialog";
 import { AppSettings } from "./settings/AppSettings";
 import { ChangelogDialog } from "./ChangelogDialog";
+import { JoinInviteDialog } from "./InviteDialogs";
 import { PanelLeftOpen } from "lucide-react";
 import { isSidebarToggleKey, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { Sidebar } from "./Sidebar";
@@ -75,6 +76,7 @@ export function AppLayout() {
       {/* Outside the workspace, so signing in or out from it keeps the settings state. */}
       <AppSettings />
       <ChangelogDialog />
+      <JoinInviteDialog />
     </>
   );
 }

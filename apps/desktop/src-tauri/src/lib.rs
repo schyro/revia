@@ -1,5 +1,6 @@
 mod export;
 mod github;
+mod invite;
 mod mcp;
 mod search;
 mod store;
@@ -128,6 +129,8 @@ pub fn run() {
         // Must be registered first. Two processes sharing revia.db could lose data
         // when one compacts, so a second launch focuses the running window instead.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        // After single-instance: a second launch with a `revia://` link reaches this one.
+        .plugin(tauri_plugin_deep_link::init())
         .append_invoke_initialization_script(format!(
             "\nwindow.__REVIA_SYSTEM_LOCALE__ = {system_locale};"
         ))
@@ -161,6 +164,7 @@ pub fn run() {
                 build_tray(app)?;
             }
             store::init(app)?;
+            invite::init(app);
             mcp::init(app);
             // The frontend shows the window through `app_ready` after its first paint.
             let handle = app.handle().clone();
@@ -192,6 +196,7 @@ pub fn run() {
             github::relay_connect,
             github::relay_ticket,
             export::save_file,
+            invite::invite_take,
             mcp::mcp_status,
             mcp::mcp_update,
             mcp::mcp_frontend_ready,

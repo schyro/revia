@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, FileUp, HardDrive, Plus, Settings, Upload, Users } from "lucide-react";
+import { ChevronsUpDown, FileUp, HardDrive, Link, Plus, Settings, Upload, UserPlus, Users } from "lucide-react";
 import { activeTeamspace, useSession } from "../lib/session";
 import logo from "../assets/logo.svg";
 import { AddTeamspaceDialog } from "./AddTeamspaceDialog";
+import { InvitePeopleDialog, JoinWithLinkDialog } from "./InviteDialogs";
 import { MoveLocalNotesDialog } from "./MoveLocalNotesDialog";
 import { openAppSettings } from "./settings/AppSettings";
 import { SignInDialog } from "./SignInDialog";
@@ -16,11 +17,12 @@ export function TeamspaceSwitcher() {
   const t = useTranslation();
   const navigate = useNavigate();
   const user = useSession((s) => s.user);
+  const relay = useSession((s) => s.relay);
   const teamspaces = useSession((s) => s.teamspaces);
   const activeRepoId = useSession((s) => s.activeRepoId);
   const setActive = useSession((s) => s.setActive);
   const addTeamspace = useSession((s) => s.addTeamspace);
-  const [dialog, setDialog] = useState<"signin" | "add" | "move" | null>(null);
+  const [dialog, setDialog] = useState<"signin" | "add" | "move" | "invite" | "join" | null>(null);
   const current = activeTeamspace();
   const importPicker = useImportPicker();
 
@@ -80,6 +82,24 @@ export function TeamspaceSwitcher() {
             >
               <Plus className="size-3.5 text-muted" /> {t("workspace.addTeamspace.menu")}
             </MenuItem>
+            <MenuItem
+              onClick={() => {
+                close();
+                setDialog("join");
+              }}
+            >
+              <Link className="size-3.5 text-muted" /> {t("invite.join.menu")}
+            </MenuItem>
+            {current && relay && (
+              <MenuItem
+                onClick={() => {
+                  close();
+                  setDialog("invite");
+                }}
+              >
+                <UserPlus className="size-3.5 text-muted" /> {t("invite.people.menu")}
+              </MenuItem>
+            )}
             {teamspaces.length > 0 && (
               <MenuItem
                 onClick={() => {
@@ -121,6 +141,8 @@ export function TeamspaceSwitcher() {
         }}
       />
       <MoveLocalNotesDialog open={dialog === "move"} onClose={() => setDialog(null)} />
+      <InvitePeopleDialog open={dialog === "invite"} onClose={() => setDialog(null)} />
+      <JoinWithLinkDialog open={dialog === "join"} onClose={() => setDialog(null)} />
       {importPicker.element}
     </>
   );

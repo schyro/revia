@@ -1,18 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, ExternalLink, Loader2, Lock } from "lucide-react";
-import { authErrorText, githubGet } from "../lib/auth-api";
+import { authErrorText, listAppRepos, type AppRepo } from "../lib/auth-api";
 import { devMode, useSession, type Teamspace } from "../lib/session";
 import { Dialog, SecondaryButton } from "./ui/Dialog";
 import { useTranslation } from "../lib/i18n";
-
-type Repo = { id: number; full_name: string; private: boolean };
 
 /** Lists repos the Revia GitHub App is installed on and adds one as a teamspace. */
 export function AddTeamspaceDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (t: Teamspace) => void }) {
   const t = useTranslation();
   const teamspaces = useSession((s) => s.teamspaces);
   const appSlug = useSession((s) => s.relay?.appSlug ?? null);
-  const [repos, setRepos] = useState<Repo[] | null>(null);
+  const [repos, setRepos] = useState<AppRepo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -20,13 +18,7 @@ export function AddTeamspaceDialog({ open, onClose, onAdded }: { open: boolean; 
     let active = true;
     setRepos(null);
     setError(null);
-    (async () => {
-      const { installations } = await githubGet<{ installations: { id: number }[] }>("/user/installations");
-      const lists = await Promise.all(
-        installations.map((i) => githubGet<{ repositories: Repo[] }>(`/user/installations/${i.id}/repositories?per_page=100`)),
-      );
-      return lists.flatMap((l) => l.repositories);
-    })()
+    listAppRepos()
       .then((all) => active && setRepos(all))
       .catch((e: unknown) => active && setError(String(e)));
     return () => {

@@ -1,10 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import * as Y from "yjs";
-import { createPage, docName, observePages, readPages, type PageMeta } from "@revia/core";
+import { docName, observePages, readPages, type PageMeta } from "@revia/core";
 import { setSignalWorkspace } from "./change-signal";
 import { acquireDoc, resetDocs, type DocHandle, type SyncTarget } from "./docs";
 import { currentUserId } from "./session";
-import { translate } from "./i18n";
+import { addGettingStartedPage } from "./getting-started";
 
 /** Workspace doc used before sign-in, kept on this device only. */
 export const LOCAL_WORKSPACE = docName.workspace("default");
@@ -47,10 +47,12 @@ export function openWorkspace(repoId: number | null, sync: SyncTarget | null): v
   unobserve = observePages(workspaceDoc, publish);
   publish();
 
-  workspaceReady = acquired.ready.then(() => {
+  workspaceReady = acquired.ready.then(async () => {
     // Seed only the local workspace; a teamspace may not have synced yet.
     if (repoId === null && readPages(workspaceDoc).length === 0) {
-      createPage(workspaceDoc, { title: translate("pages.gettingStarted"), icon: "👋", parentId: null, kind: "page", createdBy: currentUserId() });
+      const { filled } = addGettingStartedPage(workspaceDoc, currentUserId());
+      publish();
+      await filled;
     }
     publish();
   });

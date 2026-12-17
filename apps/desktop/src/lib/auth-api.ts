@@ -47,6 +47,18 @@ export const authSignOut = () => invoke<void>("auth_sign_out");
 /** GET `https://api.github.com{path}`; `path` must start with "/". */
 export const githubGet = <T = unknown>(path: string) => invoke<T>("github_get", { path });
 
+/** A data repo the signed-in user can reach through the relay's GitHub App. */
+export type AppRepo = { id: number; full_name: string; private: boolean };
+
+/** Every repo the GitHub App is installed on that the signed-in user can access. */
+export async function listAppRepos(): Promise<AppRepo[]> {
+  const { installations } = await githubGet<{ installations: { id: number }[] }>("/user/installations");
+  const lists = await Promise.all(
+    installations.map((i) => githubGet<{ repositories: AppRepo[] }>(`/user/installations/${i.id}/repositories?per_page=100`)),
+  );
+  return lists.flatMap((l) => l.repositories);
+}
+
 /** A ticket from the saved relay; Rust sends the token to that relay only. */
 export const relayTicket = (repoId: number, fullName: string) => invoke<RelayTicket>("relay_ticket", { repoId, fullName });
 

@@ -1,7 +1,13 @@
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import logo from "../../assets/logo.svg";
 import { version } from "../../../src-tauri/tauri.conf.json";
+import { addGettingStartedPage } from "../../lib/getting-started";
+import { markCreated } from "../../lib/motion";
+import { currentUserId } from "../../lib/session";
+import { undoableTree } from "../../lib/undo";
+import { workspaceDoc } from "../../lib/workspace";
 import { findUpdate, updatesSupported, type AvailableUpdate } from "../../lib/updater";
 import { openChangelog } from "../ChangelogDialog";
 import { SecondaryButton } from "../ui/Dialog";
@@ -46,6 +52,15 @@ function ExternalLinkRow({ label, href, value }: { label: string; href: string; 
 export function AboutSettings({ onClose }: { onClose: () => void }) {
   const t = useTranslation();
   const [state, setState] = useState<UpdateState>({ kind: "idle" });
+  const navigate = useNavigate();
+
+  /** Creates the guide again at the top level of the open workspace and opens it. */
+  const addGuide = () => {
+    const { id, filled } = addGettingStartedPage(workspaceDoc, currentUserId(), undoableTree);
+    onClose();
+    // Open the page once its content is written, so the editor never starts from an empty doc.
+    void filled.then(() => navigate({ to: "/p/$pageId", params: { pageId: markCreated(id) } }));
+  };
 
   const check = async () => {
     setState({ kind: "checking" });
@@ -117,6 +132,9 @@ export function AboutSettings({ onClose }: { onClose: () => void }) {
       <div className="mt-4 divide-y divide-line border-y border-line">
         <SettingRow label={t("updates.title")} description={description}>
           {button}
+        </SettingRow>
+        <SettingRow label={t("settings.about.gettingStarted")}>
+          <SecondaryButton onClick={addGuide}>{t("settings.about.addGuide")}</SecondaryButton>
         </SettingRow>
         <button type="button" onClick={() => { onClose(); openChangelog(); }} className="block w-full py-2.5 text-left text-[14px] text-muted hover:text-fg">
           {t("navigation.changelog")}
