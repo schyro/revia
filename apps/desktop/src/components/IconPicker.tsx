@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, X } from "lucide-react";
 import { optionColors, type PageMeta } from "@revia/core";
-import { pageIconNames, pageIcons } from "../lib/page-icons";
+import { pageIconGroups, pageIconNames, pageIcons } from "../lib/page-icons";
 import { colorHex } from "./database/meta";
 import { isMessageKey, useLocale, useTranslation, type MessageKey } from "../lib/i18n";
 
@@ -73,6 +73,26 @@ export function IconPicker({
     ? pageIconNames.filter((id) => iconName(id).includes(englishQuery) || iconLabel(id).toLocaleLowerCase(locale).includes(localizedQuery))
     : pageIconNames;
 
+  const renderIcon = (name: string) => {
+    const Icon = pageIcons[name]!;
+    const selected = page.iconName === name;
+    return (
+      <button
+        key={name}
+        type="button"
+        title={iconLabel(name)}
+        aria-label={iconLabel(name)}
+        onClick={() => {
+          onChange(pageIconPatch.builtIn(name));
+          onClose();
+        }}
+        className={`grid size-8 place-items-center rounded-[8px] hover:bg-hover ${selected ? "bg-hover" : ""}`}
+      >
+        <Icon className="size-[18px]" style={{ color: tint }} />
+      </button>
+    );
+  };
+
   const pickTyped = () => {
     const value = typed.trim();
     if (!value) return;
@@ -141,26 +161,19 @@ export function IconPicker({
               </button>
             ))}
           </div>
-          <div className="grid max-h-56 grid-cols-8 gap-0.5 overflow-y-auto">
-            {names.map((name) => {
-              const Icon = pageIcons[name]!;
-              const selected = page.iconName === name;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  title={iconLabel(name)}
-                  aria-label={iconLabel(name)}
-                  onClick={() => {
-                    onChange(pageIconPatch.builtIn(name));
-                    onClose();
-                  }}
-                  className={`grid size-8 place-items-center rounded-[8px] hover:bg-hover ${selected ? "bg-hover" : ""}`}
-                >
-                  <Icon className="size-[18px]" style={{ color: tint }} />
-                </button>
-              );
-            })}
+          <div className="max-h-72 overflow-y-auto">
+            {q ? (
+              <div className="grid grid-cols-8 gap-0.5">
+                {names.map((name) => renderIcon(name))}
+              </div>
+            ) : (
+              pageIconGroups.map((group) => (
+                <div key={group.id} className="mb-1">
+                  <div className="px-0.5 pt-1 pb-0.5 text-[11px] font-semibold tracking-wider text-faint uppercase">{t(`icons.group.${group.id}` as MessageKey)}</div>
+                  <div className="grid grid-cols-8 gap-0.5">{group.names.map((name) => renderIcon(name))}</div>
+                </div>
+              ))
+            )}
           </div>
           {names.length === 0 && <p className="py-4 text-center text-[13px] text-faint">{t("icons.noResults")}</p>}
         </>
