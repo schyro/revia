@@ -10,6 +10,8 @@ import {
   FRAME_LABEL_HEIGHT,
   hitTest,
   isBindable,
+  sidePoint,
+  sideToward,
   isConnector,
   normalizeBox,
   observeElements,
@@ -89,7 +91,7 @@ const DOT_RADIUS = 5;
 /** Gap between an element and the copy a connection dot click adds. */
 const COPY_GAP = 80;
 /** Elements a connection dot can copy when its arrow is dropped on empty board. */
-const COPYABLE = new Set(["sticky", "rect", "ellipse", "diamond"]);
+const COPYABLE = new Set(["sticky", "text", "rect", "ellipse", "diamond"]);
 
 type Side = "n" | "e" | "s" | "w";
 const SIDE_DIRS: Record<Side, [number, number]> = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
@@ -131,6 +133,7 @@ type Gesture =
       origin: Vec;
       type: "line" | "arrow";
       startId: string | undefined;
+      startSide: Side | undefined;
     }
   | { kind: "draw"; points: Vec[] }
   | { kind: "erase" };
@@ -203,6 +206,9 @@ function openLink(url: string) {
   if (isTauri()) void invoke("plugin:opener|open_url", { url: safe }).catch((error: unknown) => console.error("Could not open the link", error));
   else window.open(safe, "_blank", "noopener,noreferrer");
 }
+
+/** The side of an element nearest to a point on or around it; a connector end dropped there stays on it. */
+const sideAt = (el: WhiteboardElement, p: Vec): Side => sideToward(normalizeBox(el), p);
 
 /** Elements a connection dot is offered on. */
 const canConnectFrom = (el: WhiteboardElement) => !el.locked && (hasStyledText(el.type) || el.type === "image");
@@ -1048,6 +1054,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           origin: p,
           type: current,
           startId: target?.id,
+          startSide: target ? sideAt(target, p) : undefined,
         };
         return;
       }
@@ -1134,8 +1141,8 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
             {
               ...connectorPoints(start, end),
               [gesture.which === "start" ? "startId" : "endId"]: target?.id,
-              // A re-attached end picks the side facing the other end again.
-              [gesture.which === "start" ? "startSide" : "endSide"]: undefined,
+              // An end stays on the side of the element it was dropped nearest to.
+              [gesture.which === "start" ? "startSide" : "endSide"]: target ? sideAt(target, p) : undefined,
             },
           ],
         ]);
@@ -1156,6 +1163,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           startId: from.id,
           startSide: gesture.side,
           endId: target?.id,
+          endSide: target ? sideAt(target, p) : undefined,
           color: s.color,
           strokeWidth: s.strokeWidth,
           strokeStyle: s.strokeStyle,
@@ -1201,7 +1209,9 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           type: gesture.type,
           ...connectorPoints(gesture.origin, p),
           startId: gesture.startId,
+          startSide: gesture.startSide,
           endId,
+          endSide: endId ? sideAt(target!, p) : undefined,
           color: s.color,
           strokeWidth: s.strokeWidth,
           strokeStyle: s.strokeStyle,
@@ -1363,7 +1373,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     if (target) {
       const tb = normalizeBox(target);
       const [id] = commit(() =>
-        addElements(doc, [{ ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, { x: tb.x + tb.w / 2, y: tb.y + tb.h / 2 }), startId: from.id, startSide: gesture.side, endId: target.id }]),
+        addElements(doc, [{ ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, { x: tb.x + tb.w / 2, y: tb.y + tb.h / 2 }), startId: from.id, startSide: gesture.side, endId: target.id, endSide: sideAt(target, p) }]),
       );
       setSelection(new Set([id!]));
       return;
@@ -1379,10 +1389,13 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     const center = gesture.moved ? p : { x: box.x + box.w / 2 + dx * (box.w + COPY_GAP), y: box.y + box.h / 2 + dy * (box.h + COPY_GAP) };
     const { id: _id, rank: _rank, text: _text, link: _link, locked: _locked, ...fields } = from;
     const copyId = crypto.randomUUID();
+    const copyBox = { x: center.x - box.w / 2, y: center.y - box.h / 2, w: box.w, h: box.h };
+    // The copy is entered on the side facing the dot the arrow left from.
+    const copySide = sideToward(copyBox, sidePoint(box, gesture.side));
     commit(() =>
       addElements(doc, [
         { ...fields, id: copyId, text: "", x: center.x - box.w / 2, y: center.y - box.h / 2, w: box.w, h: box.h },
-        { ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, center), startId: from.id, startSide: gesture.side, endId: copyId },
+        { ...arrow, ...connectorPoints({ x: box.x + box.w / 2, y: box.y + box.h / 2 }, center), startId: from.id, startSide: gesture.side, endId: copyId, endSide: copySide },
       ]),
     );
     const copy = elementsRef.current.find((el) => el.id === copyId);
