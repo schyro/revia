@@ -1,6 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { create } from "zustand";
+import { refreshTray } from "./taskbar";
 
 /*
  * Desktop-only behavior of the app window: closing it to the tray and starting at login.
@@ -64,4 +65,5 @@ export async function isLaunchAtLoginEnabled(): Promise<boolean> {
 export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
   const { enable, disable } = await import("@tauri-apps/plugin-autostart");
   await (enabled ? enable() : disable());
+  refreshTray();
 }

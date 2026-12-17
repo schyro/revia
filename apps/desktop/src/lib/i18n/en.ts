@@ -899,6 +899,11 @@ export const en = {
   "trash.retention.untilDeleted": "Kept until deleted",
   "trash.teamspaceScope": "for everyone in this teamspace",
 
+  "tray.newPage": "New page",
+  "tray.search": "Search…",
+  "tray.unreadCount.one": "Revia – {count} unread",
+  "tray.unreadCount.other": "Revia – {count} unread",
+
   "updates.check": "Check for updates",
   "updates.checkFailed": "Couldn't check for updates. Try again later.",
   "updates.checking": "Checking…",

@@ -10,6 +10,15 @@ import { workspaceDoc } from "./workspace";
 
 const isMac = /mac/i.test(navigator.platform);
 
+type Navigate = ReturnType<typeof useNavigate>;
+
+/** Creates a page (at the top level without a parent) and opens it, like Mod+N. */
+export function createPageAndOpen(navigate: Navigate, parentId: string | null = null): void {
+  const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId, kind: "page", createdBy: currentUserId() })));
+  if (parentId) setExpanded(parentId, true);
+  void navigate({ to: "/p/$pageId", params: { pageId: id } });
+}
+
 /**
  * App-wide shortcuts (Ctrl, or Cmd on macOS):
  * Mod+N new page, Mod+Shift+N new subpage of the open page, Mod+Shift+I toggle the Inbox,
@@ -37,11 +46,7 @@ export function useAppShortcuts() {
         return page && !page.archived && !trashedTreeIds(all).has(page.id) ? { page, all } : undefined;
       };
 
-      const create = (parentId: string | null) => {
-        const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId, kind: "page", createdBy: currentUserId() })));
-        if (parentId) setExpanded(parentId, true);
-        void navigate({ to: "/p/$pageId", params: { pageId: id } });
-      };
+      const create = (parentId: string | null) => createPageAndOpen(navigate, parentId);
 
       if (key === "n" && !event.shiftKey) {
         event.preventDefault();

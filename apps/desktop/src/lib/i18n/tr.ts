@@ -901,6 +901,11 @@ export const tr = {
   "trash.retention.untilDeleted": "Silinene kadar saklanır",
   "trash.teamspaceScope": "bu ekip alanındaki herkes için",
 
+  "tray.newPage": "Yeni sayfa",
+  "tray.search": "Ara…",
+  "tray.unreadCount.one": "Revia – {count} okunmamış",
+  "tray.unreadCount.other": "Revia – {count} okunmamış",
+
   "updates.check": "Güncellemeleri denetle",
   "updates.checkFailed": "Güncellemeler denetlenemedi. Daha sonra tekrar deneyin.",
   "updates.checking": "Kontrol ediliyor…",

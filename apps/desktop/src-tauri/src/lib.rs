@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 #[cfg(desktop)]
-use tauri::menu::MenuItem;
+use tauri::menu::{CheckMenuItem, MenuItem};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_window_state::StateFlags;
 
@@ -52,44 +52,157 @@ fn app_ready(app: AppHandle) {
     show_at_startup(&app);
 }
 
+/// Labels of the tray menu, sent by the frontend in the user's language.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TrayLabels {
+    open: String,
+    new_page: String,
+    search: String,
+    launch_at_login: String,
+    check_updates: String,
+    quit: String,
+}
+
 #[cfg(desktop)]
 struct TrayMenu {
     open: MenuItem<tauri::Wry>,
+    new_page: MenuItem<tauri::Wry>,
+    search: MenuItem<tauri::Wry>,
+    launch_at_login: CheckMenuItem<tauri::Wry>,
+    /// Only in builds that have the updater configured.
+    check_updates: Option<MenuItem<tauri::Wry>>,
     quit: MenuItem<tauri::Wry>,
 }
 
+/// Event the frontend listens to for tray menu items it handles: "new-page", "search"
+/// and "check-updates".
+const TRAY_ACTION_EVENT: &str = "tray-action";
+
 #[tauri::command]
-fn set_tray_labels(app: AppHandle, open_label: String, quit_label: String) -> Result<(), String> {
+fn set_tray_labels(app: AppHandle, labels: TrayLabels) -> Result<(), String> {
     #[cfg(desktop)]
     if let Some(menu) = app.try_state::<TrayMenu>() {
-        menu.open
-            .set_text(open_label)
+        let set = |item: &MenuItem<tauri::Wry>, text: &str| item.set_text(text).map_err(|error| error.to_string());
+        set(&menu.open, &labels.open)?;
+        set(&menu.new_page, &labels.new_page)?;
+        set(&menu.search, &labels.search)?;
+        menu.launch_at_login
+            .set_text(&labels.launch_at_login)
             .map_err(|error| error.to_string())?;
-        menu.quit
-            .set_text(quit_label)
-            .map_err(|error| error.to_string())?;
+        if let Some(item) = &menu.check_updates {
+            set(item, &labels.check_updates)?;
+        }
+        set(&menu.quit, &labels.quit)?;
     }
     #[cfg(not(desktop))]
-    let _ = (app, open_label, quit_label);
+    let _ = (app, labels);
     Ok(())
 }
 
-/// The tray icon: a left click opens the window, the menu offers Open and Quit. Closing
-/// the window can hide it here (a per-device setting), so Quit is the way out.
+/// Sets the tray icon's hover text, for example with the unread inbox count.
+#[tauri::command]
+fn set_tray_tooltip(app: AppHandle, text: String) -> Result<(), String> {
+    #[cfg(desktop)]
+    if let Some(tray) = app.tray_by_id("main") {
+        tray.set_tooltip(Some(text)).map_err(|error| error.to_string())?;
+    }
+    #[cfg(not(desktop))]
+    let _ = (app, text);
+    Ok(())
+}
+
+/// Reads the start-at-login state from the OS into the tray's check item. The frontend
+/// calls this after changing the setting in its own settings page.
+#[tauri::command]
+fn refresh_tray(app: AppHandle) {
+    #[cfg(desktop)]
+    sync_launch_at_login(&app);
+    #[cfg(not(desktop))]
+    let _ = app;
+}
+
+#[cfg(desktop)]
+fn sync_launch_at_login(app: &AppHandle) {
+    use tauri_plugin_autostart::ManagerExt;
+    if let (Some(menu), Ok(enabled)) = (app.try_state::<TrayMenu>(), app.autolaunch().is_enabled()) {
+        let _ = menu.launch_at_login.set_checked(enabled);
+    }
+}
+
+/// Flips start at login from the tray. The menu has already toggled the check mark, so
+/// it is set again from the OS state afterwards, also when the change failed.
+#[cfg(desktop)]
+fn toggle_launch_at_login(app: &AppHandle) {
+    use tauri_plugin_autostart::ManagerExt;
+    let launcher = app.autolaunch();
+    let result = match launcher.is_enabled() {
+        Ok(true) => launcher.disable(),
+        Ok(false) => launcher.enable(),
+        Err(error) => Err(error),
+    };
+    if let Err(error) = result {
+        eprintln!("Could not change the start at login setting: {error}");
+    }
+    sync_launch_at_login(app);
+}
+
+/// Shows the window and hands a menu action to the frontend.
+#[cfg(desktop)]
+fn tray_action(app: &AppHandle, action: &str) {
+    use tauri::Emitter;
+    show_main(app);
+    let _ = app.emit(TRAY_ACTION_EVENT, action);
+}
+
+/// The tray icon: a left click opens the window; the menu offers Open, New page, Search,
+/// start at login, an update check and Quit. Closing the window can hide it here (a
+/// per-device setting), so the tray is where the app rests and Quit is the way out.
 #[cfg(desktop)]
 fn build_tray(app: &tauri::App) -> tauri::Result<()> {
-    use tauri::menu::Menu;
+    use tauri::menu::{Menu, PredefinedMenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    use tauri_plugin_autostart::ManagerExt;
 
     let open = MenuItem::with_id(app, "open", "Open Revia", true, None::<&str>)?;
+    let new_page = MenuItem::with_id(app, "new-page", "New page", true, None::<&str>)?;
+    let search = MenuItem::with_id(app, "search", "Search…", true, None::<&str>)?;
+    let launch_at_login = CheckMenuItem::with_id(
+        app,
+        "launch-at-login",
+        "Launch Revia at startup",
+        true,
+        app.autolaunch().is_enabled().unwrap_or(false),
+        None::<&str>,
+    )?;
+    let check_updates = if app.config().plugins.0.contains_key("updater") {
+        Some(MenuItem::with_id(app, "check-updates", "Check for updates", true, None::<&str>)?)
+    } else {
+        None
+    };
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &quit])?;
+    let first_separator = PredefinedMenuItem::separator(app)?;
+    let second_separator = PredefinedMenuItem::separator(app)?;
+
+    let mut items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
+        vec![&open, &new_page, &search, &first_separator, &launch_at_login];
+    if let Some(item) = &check_updates {
+        items.push(item);
+    }
+    items.push(&second_separator);
+    items.push(&quit);
+    let menu = Menu::with_items(app, &items)?;
+
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Revia")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main(app),
+            "new-page" => tray_action(app, "new-page"),
+            "search" => tray_action(app, "search"),
+            "check-updates" => tray_action(app, "check-updates"),
+            "launch-at-login" => toggle_launch_at_login(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -107,7 +220,14 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
-    app.manage(TrayMenu { open, quit });
+    app.manage(TrayMenu {
+        open,
+        new_page,
+        search,
+        launch_at_login,
+        check_updates,
+        quit,
+    });
     Ok(())
 }
 
@@ -178,6 +298,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_ready,
             set_tray_labels,
+            set_tray_tooltip,
+            refresh_tray,
             store::store_load,
             store::store_append,
             store::store_replace,

@@ -915,6 +915,12 @@ export const es = {
   "trash.retention.untilDeleted": "Se conserva hasta que se elimine",
   "trash.teamspaceScope": "para todos en este Teamspace",
 
+  "tray.newPage": "Nueva página",
+  "tray.search": "Buscar…",
+  "tray.unreadCount.one": "Revia – {count} sin leer",
+  "tray.unreadCount.many": "Revia – {count} sin leer",
+  "tray.unreadCount.other": "Revia – {count} sin leer",
+
   "updates.check": "Buscar actualizaciones",
   "updates.checkFailed": "No se pudieron buscar actualizaciones. Inténtalo más tarde.",
   "updates.checking": "Comprobando…",

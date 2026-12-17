@@ -901,6 +901,11 @@ export const de = {
   "trash.retention.untilDeleted": "Aufbewahrt bis zum Löschen",
   "trash.teamspaceScope": "für alle in diesem Teamspace",
 
+  "tray.newPage": "Neue Seite",
+  "tray.search": "Suchen …",
+  "tray.unreadCount.one": "Revia – {count} ungelesen",
+  "tray.unreadCount.other": "Revia – {count} ungelesen",
+
   "updates.check": "Nach Updates suchen",
   "updates.checkFailed": "Die Suche nach Updates ist fehlgeschlagen. Versuche es später erneut.",
   "updates.checking": "Wird geprüft …",

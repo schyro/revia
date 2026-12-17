@@ -1,21 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { readPages, trashedTreeIds } from "@revia/core";
 import { databaseScope, TREE_SCOPE, useUndoShortcuts, whiteboardScope } from "../lib/undo";
-import { useAppShortcuts } from "../lib/app-shortcuts";
+import { createPageAndOpen, useAppShortcuts } from "../lib/app-shortcuts";
 import { createBackgroundSync } from "../lib/background-sync";
 import { startImageSync } from "../lib/team-images";
 import { publishMember } from "../lib/members";
 import { acquireDoc, syncTarget, type SyncTarget } from "../lib/docs";
-import { useReminderClock } from "../lib/inbox";
+import { useInbox, useReminderClock } from "../lib/inbox";
+import { useTrayActions, useUnreadBadge, type TrayAction } from "../lib/taskbar";
+import { requestUpdateCheck } from "../lib/updater";
 import { PeekedCardContext, PresenceContext, useTeamPresence } from "../lib/presence";
 import { backfillIndex } from "../lib/search-index";
 import { startAutoPurge } from "../lib/trash";
-import { QuickSwitcher } from "./QuickSwitcher";
+import { openQuickSwitcher, QuickSwitcher } from "./QuickSwitcher";
 import { activeTeamspace, checkRelay, getTicket, loadRelay, loadUser, supportsImages, userColor, useSession } from "../lib/session";
 import { openWorkspace, usePages, useWorkspaceReady, workspaceDoc, workspaceProvider } from "../lib/workspace";
 import { MoveLocalNotesPrompt } from "./MoveLocalNotesDialog";
-import { AppSettings } from "./settings/AppSettings";
+import { AppSettings, openAppSettings } from "./settings/AppSettings";
 import { ChangelogDialog } from "./ChangelogDialog";
 import { JoinInviteDialog } from "./InviteDialogs";
 import { PanelLeftOpen } from "lucide-react";
@@ -128,6 +130,19 @@ function Workspace() {
 
   useAppUndo();
   useAppShortcuts();
+  const navigate = useNavigate();
+  const onTrayAction = useCallback(
+    (action: TrayAction) => {
+      if (action === "new-page") createPageAndOpen(navigate);
+      else if (action === "search") openQuickSwitcher();
+      else {
+        requestUpdateCheck();
+        openAppSettings("about");
+      }
+    },
+    [navigate],
+  );
+  useTrayActions(onTrayAction);
 
   const sidebarHidden = useSidebarPrefs((s) => s.hidden);
   const sidebarState = usePresence(!sidebarHidden, reducedMotion() ? 0 : MOTION.slow);
@@ -173,6 +188,7 @@ function Workspace() {
         </main>
         <MoveLocalNotesPrompt />
         {ready && <QuickSwitcher />}
+        {ready && <UnreadBadge />}
       </div>
     </PresenceContext>
   );
@@ -295,4 +311,10 @@ function useBackgroundSync() {
   }, []);
 
   useEffect(() => syncRef.current?.schedule(pages), [pages]);
+}
+
+/** Mirrors the inbox's unread count on the taskbar and tray; renders nothing. */
+function UnreadBadge() {
+  useUnreadBadge(useInbox().unread);
+  return null;
 }

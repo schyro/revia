@@ -23,6 +23,7 @@ import {
 } from "@revia/core";
 import { observeLoadedDocs, syncTarget } from "./docs";
 import { notify } from "./notify";
+import { requestAttention } from "./taskbar";
 import { indexScope, onPageMentions } from "./search-index";
 import { usePages, workspaceDoc } from "./workspace";
 import { translate, useTranslation } from "./i18n";
@@ -147,6 +148,7 @@ function recordMentions(pageId: string, mentions: PageMention[]) {
     }
     return { ...box, mentions: { ...box.mentions, [pageId]: mine }, read, notified };
   });
+  if (fresh.length > 0) requestAttention();
   for (const mention of fresh) {
     void notify(translate("inbox.notification.mention", { name: personName(mention.by) }), pageTitle(mention.pageId));
   }

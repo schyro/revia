@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { startTaskbarProgress } from "./taskbar";
 
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
@@ -30,11 +31,18 @@ export async function findUpdate(): Promise<AvailableUpdate | null> {
     install: async (onProgress) => {
       let total = 0;
       let done = 0;
-      await update.downloadAndInstall((event) => {
-        if (event.event === "Started") total = event.data.contentLength ?? 0;
-        if (event.event === "Progress") done += event.data.chunkLength;
-        onProgress?.(total > 0 ? done / total : null);
-      });
+      const progress = startTaskbarProgress();
+      try {
+        await update.downloadAndInstall((event) => {
+          if (event.event === "Started") total = event.data.contentLength ?? 0;
+          if (event.event === "Progress") done += event.data.chunkLength;
+          const fraction = total > 0 ? done / total : null;
+          progress.update(fraction);
+          onProgress?.(fraction);
+        });
+      } finally {
+        progress.done();
+      }
       const { relaunch } = await import("@tauri-apps/plugin-process");
       await relaunch();
     },
@@ -49,6 +57,34 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
     console.warn("Update check failed", error);
     return null;
   }
+}
+
+const CHECK_REQUEST_EVENT = "revia:check-for-updates";
+let checkRequested = false;
+
+/** Asks the About settings to check for updates as soon as they are shown (the tray's item). */
+export function requestUpdateCheck(): void {
+  checkRequested = true;
+  window.dispatchEvent(new Event(CHECK_REQUEST_EVENT));
+}
+
+/**
+ * Runs `check` for a pending `requestUpdateCheck`, now (the request came before mounting)
+ * and for each later request while mounted.
+ */
+export function useUpdateCheckRequests(check: () => void): void {
+  const latest = useRef(check);
+  latest.current = check;
+  useEffect(() => {
+    const run = () => {
+      if (!checkRequested) return;
+      checkRequested = false;
+      latest.current();
+    };
+    run();
+    window.addEventListener(CHECK_REQUEST_EVENT, run);
+    return () => window.removeEventListener(CHECK_REQUEST_EVENT, run);
+  }, []);
 }
 
 /** Versions the banner has already shown, and whether the launch check has finished. */

@@ -8,7 +8,7 @@ import { markCreated } from "../../lib/motion";
 import { currentUserId } from "../../lib/session";
 import { undoableTree } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
-import { findUpdate, updatesSupported, type AvailableUpdate } from "../../lib/updater";
+import { findUpdate, updatesSupported, useUpdateCheckRequests, type AvailableUpdate } from "../../lib/updater";
 import { openChangelog } from "../ChangelogDialog";
 import { SecondaryButton } from "../ui/Dialog";
 import { SettingRow, SettingsHeading } from "./controls";
@@ -72,6 +72,11 @@ export function AboutSettings({ onClose }: { onClose: () => void }) {
       setState({ kind: "error" });
     }
   };
+
+  // The tray's "Check for updates" opens this tab and asks for a check.
+  useUpdateCheckRequests(() => {
+    if (updatesSupported && state.kind !== "checking" && state.kind !== "installing") void check();
+  });
 
   const install = async (update: AvailableUpdate) => {
     setState({ kind: "installing", update, fraction: null });

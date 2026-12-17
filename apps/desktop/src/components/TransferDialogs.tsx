@@ -6,6 +6,7 @@ import { useMembers } from "../lib/members";
 import { markCreated } from "../lib/motion";
 import { setExpanded } from "../lib/tree-expanded";
 import { ImportError } from "../lib/transfer/import";
+import { withTaskbarProgress } from "../lib/taskbar";
 import { exportPage, importFiles, readPickedFiles } from "../lib/transfer/app";
 import { CheckBox } from "./ui/CheckBox";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
@@ -39,7 +40,7 @@ export function ExportDialog({ page, open, onClose }: { page: PageMeta; open: bo
   const run = () => {
     setBusy(true);
     setError(null);
-    exportPage(page.id, { format, includeSubpages: isFolder || (askSubpages && includeSubpages), members })
+    withTaskbarProgress(exportPage(page.id, { format, includeSubpages: isFolder || (askSubpages && includeSubpages), members }))
       .then(() => {
         setBusy(false);
         onClose();
@@ -103,7 +104,7 @@ export function useImportPicker(): { pick: (parentId: string | null) => void; el
     if (!files || files.length === 0) return;
     const parentId = target.current;
     void readPickedFiles(files)
-      .then((picked) => importFiles(picked, parentId))
+      .then((picked) => withTaskbarProgress(importFiles(picked, parentId)))
       .then((ids) => {
         if (parentId) setExpanded(parentId, true);
         for (const id of ids) markCreated(id);
