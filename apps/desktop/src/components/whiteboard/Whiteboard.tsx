@@ -1359,7 +1359,9 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     }
     if (linkAt(clientX, clientY)) return setCursor("pointer");
     const hit = elementAt(p);
-    setCursor(hit ? (hit.locked ? "default" : "move") : "default");
+    // A connector attached at both ends cannot be dragged off its elements.
+    const pinned = hit && isConnector(hit) && !!hit.startId && !!hit.endId;
+    setCursor(hit ? (hit.locked || pinned ? "default" : "move") : "default");
   };
 
   /** Ends a drag from a connection dot: an arrow to what it was dropped on, or to a new copy. */
@@ -1948,25 +1950,20 @@ function withFrameContents(ids: string[], elements: WhiteboardElement[]): string
 }
 
 /**
- * Field changes that move `ids` by (dx, dy). A moving connector lets go of elements that
- * stay behind, at its moved position.
+ * Field changes that move `ids` by (dx, dy). A connector never lets go of an element by
+ * being dragged: its attached ends stay on their elements (moving only with them), and
+ * only its free ends move. Attachments change by dragging an end handle.
  */
 function movePatches(elements: WhiteboardElement[], ids: string[], dx: number, dy: number): Map<string, Partial<WhiteboardElement>> {
-  const moving = new Set(ids);
   const byId = new Map(elements.map((el) => [el.id, el]));
   const patches = new Map<string, Partial<WhiteboardElement>>();
   for (const id of ids) {
     const el = byId.get(id);
     if (!el) continue;
     if (isConnector(el)) {
-      const keepStart = !!el.startId && moving.has(el.startId);
-      const keepEnd = !!el.endId && moving.has(el.endId);
       const ends = connectorEnds(el, byId);
-      patches.set(id, {
-        ...connectorPoints({ x: ends.start.x + dx, y: ends.start.y + dy }, { x: ends.end.x + dx, y: ends.end.y + dy }),
-        ...(el.startId && !keepStart ? { startId: undefined } : {}),
-        ...(el.endId && !keepEnd ? { endId: undefined } : {}),
-      });
+      const shift = (p: Vec, attached: boolean): Vec => (attached ? p : { x: p.x + dx, y: p.y + dy });
+      patches.set(id, connectorPoints(shift(ends.start, !!el.startId && byId.has(el.startId)), shift(ends.end, !!el.endId && byId.has(el.endId))));
     } else {
       patches.set(id, { x: el.x + dx, y: el.y + dy });
     }
