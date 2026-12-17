@@ -168,6 +168,7 @@ export const tr = {
   "common.you": "Siz",
 
   "database.addPropertyHint": "Özellik ekle",
+  "database.board.emptyColumn": "Henüz kart yok.",
   "database.board.chooseGrouping": "Kartları gruplamak için bir Tekli seçim veya Durum özelliği seçin.",
   "database.board.groupingRequired": "Önce Tekli seçim veya Durum özelliği ekleyin.",
   "database.board.new": "Yeni pano",
@@ -626,6 +627,7 @@ export const tr = {
   "meetings.invalidTimeRange": "Bitiş saati başlangıçtan önce",
   "meetings.moreCount.one": "+{count} toplantı",
   "meetings.moreCount.other": "+{count} toplantı",
+  "meetings.empty": "Bu görünümde toplantı yok.",
   "meetings.new": "Yeni toplantı",
   "meetings.newOnDate": "{date} tarihine yeni toplantı ekle",
   "meetings.notesHint": "Gündemi ve notları toplantının sayfasına yazabilirsiniz.",
@@ -851,7 +853,7 @@ export const tr = {
 
   "templates.edit": "Şablonu düzenle",
   "templates.editNamed": "{name} şablonunu düzenle",
-  "templates.empty": "Henüz şablon yok.",
+  "templates.empty": "Herhangi bir sayfayı menüsünden şablon olarak kaydedin.",
   "templates.fromTemplate": "Şablondan",
   "templates.list": "Şablonlar",
   "templates.new": "Yeni şablon",

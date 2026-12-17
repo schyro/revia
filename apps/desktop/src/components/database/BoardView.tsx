@@ -517,6 +517,7 @@ function ColumnShell({
         </span>
       </header>
       {children}
+      {count === 0 && <p className="px-2 py-1 text-[12.5px] text-faint">{t("database.board.emptyColumn")}</p>}
       <button
         type="button"
         onClick={onAdd}

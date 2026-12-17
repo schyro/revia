@@ -166,6 +166,7 @@ export const en = {
   "common.you": "You",
 
   "database.addPropertyHint": "Add a property",
+  "database.board.emptyColumn": "No cards here yet.",
   "database.board.chooseGrouping": "Choose a select or status property to group cards by.",
   "database.board.groupingRequired": "Add a Select or Status property first.",
   "database.board.new": "New board",
@@ -624,6 +625,7 @@ export const en = {
   "meetings.invalidTimeRange": "Ends before it starts",
   "meetings.moreCount.one": "+{count} more",
   "meetings.moreCount.other": "+{count} more",
+  "meetings.empty": "No meetings in this view.",
   "meetings.new": "New meeting",
   "meetings.newOnDate": "New meeting on {date}",
   "meetings.notesHint": "The agenda and notes go on the meeting's page.",
@@ -849,7 +851,7 @@ export const en = {
 
   "templates.edit": "Edit template",
   "templates.editNamed": "Edit template {name}",
-  "templates.empty": "No templates yet.",
+  "templates.empty": "Save any page as a template from its menu.",
   "templates.fromTemplate": "From template",
   "templates.list": "Templates",
   "templates.new": "New template",

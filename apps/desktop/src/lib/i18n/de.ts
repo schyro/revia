@@ -168,6 +168,7 @@ export const de = {
   "common.you": "Du",
 
   "database.addPropertyHint": "Eigenschaft hinzufügen",
+  "database.board.emptyColumn": "Noch keine Karten.",
   "database.board.chooseGrouping": "Wähle eine Auswahl- oder Status-Eigenschaft, nach der die Karten gruppiert werden.",
   "database.board.groupingRequired": "Füge zuerst eine Auswahl- oder Status-Eigenschaft hinzu.",
   "database.board.new": "Neues Board",
@@ -626,6 +627,7 @@ export const de = {
   "meetings.invalidTimeRange": "Endet vor dem Beginn",
   "meetings.moreCount.one": "+{count} Meeting",
   "meetings.moreCount.other": "+{count} Meetings",
+  "meetings.empty": "Keine Meetings in dieser Ansicht.",
   "meetings.new": "Neues Meeting",
   "meetings.newOnDate": "Neues Meeting am {date}",
   "meetings.notesHint": "Agenda und Notizen kommen auf die Seite des Meetings.",
@@ -851,7 +853,7 @@ export const de = {
 
   "templates.edit": "Vorlage bearbeiten",
   "templates.editNamed": "Vorlage {name} bearbeiten",
-  "templates.empty": "Noch keine Vorlagen.",
+  "templates.empty": "Speichere eine Seite über ihr Menü als Vorlage.",
   "templates.fromTemplate": "Aus Vorlage",
   "templates.list": "Vorlagen",
   "templates.new": "Neue Vorlage",

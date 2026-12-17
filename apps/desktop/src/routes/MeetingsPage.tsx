@@ -30,6 +30,7 @@ export function MeetingsPage() {
 
   const cells = monthGrid(view.year, view.month);
   const byDay = meetingsByDay(pages, cells[0]!.key, cells[cells.length - 1]!.key);
+  const hasMeetings = [...byDay.values()].some((day) => day.length > 0);
   const todayKey = dateKeyOf(new Date());
   const me = currentUserId();
   const label = new Date(view.year, view.month, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
@@ -83,6 +84,7 @@ export function MeetingsPage() {
             {t("dates.today")}
           </button>
           <span className="flex-1" />
+          {!hasMeetings && <span className="text-[12.5px] text-faint">{t("meetings.empty")}</span>}
           <button
             type="button"
             onClick={() => setCreating(todayKey)}

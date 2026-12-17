@@ -12,6 +12,7 @@ import { DatabaseContent } from "../components/database/DatabaseContent";
 import { PropertyList } from "../components/database/PropertyList";
 import { Backlinks } from "../components/Backlinks";
 import { MeetingDetails } from "../components/meetings/MeetingFields";
+import { PageSkeleton } from "../components/ui/PageSkeleton";
 import { Whiteboard } from "../components/whiteboard/Whiteboard";
 import { Editor, type EditorHandle } from "../components/Editor";
 import { focusEditorOnBlankClick } from "../components/editor/blank-click";
@@ -115,7 +116,7 @@ function WhiteboardBody({ page }: { page: PageMeta }) {
   const doc = usePageDoc(page.id);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {doc ? <Whiteboard key={page.id} page={page} doc={doc.doc} title={<WhiteboardTitle page={page} />} /> : <div className="flex-1 bg-bg" />}
+      {doc ? <Whiteboard key={page.id} page={page} doc={doc.doc} title={<WhiteboardTitle page={page} />} /> : <div className="flex-1 bg-bg"><PageSkeleton /></div>}
     </div>
   );
 }
@@ -216,7 +217,7 @@ function DocumentBody({ page, databaseId }: { page: PageMeta; databaseId: string
         {databaseId && <RowProperties databaseId={databaseId} rowId={page.id} />}
         {page.meeting && <MeetingDetails page={page} meeting={page.meeting} />}
         <div ref={editorAreaRef} className="mt-4">
-          {doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : null}
+          {doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : <PageSkeleton inline />}
         </div>
         <Backlinks pageId={page.id} />
       </div>

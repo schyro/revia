@@ -171,6 +171,7 @@ export const es = {
   "common.you": "Tú",
 
   "database.addPropertyHint": "Añadir una propiedad",
+  "database.board.emptyColumn": "Aún no hay tarjetas.",
   "database.board.chooseGrouping": "Elige una propiedad de selección o de estado para agrupar las tarjetas.",
   "database.board.groupingRequired": "Añade primero una propiedad de selección o de estado.",
   "database.board.new": "Nuevo tablero",
@@ -638,6 +639,7 @@ export const es = {
   "meetings.moreCount.one": "+{count} reunión",
   "meetings.moreCount.other": "+{count} reuniones",
   "meetings.moreCount.many": "+{count} reuniones",
+  "meetings.empty": "No hay reuniones en esta vista.",
   "meetings.new": "Nueva reunión",
   "meetings.newOnDate": "Nueva reunión el {date}",
   "meetings.notesHint": "La agenda y las notas van en la página de la reunión.",
@@ -863,7 +865,7 @@ export const es = {
 
   "templates.edit": "Editar plantilla",
   "templates.editNamed": "Editar plantilla {name}",
-  "templates.empty": "Aún no hay plantillas.",
+  "templates.empty": "Guarda cualquier página como plantilla desde su menú.",
   "templates.fromTemplate": "Desde plantilla",
   "templates.list": "Plantillas",
   "templates.new": "Nueva plantilla",
