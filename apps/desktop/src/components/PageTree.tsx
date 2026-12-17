@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Archive, ChevronRight, Copy, FileDown, FileUp, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { childrenOf, createPage, descendantIds, hasSubpages, movePage, updatePage, type PageMeta } from "@revia/core";
@@ -14,7 +14,7 @@ import { PageIcon } from "./PageIcon";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "./ui/Popover";
 import { Collapse } from "./ui/Collapse";
-import { Tree } from "./ui/Tree";
+import { Tree, TREE_DELETE_EVENT, TREE_MENU_EVENT, TREE_RENAME_EVENT } from "./ui/Tree";
 import { ExportDialog, useImportPicker } from "./TransferDialogs";
 import { exitThen, flash, markCreated, useFlashing, useGrowIn } from "../lib/motion";
 import { useTranslation } from "../lib/i18n";
@@ -55,6 +55,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const importPicker = useImportPicker();
   const menuHandle = useRef<PopoverHandle>(null);
   const itemRef = useRef<HTMLLIElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
   useGrowIn(page.id, itemRef);
   const flashing = useFlashing(page.id);
   const [favorite, toggleFavorite] = useFavorite(page.id);
@@ -84,8 +85,13 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
     expand(true);
   };
 
-  const rename = (title: string) => {
+  const endRename = () => {
     setRenaming(false);
+    rowRef.current?.focus();
+  };
+
+  const rename = (title: string) => {
+    endRename();
     const next = title.trim();
     if (next !== page.title) undoableTree(() => updatePage(workspaceDoc, page.id, { title: next }));
   };
@@ -100,6 +106,32 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
     if (active) void navigate({ to: "/" });
     exitThen(itemRef.current, () => moveToTrash(page.id));
   };
+
+  // Keyboard actions from the tree: F2, Delete and the menu keys.
+  const keyActions = useRef({ rename: () => {}, trash: () => {}, menu: () => {} });
+  keyActions.current = {
+    rename: () => setRenaming(true),
+    trash,
+    menu: () => {
+      const rect = rowRef.current?.getBoundingClientRect();
+      if (rect) menuHandle.current?.openAt(rect.left + 28, rect.bottom);
+    },
+  };
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const rename = () => keyActions.current.rename();
+    const remove = () => keyActions.current.trash();
+    const menu = () => keyActions.current.menu();
+    row.addEventListener(TREE_RENAME_EVENT, rename);
+    row.addEventListener(TREE_DELETE_EVENT, remove);
+    row.addEventListener(TREE_MENU_EVENT, menu);
+    return () => {
+      row.removeEventListener(TREE_RENAME_EVENT, rename);
+      row.removeEventListener(TREE_DELETE_EVENT, remove);
+      row.removeEventListener(TREE_MENU_EVENT, menu);
+    };
+  }, []);
 
   const saveTemplate = () => {
     void saveAsTemplate(page.id)
@@ -148,6 +180,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   return (
     <li ref={itemRef} role="none" data-motion-item={page.id}>
       <div
+        ref={rowRef}
         role="treeitem"
         data-tree-id={page.id}
         aria-label={page.title || (isFolder ? t("pages.untitledFolder") : t("common.untitled"))}
@@ -223,7 +256,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           )}
         </Popover>
         {renaming ? (
-          <RenameInput initial={page.title} onDone={rename} onCancel={() => setRenaming(false)} />
+          <RenameInput initial={page.title} onDone={rename} onCancel={endRename} />
         ) : (
           <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>
             {page.title || (isFolder ? t("pages.untitledFolder") : t("common.untitled"))}

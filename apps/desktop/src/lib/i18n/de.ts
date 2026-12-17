@@ -824,6 +824,10 @@ export const de = {
   "shortcuts.toggleFavorite": "Geöffnete Seite zu Favoriten hinzufügen oder daraus entfernen",
   "shortcuts.toggleInbox": "Posteingang öffnen oder schließen",
   "shortcuts.toggleSidebar": "Seitenleiste aus- oder einblenden",
+  "shortcuts.renamePage": "Seite umbenennen",
+  "shortcuts.trashPage": "Seite in den Papierkorb verschieben",
+  "shortcuts.openMenu": "Menü öffnen",
+  "shortcuts.jumpToPage": "Über die ersten Buchstaben zu einer Seite springen",
   "shortcuts.undo": "Rückgängig",
 
   "sync.local": "Auf diesem Gerät gespeichert",

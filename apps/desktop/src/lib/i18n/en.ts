@@ -822,6 +822,10 @@ export const en = {
   "shortcuts.toggleFavorite": "Add or remove the open page from Favorites",
   "shortcuts.toggleInbox": "Open or close the Inbox",
   "shortcuts.toggleSidebar": "Hide or show the sidebar",
+  "shortcuts.renamePage": "Rename the page",
+  "shortcuts.trashPage": "Move the page to the Trash",
+  "shortcuts.openMenu": "Open the menu",
+  "shortcuts.jumpToPage": "Jump to a page by its first letters",
   "shortcuts.undo": "Undo",
 
   "sync.local": "Saved on this device",

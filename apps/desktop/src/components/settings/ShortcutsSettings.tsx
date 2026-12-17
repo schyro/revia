@@ -42,6 +42,10 @@ const GROUPS: { titleKey: MessageKey; shortcuts: Shortcut[] }[] = [
       { actionKey: "shortcuts.collapseOrParent", keys: [["←"]] },
       { actionKey: "shortcuts.firstOrLastPage", keys: [["Home"], ["End"]] },
       { actionKey: "shortcuts.openPage", keys: [["Enter"]] },
+      { actionKey: "shortcuts.renamePage", keys: [["F2"]] },
+      { actionKey: "shortcuts.trashPage", keys: [["Delete"]] },
+      { actionKey: "shortcuts.openMenu", keys: [[SHIFT, "F10"], ["≣"]] },
+      { actionKey: "shortcuts.jumpToPage", keys: [["A–Z"]] },
     ],
   },
   {

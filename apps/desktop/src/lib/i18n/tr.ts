@@ -824,6 +824,10 @@ export const tr = {
   "shortcuts.toggleFavorite": "Açık sayfayı favorilere ekle veya favorilerden çıkar",
   "shortcuts.toggleInbox": "Gelen kutusunu aç veya kapat",
   "shortcuts.toggleSidebar": "Kenar çubuğunu gizle veya göster",
+  "shortcuts.renamePage": "Sayfayı yeniden adlandır",
+  "shortcuts.trashPage": "Sayfayı çöp kutusuna taşı",
+  "shortcuts.openMenu": "Menüyü aç",
+  "shortcuts.jumpToPage": "İlk harflerini yazarak sayfaya atla",
   "shortcuts.undo": "Geri al",
 
   "sync.local": "Bu cihaza kaydedildi",

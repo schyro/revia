@@ -836,6 +836,10 @@ export const es = {
   "shortcuts.toggleFavorite": "Añadir o quitar la página abierta de Favoritos",
   "shortcuts.toggleInbox": "Abrir o cerrar la bandeja de entrada",
   "shortcuts.toggleSidebar": "Ocultar o mostrar la barra lateral",
+  "shortcuts.renamePage": "Cambiar el nombre de la página",
+  "shortcuts.trashPage": "Mover la página a la papelera",
+  "shortcuts.openMenu": "Abrir el menú",
+  "shortcuts.jumpToPage": "Ir a una página escribiendo sus primeras letras",
   "shortcuts.undo": "Deshacer",
 
   "sync.local": "Guardado en este dispositivo",

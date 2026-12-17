@@ -127,7 +127,12 @@ export function Popover({
     useRole(context, { role: "dialog" }),
   ]);
 
+  // A menu opened at a point (right-click, Shift+F10) gives focus back to what had it, since
+  // its trigger may be hidden and unable to take focus.
+  const focusBefore = useRef<HTMLElement | null>(null);
   const openAt = (x: number, y: number) => {
+    const active = document.activeElement;
+    focusBefore.current = active instanceof HTMLElement && active !== document.body ? active : null;
     refs.setPositionReference({
       getBoundingClientRect: () => ({ x, y, left: x, top: y, right: x, bottom: y, width: 0, height: 0 }),
     });
@@ -143,7 +148,12 @@ export function Popover({
       {trigger({ ref: refs.setReference, ...getReferenceProps(contextProps) }, open)}
       {state && (
         <FloatingPortal>
-          <FloatingFocusManager context={context} modal={false} initialFocus={initialFocus} returnFocus={returnFocus}>
+          <FloatingFocusManager
+            context={context}
+            modal={false}
+            initialFocus={initialFocus}
+            returnFocus={returnFocus !== false && atPoint && focusBefore.current ? focusBefore : returnFocus}
+          >
             {/* floating-ui positions the outer element with a transform; the inner one animates. */}
             <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-50">
               <div
