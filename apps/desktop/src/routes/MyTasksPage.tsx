@@ -8,6 +8,7 @@ import { useMyTasks, type Task } from "../lib/inbox";
 import { useSession } from "../lib/session";
 import { usePages } from "../lib/workspace";
 import { useLocale, useTranslation, type MessageKey } from "../lib/i18n";
+import { useWindowTitle } from "../lib/window-title";
 
 const BUCKET_LABEL_KEYS: Record<DueBucket, MessageKey> = {
   overdue: "tasks.bucket.overdue",
@@ -20,6 +21,7 @@ const BUCKET_LABEL_KEYS: Record<DueBucket, MessageKey> = {
 /** Every open card assigned to the signed-in user, across the teamspace, grouped by due date. */
 export function MyTasksPage() {
   const t = useTranslation();
+  useWindowTitle(t("navigation.myTasks"));
   const signedIn = useSession((s) => s.activeRepoId !== null && s.user !== null);
   const { tasks, today } = useMyTasks();
   const pages = usePages();

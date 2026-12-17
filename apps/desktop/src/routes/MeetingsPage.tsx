@@ -10,6 +10,7 @@ import { useGrowIn } from "../lib/motion";
 import { currentUserId } from "../lib/session";
 import { usePages } from "../lib/workspace";
 import { useLocale, useTranslation } from "../lib/i18n";
+import { useWindowTitle } from "../lib/window-title";
 
 /** Chips a day cell shows before collapsing the rest into "+N more". */
 const VISIBLE_PER_DAY = 3;
@@ -17,6 +18,7 @@ const VISIBLE_PER_DAY = 3;
 /** Month calendar of the teamspace's meetings; clicking a day creates one there. */
 export function MeetingsPage() {
   const t = useTranslation();
+  useWindowTitle(t("navigation.meetings"));
   const locale = useLocale();
   const pages = usePages();
   const [view, setView] = useState(() => {

@@ -21,12 +21,14 @@ import { windowControlsInset } from "../components/WindowControls";
 import { databaseScope, TREE_SCOPE, undoable, undoableTree } from "../lib/undo";
 import { ancestorsOf, usePage, usePages, workspaceDoc } from "../lib/workspace";
 import { useTranslation } from "../lib/i18n";
+import { useWindowTitle } from "../lib/window-title";
 
 export function PagePage() {
   const t = useTranslation();
   const { pageId } = useParams({ from: "/p/$pageId" });
   const pages = usePages();
   const page = usePage(pageId);
+  useWindowTitle(page ? page.title || t("common.untitled") : null);
 
   if (!page || inactiveTreeIds(pages).has(page.id)) {
     return (

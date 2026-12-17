@@ -21,6 +21,7 @@ import { currentUserId, useSession } from "../lib/session";
 import { pageTemplatesOf } from "../lib/templates";
 import { isLocalWorkspace, usePages } from "../lib/workspace";
 import { useLocale, useTranslation, type MessageKey } from "../lib/i18n";
+import { useWindowTitle } from "../lib/window-title";
 
 const RECENT_SHOWN = 6;
 const TASKS_SHOWN = 6;
@@ -44,6 +45,7 @@ function greeting(hour: number): MessageKey {
 
 export function HomePage() {
   const t = useTranslation();
+  useWindowTitle(t("navigation.home"));
   const locale = useLocale();
   const pages = usePages();
   const user = useSession((s) => s.user);

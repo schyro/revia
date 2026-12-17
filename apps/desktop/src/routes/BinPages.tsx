@@ -25,6 +25,7 @@ import {
 } from "../lib/trash";
 import { ancestorsOf, isLocalWorkspace, usePages } from "../lib/workspace";
 import { useLocale, useTranslation, type Translate } from "../lib/i18n";
+import { useWindowTitle } from "../lib/window-title";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -44,6 +45,7 @@ function kindLabel(pages: PageMeta[], page: PageMeta, t: Translate): string {
 }
 
 function BinLayout({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+  useWindowTitle(title);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header
