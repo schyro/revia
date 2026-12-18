@@ -35,6 +35,20 @@ const READY_TIMEOUT: Duration = Duration::from_secs(3);
 /// must not bring back a window the user has since closed to the tray.
 static STARTUP_SHOWN: AtomicBool = AtomicBool::new(false);
 
+/// Event asking the frontend to save pending local writes before the tray's Quit exits.
+/// The frontend answers with `quit_now`.
+#[cfg(desktop)]
+const QUIT_REQUESTED_EVENT: &str = "quit-requested";
+
+/// How long the tray's Quit waits for `quit_now` before exiting anyway. A little longer
+/// than the frontend's own flush limit (`EXIT_FLUSH_TIMEOUT_MS` in `desktop.ts`).
+#[cfg(desktop)]
+const QUIT_TIMEOUT: Duration = Duration::from_millis(2500);
+
+/// Set once Quit has been requested, so a second click does not start another wait.
+#[cfg(desktop)]
+static QUIT_REQUESTED: AtomicBool = AtomicBool::new(false);
+
 /// Brings the main window back from the tray, the taskbar or behind other windows.
 fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -61,6 +75,32 @@ fn show_at_startup(app: &AppHandle) {
 #[tauri::command]
 fn app_ready(app: AppHandle) {
     show_at_startup(&app);
+}
+
+/// Called by the frontend once pending writes are saved after `quit-requested`.
+#[tauri::command]
+fn quit_now(app: AppHandle) {
+    app.exit(0);
+}
+
+/// The tray's Quit: lets the frontend save pending local writes first, and exits after
+/// `QUIT_TIMEOUT` even if it never answers. Does not block the menu's (main) thread.
+#[cfg(desktop)]
+fn request_quit(app: &AppHandle) {
+    use tauri::Emitter;
+    if QUIT_REQUESTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if app.emit(QUIT_REQUESTED_EVENT, ()).is_err() {
+        app.exit(0);
+        return;
+    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(QUIT_TIMEOUT);
+        let app = handle.clone();
+        let _ = handle.run_on_main_thread(move || app.exit(0));
+    });
 }
 
 /// Labels of the tray menu, sent by the frontend in the user's language.
@@ -217,7 +257,7 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             "search" => tray_action(app, "search"),
             "check-updates" => tray_action(app, "check-updates"),
             "launch-at-login" => toggle_launch_at_login(app),
-            "quit" => app.exit(0),
+            "quit" => request_quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -321,6 +361,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_ready,
+            quit_now,
             set_tray_labels,
             set_tray_tooltip,
             refresh_tray,

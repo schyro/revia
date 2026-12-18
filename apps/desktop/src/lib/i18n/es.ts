@@ -879,6 +879,8 @@ export const es = {
   "shortcuts.undo": "Deshacer",
 
   "sync.local": "Guardado en este dispositivo",
+  "sync.localFailed": "No se guardó, reintentando",
+  "sync.localFailedDescription": "No se pudo guardar en este dispositivo — reintentando",
   "sync.offline": "Sin conexión",
   "sync.offlineDescription": "Sin conexión — los cambios se sincronizan al reconectarte",
   "sync.onlineTeammates": "Compañeros en línea",
