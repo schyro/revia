@@ -16,6 +16,7 @@ import { EditorCaret } from "./editor/EditorCaret";
 import { LocalImagePanel } from "./editor/LocalImagePanel";
 import { MentionMenu } from "./editor/MentionMenu";
 import { SlashMenu } from "./editor/SlashMenu";
+import { spellCheck } from "./editor/spellCheck";
 import { editorSchema } from "./editor/schema";
 import { translate, useEditorDictionary, useTranslation } from "../lib/i18n";
 
@@ -131,6 +132,7 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
       resolveFileUrl,
       extensions: [
         capitalizeListItems,
+        spellCheck,
         CollaborationExtension({
           fragment: doc.getXmlFragment("content"),
           user: { name: me?.name ?? translate("common.you"), color: me?.color ?? "#5b7cff" },

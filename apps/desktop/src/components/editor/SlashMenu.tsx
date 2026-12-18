@@ -38,6 +38,22 @@ function recordUsage(key: string) {
   }
 }
 
+const isMac = /mac/i.test(navigator.platform);
+
+/** Writes BlockNote's `Ctrl-Alt-1` badges the way the rest of the app does: `Ctrl+Alt+1`, or `⌘⌥1` on macOS. */
+function formatBadge(badge: string): string {
+  return badge
+    .split(/-(?=.)/)
+    .map((key) => {
+      if (key === "Mod") return isMac ? "⌘" : "Ctrl";
+      if (isMac && key === "Alt") return "⌥";
+      if (isMac && key === "Shift") return "⇧";
+      // Not the locale version: key names are Latin, so `i` must not become `İ`.
+      return key.length === 1 ? key.toUpperCase() : key;
+    })
+    .join(isMac ? "" : "+");
+}
+
 /** The `/` menu: BlockNote's default items, with the most used ones first under "Suggested". */
 export function SlashMenu({ editor }: { editor: SlashEditor }) {
   const t = useTranslation();
@@ -48,6 +64,7 @@ export function SlashMenu({ editor }: { editor: SlashEditor }) {
         const id = (item as { key?: string }).key ?? item.title;
         return {
           ...item,
+          badge: item.badge && formatBadge(item.badge),
           menuKey: id,
           onItemClick: () => {
             recordUsage(id);
