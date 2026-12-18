@@ -338,9 +338,12 @@ body {
   background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
-  outline-offset: 1px;
+/* Layered, so that utilities such as outline-none can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+    outline-offset: 1px;
+  }
 }
 
 /* Thin, theme-aware scrollbars. */
