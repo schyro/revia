@@ -28,7 +28,7 @@ export function TeamspaceSwitcher() {
 
   const switchTo = (repoId: number | null) => {
     if (repoId === activeRepoId) return;
-    void navigate({ to: "/", viewTransition: false });
+    void navigate({ to: "/" });
     setActive(repoId);
   };
 

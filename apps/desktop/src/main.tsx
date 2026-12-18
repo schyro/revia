@@ -11,7 +11,6 @@ import { installTrayLabels } from "./lib/taskbar";
 import { installMcpServer } from "./lib/mcp/server";
 import { installInputHygiene } from "./lib/input-hygiene";
 import { installNativeFeel } from "./lib/native-feel";
-import { installViewTransitionDoubleClick } from "./lib/view-transition-clicks";
 // Applies the stored theme and text settings before the first render.
 import "./lib/appearance";
 
@@ -19,7 +18,6 @@ installNativeFeel();
 installInputHygiene();
 installCloseToTray();
 installMcpServer();
-installViewTransitionDoubleClick();
 const scaled = installAppScale();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

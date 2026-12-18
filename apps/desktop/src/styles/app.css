@@ -571,29 +571,6 @@ body {
   animation: m-rise-in var(--motion-slow) var(--ease-out);
 }
 
-/* Page navigation: only the page area takes part; sidebar and title bar stay still. */
-@keyframes m-page-in {
-  from {
-    opacity: 0;
-    transform: translateY(calc(4px * var(--m-move)));
-  }
-}
-html:active-view-transition-type(page) [data-page-area] {
-  view-transition-name: page;
-}
-html:active-view-transition-type(page)::view-transition-old(root),
-html:active-view-transition-type(page)::view-transition-new(root),
-html:active-view-transition-type(page)::view-transition-group(page) {
-  animation: none;
-}
-html:active-view-transition-type(page)::view-transition-old(page) {
-  animation: none;
-  opacity: 0;
-}
-html:active-view-transition-type(page)::view-transition-new(page) {
-  animation: m-page-in var(--motion-base) var(--ease-out);
-}
-
 /* Theme or light/dark change: a 240ms cross-fade of the whole window. */
 html:active-view-transition-type(theme)::view-transition-old(root),
 html:active-view-transition-type(theme)::view-transition-new(root) {

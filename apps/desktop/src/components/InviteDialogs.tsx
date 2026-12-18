@@ -168,7 +168,7 @@ export function JoinInviteDialog() {
     const session = useSession.getState();
     session.addTeamspace({ repoId: joined.repoId, fullName });
     dismiss();
-    void navigate({ to: "/", viewTransition: false });
+    void navigate({ to: "/" });
     session.setActive(joined.repoId);
   };
 

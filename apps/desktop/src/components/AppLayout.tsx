@@ -148,6 +148,8 @@ function Workspace() {
   const sidebarState = usePresence(!sidebarHidden, reducedMotion() ? 0 : MOTION.slow);
   const sidebarSlot = useRef<HTMLDivElement>(null);
   useSidebarSlide(sidebarSlot, sidebarHidden);
+  const pageArea = useRef<HTMLDivElement>(null);
+  usePageEnter(pageArea);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!isSidebarToggleKey(event)) return;
@@ -180,8 +182,7 @@ function Workspace() {
               <PanelLeftOpen className="size-4" />
             </button>
           )}
-          {/* Page navigation animates this area only (view-transition-name in app.css). */}
-          <div data-page-area className="flex min-h-0 flex-1 flex-col">
+          <div ref={pageArea} data-page-area className="flex min-h-0 flex-1 flex-col">
             {ready && <PeekedCardContext value={setPeekedCardId}><Outlet /></PeekedCardContext>}
           </div>
           <WindowControls />
@@ -192,6 +193,26 @@ function Workspace() {
       </div>
     </PresenceContext>
   );
+}
+
+/**
+ * Fades the page area in (160ms) when another page opens; the first load does not animate.
+ * This animates the live page rather than using a view transition, which would send every
+ * click made during it to <html>.
+ */
+function usePageEnter(area: RefObject<HTMLDivElement | null>) {
+  // The rendered match, not the location, so the fade starts in the frame that shows the new page.
+  const pathname = useRouterState({ select: (s) => s.matches[s.matches.length - 1]?.pathname });
+  const shown = useRef(pathname);
+  useLayoutEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    const rise = reducedMotion() ? 0 : 4;
+    area.current?.animate([{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: "translateY(0)" }], {
+      duration: MOTION.base,
+      easing: MOTION.easeOut,
+    });
+  }, [pathname, area]);
 }
 
 /**
@@ -269,8 +290,7 @@ function useAppUndo() {
       if (!open) return;
       const all = readPages(workspaceDoc);
       const page = all.find((p) => p.id === open.id);
-      // Not the user's navigation, so no page transition.
-      if (!page || page.archived || trashedTreeIds(all).has(page.id)) void navigate({ to: "/", viewTransition: false });
+      if (!page || page.archived || trashedTreeIds(all).has(page.id)) void navigate({ to: "/" });
     },
   );
 }
