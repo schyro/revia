@@ -715,6 +715,13 @@ export const en = {
 
   "settings.about.addGuide": "Add",
   "settings.about.description": "Local-first notes and boards for small teams.",
+  "settings.about.diagnostics.title": "Diagnostics",
+  "settings.about.diagnostics.hint": "Include these when you report a problem.",
+  "settings.about.diagnostics.openLogs": "Open log folder",
+  "settings.about.diagnostics.copy": "Copy diagnostic info",
+  "settings.about.diagnostics.copied": "Copied",
+  "settings.about.diagnostics.copyFailed": "Could not collect or copy the info.",
+  "settings.about.diagnostics.openFailed": "Could not open the log folder.",
   "settings.about.gettingStarted": "Getting started guide",
   "settings.about.license": "License",
   "settings.about.releases": "Releases",

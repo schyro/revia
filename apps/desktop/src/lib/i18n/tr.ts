@@ -717,6 +717,13 @@ export const tr = {
 
   "settings.about.addGuide": "Ekle",
   "settings.about.description": "Küçük ekipler için önce cihazda çalışan notlar ve panolar.",
+  "settings.about.diagnostics.title": "Tanılama",
+  "settings.about.diagnostics.hint": "Bir sorun bildirirken bunları ekleyin.",
+  "settings.about.diagnostics.openLogs": "Günlük klasörünü aç",
+  "settings.about.diagnostics.copy": "Tanılama bilgisini kopyala",
+  "settings.about.diagnostics.copied": "Kopyalandı",
+  "settings.about.diagnostics.copyFailed": "Bilgiler toplanamadı veya kopyalanamadı.",
+  "settings.about.diagnostics.openFailed": "Günlük klasörü açılamadı.",
   "settings.about.gettingStarted": "Başlarken rehberi",
   "settings.about.license": "Lisans",
   "settings.about.releases": "Sürümler",

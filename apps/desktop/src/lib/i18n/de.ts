@@ -717,6 +717,13 @@ export const de = {
 
   "settings.about.addGuide": "Hinzufügen",
   "settings.about.description": "Local-first-Notizen und Boards für kleine Teams.",
+  "settings.about.diagnostics.title": "Diagnose",
+  "settings.about.diagnostics.hint": "Füge diese Angaben bei, wenn du ein Problem meldest.",
+  "settings.about.diagnostics.openLogs": "Protokollordner öffnen",
+  "settings.about.diagnostics.copy": "Diagnoseinfos kopieren",
+  "settings.about.diagnostics.copied": "Kopiert",
+  "settings.about.diagnostics.copyFailed": "Die Infos konnten nicht gesammelt oder kopiert werden.",
+  "settings.about.diagnostics.openFailed": "Der Protokollordner konnte nicht geöffnet werden.",
   "settings.about.gettingStarted": "Anleitung für den Einstieg",
   "settings.about.license": "Lizenz",
   "settings.about.releases": "Releases",
