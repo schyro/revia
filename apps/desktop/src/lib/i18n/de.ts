@@ -357,6 +357,13 @@ export const de = {
   "editor.offline.editAnyway": "Trotzdem bearbeiten",
   "editor.offline.pageNotLoaded": "Diese Seite wurde auf diesem Gerät noch nicht aus dem Teamspace geladen. Melde dich an, um sie zu laden.",
   "editor.slash.suggested": "Vorgeschlagen",
+  "errors.copied": "Kopiert",
+  "errors.copyDetails": "Fehlerdetails kopieren",
+  "errors.description": "Beim Anzeigen ist ein Fehler aufgetreten. Der Rest von Revia funktioniert weiter.",
+  "errors.goHome": "Zur Startseite",
+  "errors.notFound": "Unter dieser Adresse gibt es nichts.",
+  "errors.title": "Diese Seite konnte nicht angezeigt werden",
+  "errors.tryAgain": "Erneut versuchen",
 
   "home.activity.editedPage": "{name} hat {page} bearbeitet",
   "home.activity.editedPageInParent": "{name} hat {page} in {parent} bearbeitet",

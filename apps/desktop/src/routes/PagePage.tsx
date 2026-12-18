@@ -15,6 +15,8 @@ import { MeetingDetails } from "../components/meetings/MeetingFields";
 import { PageSkeleton } from "../components/ui/PageSkeleton";
 import { Whiteboard } from "../components/whiteboard/Whiteboard";
 import { Editor, type EditorHandle } from "../components/Editor";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+import { ErrorCard } from "../components/ErrorScreen";
 import { focusEditorOnBlankClick } from "../components/editor/blank-click";
 import { useDatabaseDoc, useDatabaseState } from "../lib/database";
 import { usePageDoc } from "../lib/page-doc";
@@ -116,7 +118,9 @@ function WhiteboardBody({ page }: { page: PageMeta }) {
   const doc = usePageDoc(page.id);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {doc ? <Whiteboard key={page.id} page={page} doc={doc.doc} title={<WhiteboardTitle page={page} />} /> : <div className="flex-1 bg-bg"><PageSkeleton /></div>}
+      <ErrorBoundary resetKey={page.id} fallback={(error, reset) => <div className="grid flex-1 place-items-center px-8"><ErrorCard error={error} onRetry={reset} /></div>}>
+        {doc ? <Whiteboard key={page.id} page={page} doc={doc.doc} title={<WhiteboardTitle page={page} />} /> : <div className="flex-1 bg-bg"><PageSkeleton /></div>}
+      </ErrorBoundary>
     </div>
   );
 }
@@ -217,7 +221,9 @@ function DocumentBody({ page, databaseId }: { page: PageMeta; databaseId: string
         {databaseId && <RowProperties databaseId={databaseId} rowId={page.id} />}
         {page.meeting && <MeetingDetails page={page} meeting={page.meeting} />}
         <div ref={editorAreaRef} className="mt-4">
-          {doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : <PageSkeleton inline />}
+          <ErrorBoundary resetKey={page.id} fallback={(error, reset) => <ErrorCard error={error} onRetry={reset} />}>
+            {doc ? <Editor key={page.id} ref={editorRef} doc={doc.doc} provider={doc.provider} /> : <PageSkeleton inline />}
+          </ErrorBoundary>
         </div>
         <Backlinks pageId={page.id} />
       </div>

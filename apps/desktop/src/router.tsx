@@ -5,8 +5,9 @@ import { PagePage } from "./routes/PagePage";
 import { ArchivePage, TrashPage } from "./routes/BinPages";
 import { MyTasksPage } from "./routes/MyTasksPage";
 import { MeetingsPage } from "./routes/MeetingsPage";
+import { NotFound, RootError, RouteError } from "./components/ErrorScreen";
 
-const rootRoute = createRootRoute({ component: AppLayout });
+const rootRoute = createRootRoute({ component: AppLayout, errorComponent: RootError });
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomePage });
 
@@ -24,6 +25,9 @@ export const router = createRouter({
   routeTree: rootRoute.addChildren([homeRoute, pageRoute, tasksRoute, meetingsRoute, archiveRoute, trashRoute]),
   // Hash history works the same in the browser and under Tauri's custom protocol.
   history: createHashHistory(),
+  defaultErrorComponent: RouteError,
+  defaultNotFoundComponent: NotFound,
+  defaultOnCatch: (error, info) => console.error("Caught a route error", error, info.componentStack),
   // Opening another page fades the page area in (app.css); the first load does not animate.
   defaultViewTransition: {
     types: ({ fromLocation, pathChanged }) => (fromLocation && pathChanged ? ["page"] : false),

@@ -365,6 +365,13 @@ export const es = {
   "editor.offline.editAnyway": "Editar de todos modos",
   "editor.offline.pageNotLoaded": "Esta página aún no se ha cargado desde el Teamspace en este dispositivo. Inicia sesión para cargarla.",
   "editor.slash.suggested": "Sugeridos",
+  "errors.copied": "Copiado",
+  "errors.copyDetails": "Copiar detalles del error",
+  "errors.description": "Algo falló al mostrarla. El resto de Revia sigue funcionando.",
+  "errors.goHome": "Ir a Inicio",
+  "errors.notFound": "No hay nada en esta dirección.",
+  "errors.title": "No se pudo mostrar esta página",
+  "errors.tryAgain": "Volver a intentarlo",
 
   "home.activity.editedPage": "{name} editó {page}",
   "home.activity.editedPageInParent": "{name} editó {page} en {parent}",
