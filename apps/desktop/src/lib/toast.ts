@@ -55,11 +55,19 @@ export function clearToasts(): void {
   for (const id of [...timers.keys()]) dismissToast(id);
 }
 
-/** Shows a toast and returns its id. A repeat of a visible error replaces it. */
+/**
+ * Shows a toast and returns its id. A repeat of a visible error only restarts its timer, so
+ * a failure that happens on every edit is announced once.
+ */
 export function showToast({ message, tone = "info", action }: ToastInput): number {
   if (tone === "error" && !action) {
-    for (const toast of useToasts.getState().toasts) {
-      if (toast.tone === "error" && !toast.action && toast.message === message) dismissToast(toast.id);
+    const same = useToasts.getState().toasts.find((t) => t.tone === "error" && !t.action && t.message === message);
+    const running = same && timers.get(same.id);
+    if (same && running) {
+      stop(running);
+      running.remaining = TOAST_MS;
+      if (paused.size === 0) run(same.id, running);
+      return same.id;
     }
   }
   const id = nextId++;

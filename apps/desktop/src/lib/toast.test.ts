@@ -63,9 +63,9 @@ describe("toasts", () => {
   });
 
   test("shows a repeated error once", () => {
-    showError("failed");
+    const first = showError("failed");
     vi.advanceTimersByTime(4000);
-    showError("failed");
+    expect(showError("failed")).toBe(first);
     expect(messages()).toEqual(["failed"]);
     vi.advanceTimersByTime(4000);
     expect(messages()).toEqual(["failed"]);
