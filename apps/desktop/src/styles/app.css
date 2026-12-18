@@ -206,6 +206,25 @@
   color-scheme: dark;
 }
 
+/* ---------- Find in page ---------- */
+/* Yellow and orange in every palette, so matches differ from the accent-coloured selection. */
+:root {
+  --find-match: rgba(255, 196, 0, 0.36);
+  --find-current: rgba(255, 128, 0, 0.62);
+}
+[data-mode="dark"] {
+  --find-match: rgba(255, 196, 0, 0.26);
+  --find-current: rgba(255, 136, 0, 0.6);
+}
+.revia-find-match {
+  background: var(--find-match);
+  border-radius: 2px;
+}
+.revia-find-current {
+  background: var(--find-current);
+  box-shadow: 0 0 0 1px var(--find-current);
+}
+
 /* ---------- Page content size and width ---------- */
 :root {
   --page-text: 15px;

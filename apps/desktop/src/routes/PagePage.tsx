@@ -20,6 +20,7 @@ import { Editor, type EditorHandle } from "../components/Editor";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ErrorCard } from "../components/ErrorScreen";
 import { focusEditorOnBlankClick } from "../components/editor/blank-click";
+import { FindBar } from "../components/editor/FindBar";
 import { useDatabaseDoc, useDatabaseState } from "../lib/database";
 import { usePageDoc } from "../lib/page-doc";
 import { windowControlsInset } from "../components/WindowControls";
@@ -232,6 +233,7 @@ function DocumentBody({ page, databaseId }: { page: PageMeta; databaseId: string
   return (
     // Fills the scroll area so that blank clicks below and beside the content reach the editor.
     <div className="min-h-full" onMouseDown={(e) => focusEditorOnBlankClick(e, editorAreaRef.current, editorRef)}>
+      <FindBar key={page.id} editorRef={editorRef} />
       <div className="mx-auto max-w-(--page-width) px-12 pt-14 pb-32">
         <TitleInput page={page} databaseId={databaseId} onEnter={() => editorRef.current?.focus()} />
         {databaseId && <RowProperties databaseId={databaseId} rowId={page.id} />}

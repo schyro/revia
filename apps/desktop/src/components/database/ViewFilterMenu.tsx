@@ -16,6 +16,29 @@ import { Popover } from "../ui/Popover";
 import { OptionChip } from "./OptionChip";
 import { isMessageKey, useTranslation, type Translate } from "../../lib/i18n";
 
+/** Opens the view's filter menu and focuses its first filter value, for Mod+F. */
+export function focusViewFilter(): boolean {
+  const trigger = document.querySelector<HTMLElement>("[data-view-filter-trigger]");
+  if (!trigger) return false;
+  if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+  focusFilterValue(10);
+  return true;
+}
+
+/** Waits for the menu to mount, then one more frame so its own initial focus comes first. */
+function focusFilterValue(framesLeft: number) {
+  requestAnimationFrame(() => {
+    const menu = document.querySelector("[data-view-filter-menu]");
+    if (!menu) {
+      if (framesLeft > 0) focusFilterValue(framesLeft - 1);
+      return;
+    }
+    requestAnimationFrame(() =>
+      (menu.querySelector<HTMLElement>("input") ?? menu.querySelector<HTMLElement>("[data-view-filter-add]"))?.focus(),
+    );
+  });
+}
+
 /** Native select styled like the other inputs in the view menus. */
 export function MiniSelect({
   value,
@@ -101,11 +124,11 @@ export function ViewFilterMenu({
     <Popover
       placement="bottom-end"
       trigger={(props) => (
-        <ToolbarCount label={t("database.filter.title")} count={view.filters.length} icon={<ListFilter className="size-3.5" />} props={props} />
+        <ToolbarCount label={t("database.filter.title")} count={view.filters.length} icon={<ListFilter className="size-3.5" />} props={{ ...props, "data-view-filter-trigger": "" }} />
       )}
     >
       {() => (
-        <div className="w-[400px] p-1">
+        <div data-view-filter-menu className="w-[400px] p-1">
           {view.filters.length === 0 && (
             <p className="px-2 py-1.5 text-[12.5px] text-faint">{t("database.filter.empty")}</p>
           )}
@@ -169,6 +192,7 @@ export function ViewFilterMenu({
           })}
           <button
             type="button"
+            data-view-filter-add
             onClick={add}
             className="flex w-full items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-left text-[13px] text-muted hover:bg-hover hover:text-fg"
           >
