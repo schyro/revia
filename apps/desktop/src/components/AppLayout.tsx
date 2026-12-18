@@ -19,6 +19,8 @@ import { openWorkspace, usePages, useWorkspaceReady, workspaceDoc, workspaceProv
 import { MoveLocalNotesPrompt } from "./MoveLocalNotesDialog";
 import { AppSettings, openAppSettings } from "./settings/AppSettings";
 import { ChangelogDialog } from "./ChangelogDialog";
+import { ShortcutListDialog } from "./ShortcutList";
+import { usePanelShortcuts } from "../lib/panel-stack";
 import { JoinInviteDialog } from "./InviteDialogs";
 import { PanelLeftOpen } from "lucide-react";
 import { isSidebarToggleKey, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
@@ -41,6 +43,7 @@ export function AppLayout() {
   const relayClient = useSession((s) => s.relay?.clientId);
   const relayLoaded = useSession((s) => s.relayLoaded);
   const [openedKey, setOpenedKey] = useState<string | null>(null);
+  usePanelShortcuts();
   // The local workspace depends on neither the user nor the relay, so signing in there keeps open dialogs.
   const key = activeRepoId === null ? "local" : `${activeRepoId}:${user?.id ?? "anon"}:${relayUrl ?? "no-relay"}`;
 
@@ -78,6 +81,7 @@ export function AppLayout() {
       {/* Outside the workspace, so signing in or out from it keeps the settings state. */}
       <AppSettings />
       <ChangelogDialog />
+      <ShortcutListDialog />
       <JoinInviteDialog />
     </>
   );

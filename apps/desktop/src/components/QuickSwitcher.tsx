@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
-import { Search } from "lucide-react";
+import { ArrowRight, Command, FilePlus, Plus, Search, type LucideIcon } from "lucide-react";
 import { hiddenTreeIds, inactiveTreeIds, type PageMeta } from "@revia/core";
 import { loadRecentPages, recordRecentPage } from "../lib/recent-pages";
 import { indexScope } from "../lib/search-index";
@@ -12,6 +12,10 @@ import { CheckBox } from "./ui/CheckBox";
 import { MOTION, usePresence, type PresenceState } from "../lib/motion";
 import { useTranslation } from "../lib/i18n";
 import { Trans } from "./ui/Trans";
+import { ACTIONS, actionHint, matchCommands, matchesAction, type ActionDef, type ActionGroup, type ActionId } from "../lib/actions";
+import { useCommandRunners, type CommandRunner } from "../lib/commands";
+import { createPageAndOpen } from "../lib/app-shortcuts";
+import { useClosablePanel } from "../lib/panel-stack";
 
 const OPEN_EVENT = "revia:open-quick-switcher";
 const RECENT_SHOWN = 8;
@@ -22,10 +26,29 @@ export function openQuickSwitcher(): void {
   window.dispatchEvent(new Event(OPEN_EVENT));
 }
 
-const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
-export const quickSwitcherHint = isMac ? "⌘K" : "Ctrl+K";
+export const quickSwitcherHint = actionHint("search.open")!;
 
-type Row = { page: PageMeta; snippet: SearchResult["snippet"] };
+/** Typed first, it limits the switcher to commands. */
+const COMMAND_PREFIX = ">";
+/** Commands shown under page results when the query is not a command query. */
+const COMMANDS_WITH_PAGES = 5;
+
+type PageRow = { type: "page"; page: PageMeta; snippet: SearchResult["snippet"] };
+type CommandRow = { type: "command"; action: ActionDef & { id: ActionId }; runner: CommandRunner };
+type CreateRow = { type: "create"; title: string };
+type Row = PageRow | CommandRow | CreateRow;
+
+const GROUP_ICONS: Record<ActionGroup, LucideIcon> = {
+  general: Command,
+  create: Plus,
+  navigation: ArrowRight,
+  sidebar: Command,
+  databases: Command,
+  editor: Command,
+  panels: Command,
+};
+
+const commandActions = (ACTIONS as readonly (ActionDef & { id: ActionId })[]).filter((action) => action.command);
 
 export function QuickSwitcher() {
   const [open, setOpen] = useState(false);
@@ -45,9 +68,7 @@ export function QuickSwitcher() {
       setFocusTick((n) => n + 1);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return;
-      const k = event.key.toLowerCase();
-      if (k !== "k" && k !== "p") return;
+      if (!matchesAction(event, "search.open")) return;
       event.preventDefault();
       event.stopPropagation();
       show();
@@ -71,6 +92,8 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
   const navigate = useNavigate();
   const { refs, context } = useFloating({ open: state === "open", onOpenChange: (next) => !next && onClose() });
   const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "mousedown" }), useRole(context, { role: "dialog" })]);
+  useClosablePanel(state === "open", onClose);
+  const runners = useCommandRunners();
 
   const [query, setQuery] = useState("");
   const [includeArchived, setIncludeArchived] = useState(false);
@@ -88,15 +111,17 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
     inputRef.current?.select();
   }, [focusTick]);
 
-  const trimmed = query.trim();
-  const recents = useMemo<Row[]>(() => {
+  const commandMode = query.trimStart().startsWith(COMMAND_PREFIX);
+  const trimmed = commandMode ? "" : query.trim();
+  const commandQuery = commandMode ? query.trimStart().slice(COMMAND_PREFIX.length).trim() : query.trim();
+  const recents = useMemo<PageRow[]>(() => {
     const byId = new Map(pages.map((p) => [p.id, p]));
     const hidden = hiddenTreeIds(pages);
     return loadRecentPages(indexScope())
       .map((id) => byId.get(id))
       .filter((p): p is PageMeta => !!p && !p.archived && !hidden.has(p.id))
       .slice(0, RECENT_SHOWN)
-      .map((page) => ({ page, snippet: null }));
+      .map((page) => ({ type: "page", page, snippet: null }));
     // Recents are read once per open.
   }, []);
 
@@ -121,8 +146,19 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
     return () => window.clearTimeout(timer);
   }, [trimmed, includeArchived]);
 
-  const rows: Row[] = trimmed ? (results ?? []).map((r) => ({ page: r.page, snippet: r.snippet })) : recents;
   const loading = trimmed !== "" && results === null;
+  const pageRows: PageRow[] = commandMode ? [] : trimmed ? (results ?? []).map((r) => ({ type: "page", page: r.page, snippet: r.snippet })) : recents;
+  // Commands that do not apply here (for example My tasks outside a teamspace) stay hidden.
+  const commandRows = useMemo<CommandRow[]>(() => {
+    if (!commandMode && !commandQuery) return [];
+    const rows = matchCommands(commandQuery, commandActions, t).flatMap((action): CommandRow[] => {
+      const runner = runners[action.id];
+      return runner && (runner.available?.() ?? true) ? [{ type: "command", action, runner }] : [];
+    });
+    return commandMode ? rows : rows.slice(0, COMMANDS_WITH_PAGES);
+  }, [commandMode, commandQuery, runners, t]);
+  const createRow: CreateRow[] = trimmed && !loading && pageRows.length === 0 ? [{ type: "create", title: trimmed }] : [];
+  const rows: Row[] = [...pageRows, ...commandRows, ...createRow];
 
   useEffect(() => {
     listRef.current?.querySelector(`[data-row="${active}"]`)?.scrollIntoView({ block: "nearest" });
@@ -131,6 +167,14 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
   const openRow = (row: Row | undefined) => {
     if (!row) return;
     onClose();
+    if (row.type === "command") {
+      row.runner.run();
+      return;
+    }
+    if (row.type === "create") {
+      createPageAndOpen(navigate, null, row.title);
+      return;
+    }
     // Archived pages (and what is inside them) have no page route; the Archive lists them for restoring.
     if (inactiveTreeIds(pages).has(row.page.id)) void navigate({ to: "/archive" });
     else void navigate({ to: "/p/$pageId", params: { pageId: row.page.id } });
@@ -173,28 +217,27 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
                   setActive(0);
                 }}
                 placeholder={t("search.placeholder")}
+                aria-label={t("search.placeholder")}
                 spellCheck={false}
                 className="min-w-0 flex-1 bg-transparent text-[15px] !outline-none placeholder:text-faint"
               />
             </div>
 
             <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-1.5" style={{ maxHeight: "60vh" }}>
-              {!trimmed && rows.length > 0 && (
-                <div className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold tracking-wider text-faint uppercase">{t("search.recent")}</div>
-              )}
-              {!trimmed && rows.length === 0 && <Empty>{t("search.noRecentPages")}</Empty>}
-              {trimmed && !loading && rows.length === 0 && <Empty>{t("search.noResults")}</Empty>}
-              {rows.map((row, i) => (
-                <ResultRow
-                  key={row.page.id}
-                  index={i}
-                  row={row}
-                  all={pages}
-                  active={i === active}
-                  onHover={() => setActive(i)}
-                  onOpen={() => openRow(row)}
-                />
-              ))}
+              {!trimmed && !commandMode && pageRows.length > 0 && <SectionTitle>{t("search.recent")}</SectionTitle>}
+              {!trimmed && !commandMode && rows.length === 0 && <Empty>{t("search.noRecentPages")}</Empty>}
+              {commandMode && rows.length === 0 && <Empty>{t("search.noResults")}</Empty>}
+              {rows.map((row, i) => {
+                const common = { index: i, active: i === active, onHover: () => setActive(i), onOpen: () => openRow(row) };
+                if (row.type === "page") return <ResultRow key={row.page.id} row={row} all={pages} {...common} />;
+                if (row.type === "create") return <CreateResultRow key="create" title={row.title} {...common} />;
+                return (
+                  <Fragment key={row.action.id}>
+                    {row === commandRows[0] && <SectionTitle spaced={i > 0}>{t("search.commands")}</SectionTitle>}
+                    <CommandResultRow action={row.action} {...common} />
+                  </Fragment>
+                );
+              })}
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2 text-[12px] text-faint">
@@ -217,6 +260,58 @@ function Panel({ state, pages, focusTick, onClose }: { state: PresenceState; pag
   );
 }
 
+function SectionTitle({ children, spaced = false }: { children: React.ReactNode; spaced?: boolean }) {
+  return (
+    <div className={`px-2.5 pb-1.5 text-[11px] font-semibold tracking-wider text-faint uppercase ${spaced ? "mt-1.5 border-t border-line pt-2.5" : "pt-1"}`}>
+      {children}
+    </div>
+  );
+}
+
+type RowProps = { index: number; active: boolean; onHover: () => void; onOpen: () => void };
+
+function OptionRow({ index, active, onHover, onOpen, children }: RowProps & { children: React.ReactNode }) {
+  return (
+    <div
+      data-row={index}
+      role="option"
+      aria-selected={active}
+      onMouseMove={onHover}
+      onClick={onOpen}
+      className={`flex cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-2 ${active ? "bg-panel-2" : ""}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function CommandResultRow({ action, ...row }: RowProps & { action: ActionDef & { id: ActionId } }) {
+  const t = useTranslation();
+  const Icon = action.id === "page.new" ? FilePlus : GROUP_ICONS[action.group];
+  const hint = actionHint(action.id);
+  return (
+    <OptionRow {...row}>
+      <span className="grid size-5 shrink-0 place-items-center">
+        <Icon className="size-4 text-muted" />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[13.5px]">{t(action.labelKey)}</span>
+      {hint && <kbd className="shrink-0 font-sans text-[11.5px] tracking-wide text-faint">{hint}</kbd>}
+    </OptionRow>
+  );
+}
+
+function CreateResultRow({ title, ...row }: RowProps & { title: string }) {
+  const t = useTranslation();
+  return (
+    <OptionRow {...row}>
+      <span className="grid size-5 shrink-0 place-items-center">
+        <FilePlus className="size-4 text-muted" />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[13.5px]">{t("search.createPage", { title })}</span>
+    </OptionRow>
+  );
+}
+
 function Empty({ children }: { children: React.ReactNode }) {
   return <div className="px-3 py-8 text-center text-[13px] text-faint">{children}</div>;
 }
@@ -232,13 +327,9 @@ function ResultRow({
   active,
   onHover,
   onOpen,
-}: {
-  row: Row;
+}: RowProps & {
+  row: PageRow;
   all: PageMeta[];
-  index: number;
-  active: boolean;
-  onHover: () => void;
-  onOpen: () => void;
 }) {
   const t = useTranslation();
   const { page, snippet } = row;

@@ -15,13 +15,13 @@ import { ShortcutsSettings } from "./ShortcutsSettings";
 import { SidebarSettings } from "./SidebarSettings";
 import { TeamspaceSettings } from "./TeamspaceSettings";
 import { useTranslation, type MessageKey } from "../../lib/i18n";
+import { actionHint, matchesAction } from "../../lib/actions";
 
 export type AppSettingsTab = "appearance" | "editor" | "sidebar" | "desktop" | "agents" | "account" | "teamspace" | "shortcuts" | "about";
 
 const OPEN_EVENT = "revia:open-app-settings";
 
-const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
-export const appSettingsHint = isMac ? "⌘," : "Ctrl+,";
+export const appSettingsHint = actionHint("settings.open")!;
 
 /** Opens the app settings from anywhere, optionally on a given tab. */
 export function openAppSettings(tab: AppSettingsTab = "appearance"): void {
@@ -66,7 +66,7 @@ export function AppSettings() {
       setOpen(true);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey || event.key !== ",") return;
+      if (!matchesAction(event, "settings.open")) return;
       event.preventDefault();
       setOpen(true);
     };

@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from "react";
+import { useClosablePanel } from "../../lib/panel-stack";
 
 /**
  * Pointer-downs on these never close a side panel: floating menus, BlockNote UI, dialogs,
@@ -16,10 +17,11 @@ const KEEP_OPEN_SELECTOR = [
 ].join(",");
 
 /**
- * Closes a side panel on Escape or a pointer-down outside it. `openerSelector` matches the
+ * Closes a side panel on Escape, Mod+W or a pointer-down outside it. `openerSelector` matches the
  * elements that open or toggle this panel; their own click handler decides what happens.
  */
 export function useSidePanelDismiss(panelRef: RefObject<HTMLElement | null>, onClose: () => void, openerSelector: string) {
+  useClosablePanel(true, onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Escape closes an open popover first; only close the panel when none is open.

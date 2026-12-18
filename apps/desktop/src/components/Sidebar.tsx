@@ -6,6 +6,7 @@ import { InboxPanel } from "./InboxPanel";
 import { Archive, CalendarDays, ChevronRight, FileText, Folder, History, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeft, PanelLeftClose, Plus, Presentation, Search, Settings, SquareKanban, Star, Table2, Trash2 } from "lucide-react";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
+import { actionHint } from "../lib/actions";
 import { MenuItem, MenuLabel, MenuSeparator, openContextMenu, Popover, Submenu, type PopoverHandle } from "./ui/Popover";
 import { updatePage, type PageMeta } from "@revia/core";
 import { isLocalWorkspace, usePages, workspaceDoc } from "../lib/workspace";
@@ -40,14 +41,14 @@ export function Sidebar() {
   const { newPage, newBoard, newTable, newWhiteboard, newFolder, newFromTemplate } = useCreateActions();
   const local = isLocalWorkspace();
   const createItems = [
-    { label: t("pages.page"), Icon: FileText, create: newPage },
+    { label: t("pages.page"), Icon: FileText, create: newPage, shortcut: actionHint("page.new") },
     { label: t("database.board.title"), Icon: SquareKanban, create: newBoard },
     { label: t("database.table.title"), Icon: Table2, create: newTable },
     ...(local ? [{ label: t("whiteboard.title"), Icon: Presentation, create: newWhiteboard }] : []),
     { label: t("pages.folder"), Icon: Folder, create: newFolder },
   ];
-  const creationMenu = (close: () => void) => createItems.map(({ label, Icon, create }) => (
-    <MenuItem key={label} onClick={() => {
+  const creationMenu = (close: () => void) => createItems.map(({ label, Icon, create, shortcut }) => (
+    <MenuItem key={label} shortcut={shortcut} onClick={() => {
       close();
       create();
     }}>

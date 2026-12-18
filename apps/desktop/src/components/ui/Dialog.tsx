@@ -3,10 +3,13 @@ import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useF
 import { X } from "lucide-react";
 import { MOTION, usePresence } from "../../lib/motion";
 import { useTranslation } from "../../lib/i18n";
+import { matchesAction } from "../../lib/actions";
+import { useClosablePanel } from "../../lib/panel-stack";
 
 /**
- * Centered modal frame with a close button and no layout of its own. Escape and a
- * click outside call `onClose`.
+ * Centered modal frame with a close button and no layout of its own. Escape, Mod+W and a
+ * click outside call `onClose`. With `submitOnModEnter`, Mod+Enter presses the last enabled
+ * primary button.
  */
 export function Modal({
   open,
@@ -15,6 +18,7 @@ export function Modal({
   children,
   width = 440,
   className = "",
+  submitOnModEnter = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -22,8 +26,10 @@ export function Modal({
   children: ReactNode;
   width?: number;
   className?: string;
+  submitOnModEnter?: boolean;
 }) {
   const t = useTranslation();
+  useClosablePanel(open, onClose);
   const { refs, context } = useFloating({ open, onOpenChange: (next) => !next && onClose() });
   const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "mousedown" }), useRole(context, { role: "dialog" })]);
   const state = usePresence(open, MOTION.fast);
@@ -41,7 +47,17 @@ export function Modal({
         <FloatingFocusManager context={context}>
           <div
             ref={refs.setFloating}
-            {...getFloatingProps()}
+            {...getFloatingProps({
+              onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+                if (!submitOnModEnter || !matchesAction(event.nativeEvent, "dialog.submit")) return;
+                const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button[data-dialog-submit]:not(:disabled)");
+                const submit = buttons[buttons.length - 1];
+                if (!submit) return;
+                event.preventDefault();
+                event.stopPropagation();
+                submit.click();
+              },
+            })}
             aria-label={label}
             data-state={state}
             style={{ width: `min(${width}px, calc(100vw - 48px))` }}
@@ -63,7 +79,7 @@ export function Modal({
   );
 }
 
-/** Centered modal dialog with a title. Escape and a click outside call `onClose`. */
+/** Centered modal dialog with a title. Escape and a click outside call `onClose`; Mod+Enter presses its primary button. */
 export function Dialog({
   open,
   onClose,
@@ -78,7 +94,7 @@ export function Dialog({
   width?: number;
 }) {
   return (
-    <Modal open={open} onClose={onClose} label={title} width={width} className="p-6 [background-image:var(--hero)]">
+    <Modal open={open} onClose={onClose} label={title} width={width} submitOnModEnter className="p-6 [background-image:var(--hero)]">
       <h2 className="pr-8 text-lg font-semibold tracking-tight">{title}</h2>
       <div className="mt-3">{children}</div>
     </Modal>
@@ -89,6 +105,7 @@ export function PrimaryButton({ children, onClick, disabled }: { children: React
   return (
     <button
       type="button"
+      data-dialog-submit
       onClick={onClick}
       disabled={disabled}
       className="bg-accent-gradient m-press inline-flex items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold text-on-accent disabled:opacity-50"

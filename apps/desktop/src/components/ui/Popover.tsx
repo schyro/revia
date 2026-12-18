@@ -178,11 +178,14 @@ export function MenuItem({
   children,
   danger,
   active,
+  shortcut,
 }: {
   onClick: () => void;
   children: ReactNode;
   danger?: boolean;
   active?: boolean;
+  /** A key hint shown at the row's right edge, already formatted (see `actionHint`). */
+  shortcut?: string;
 }) {
   return (
     <button
@@ -194,6 +197,9 @@ export function MenuItem({
       } ${active ? "bg-hover" : ""}`}
     >
       {children}
+      {shortcut && (
+        <kbd className="ml-auto shrink-0 pl-4 font-sans text-[11.5px] tracking-wide text-faint">{shortcut}</kbd>
+      )}
     </button>
   );
 }
