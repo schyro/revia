@@ -162,6 +162,23 @@ function replay(scope: Scope, direction: "undo" | "redo"): boolean {
   return true;
 }
 
+/**
+ * Runs `action` and returns a function that undoes what it recorded in `scopeId`, or
+ * null when it recorded nothing. That function does nothing and returns false unless the
+ * recorded entry is still the latest one there.
+ */
+export function recordedUndo(scopeId: string, action: () => void): (() => boolean) | null {
+  const top = () => {
+    const stack = scopes.get(scopeId)?.undo;
+    return stack?.[stack.length - 1];
+  };
+  const before = top();
+  action();
+  const entry = top();
+  if (!entry || entry === before) return null;
+  return () => top() === entry && undoIn([scopeId], "undo");
+}
+
 /** Undoes (or redoes) the most recent entry among `scopeIds`. Returns whether anything ran. */
 export function undoIn(scopeIds: string[], direction: "undo" | "redo"): boolean {
   let latest: Scope | null = null;

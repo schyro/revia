@@ -1,5 +1,7 @@
 import { readPages } from "@revia/core";
 import { acquireDoc, openSyncedDoc, syncTarget } from "../docs";
+import { translate } from "../i18n";
+import { showError } from "../toast";
 import { readLocalImage, saveLocalImage } from "../local-images";
 import { readTeamImage, saveTeamImage } from "../team-images";
 import { memberAvatar, type Member } from "../members";
@@ -68,5 +70,6 @@ export async function importFiles(files: ImportFile[], parentId: string | null):
       return { doc, release };
     },
     record: (write) => undoableTree(write),
+    onIncomplete: (count) => showError(translate("toast.importIncomplete", { count })),
   });
 }

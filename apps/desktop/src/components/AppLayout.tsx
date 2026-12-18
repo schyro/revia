@@ -24,6 +24,8 @@ import { PanelLeftOpen } from "lucide-react";
 import { isSidebarToggleKey, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { Sidebar } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
+import { Toaster } from "./ui/Toaster";
+import { dismissActionToasts } from "../lib/toast";
 import { MOTION, reducedMotion, usePresence } from "../lib/motion";
 import { useTranslation } from "../lib/i18n";
 
@@ -68,6 +70,8 @@ export function AppLayout() {
             user: { id: user.id, login: user.login, name: user.name ?? user.login, avatar: user.avatarUrl, color: userColor(user.id) },
           }
         : null;
+    // Their Undo buttons belong to the workspace that goes away.
+    dismissActionToasts();
     openWorkspace(teamspace?.repoId ?? null, sync);
     setOpenedKey(key);
   }, [key, userLoaded, relayLoaded, user, relayUrl]);
@@ -79,6 +83,7 @@ export function AppLayout() {
       <AppSettings />
       <ChangelogDialog />
       <JoinInviteDialog />
+      <Toaster />
     </>
   );
 }

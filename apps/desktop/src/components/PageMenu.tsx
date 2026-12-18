@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Archive, Copy, FileDown, FileUp, FolderPlus, LayoutTemplate, Pencil, Star, Trash2 } from "lucide-react";
-import { createPage, docName, hasSubpages, updatePage, type PageMeta } from "@revia/core";
+import { createPage, docName, hasSubpages, type PageMeta } from "@revia/core";
 import { workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
 import { useFavorite } from "../lib/favorites";
@@ -10,7 +10,8 @@ import { archiveRow } from "../lib/database";
 import { acquireDoc } from "../lib/docs";
 import { setExpanded } from "../lib/tree-expanded";
 import { undoableRows, undoableTree } from "../lib/undo";
-import { moveToTrash } from "../lib/trash";
+import { archivePage, moveToTrash } from "../lib/trash";
+import { showError } from "../lib/toast";
 import { exitItem, markCreated } from "../lib/motion";
 import { useTranslation } from "../lib/i18n";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
@@ -65,10 +66,11 @@ export function usePageMenu(page: PageMeta, pages: PageMeta[], { onRename }: { o
   };
 
   const archive = () => {
-    if (databaseId === null) return remove(() => undoableTree(() => updatePage(workspaceDoc, page.id, { archived: true })));
-    void withDatabase(databaseId, (doc) => remove(() => archiveRow(databaseId, doc, page.id))).catch((error: unknown) =>
-      console.error("Could not archive the row", error),
-    );
+    if (databaseId === null) return remove(() => archivePage(page.id));
+    void withDatabase(databaseId, (doc) => remove(() => archiveRow(databaseId, doc, page.id))).catch((error: unknown) => {
+      console.error("Could not archive the row", error);
+      showError(t("toast.archiveFailed"));
+    });
   };
 
   const trash = () => remove(() => moveToTrash(page.id));
@@ -76,14 +78,20 @@ export function usePageMenu(page: PageMeta, pages: PageMeta[], { onRename }: { o
   const saveTemplate = () => {
     void saveAsTemplate(page.id)
       .then(open)
-      .catch((error: unknown) => console.error("Could not save the template", error));
+      .catch((error: unknown) => {
+        console.error("Could not save the template", error);
+        showError(t("toast.saveTemplateFailed"));
+      });
   };
 
   const duplicate = (includeSubpages: boolean) => {
     setAskDuplicate(false);
     void duplicatePage(page.id, { includeSubpages })
       .then((id) => open(markCreated(id)))
-      .catch((error: unknown) => console.error("Could not duplicate the page", error));
+      .catch((error: unknown) => {
+        console.error("Could not duplicate the page", error);
+        showError(t("toast.duplicateFailed"));
+      });
   };
 
   // A row is copied with its values. A page asks about sub-pages only when there are some.
@@ -92,7 +100,10 @@ export function usePageMenu(page: PageMeta, pages: PageMeta[], { onRename }: { o
     void withDatabase(databaseId, async (doc) => {
       const id = await undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, page.id));
       await open(markCreated(id));
-    }).catch((error: unknown) => console.error("Could not duplicate the row", error));
+    }).catch((error: unknown) => {
+      console.error("Could not duplicate the row", error);
+      showError(t("toast.duplicateFailed"));
+    });
   };
 
   const items = (close: () => void): ReactNode => {

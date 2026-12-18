@@ -1,7 +1,9 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { create } from "zustand";
+import { translate } from "./i18n";
 import { refreshTray } from "./taskbar";
+import { showError } from "./toast";
 
 /*
  * Desktop-only behavior of the app window: closing it to the tray and starting at login.
@@ -52,7 +54,10 @@ export function installCloseToTray(): void {
       event.preventDefault();
       await win.hide();
     })
-    .catch((error: unknown) => console.error("Could not watch window close", error));
+    .catch((error: unknown) => {
+      console.error("Could not watch window close", error);
+      showError(translate("toast.closeToTrayFailed"));
+    });
 }
 
 /** Whether the app starts when the user signs in to the OS. */

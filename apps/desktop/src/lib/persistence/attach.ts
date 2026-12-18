@@ -1,5 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import * as Y from "yjs";
+import { translate } from "../i18n";
+import { showError } from "../toast";
 import { storeAppend, storeLoad, storeReplace } from "./local-store";
 
 /** Transaction origin for updates loaded from disk; these are not written back. */
@@ -49,7 +51,10 @@ export async function attachLocalPersistence(
           await storeReplace(name, Y.encodeStateAsUpdate(doc));
         }
       })
-      .catch((error) => console.error("Local persistence write failed", error));
+      .catch((error) => {
+        console.error("Local persistence write failed", error);
+        showError(translate("toast.saveFailed"));
+      });
   };
   doc.on("update", onUpdate);
   compactors.set(doc, () => {

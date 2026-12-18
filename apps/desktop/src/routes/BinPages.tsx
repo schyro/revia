@@ -15,6 +15,7 @@ import { openAppSettings } from "../components/settings/AppSettings";
 import { windowControlsInset } from "../components/WindowControls";
 import { memberAvatar, useMembers } from "../lib/members";
 import { currentUserId } from "../lib/session";
+import { showError } from "../lib/toast";
 import {
   deletePermanently,
   restoreArchived,
@@ -243,7 +244,10 @@ export function TrashPage() {
             onClick={() => {
               const ids = confirm?.ids ?? [];
               setConfirm(null);
-              deletePermanently(ids).catch((error: unknown) => console.error("Could not delete pages permanently", error));
+              deletePermanently(ids).catch((error: unknown) => {
+                console.error("Could not delete pages permanently", error);
+                showError(t("toast.deleteFailed"));
+              });
             }}
           >
             {t("trash.deletePermanently")}

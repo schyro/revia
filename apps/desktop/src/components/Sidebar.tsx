@@ -25,6 +25,7 @@ import { Tree } from "./ui/Tree";
 import { markCreated } from "../lib/motion";
 import { useCreateActions } from "../lib/create-actions";
 import { useTranslation } from "../lib/i18n";
+import { showError } from "../lib/toast";
 
 export function Sidebar() {
   const t = useTranslation();
@@ -527,7 +528,10 @@ function AccountRow() {
           danger
           onClick={() => {
             close();
-            signOut().catch((error: unknown) => console.error("Sign-out failed", error));
+            signOut().catch((error: unknown) => {
+              console.error("Sign-out failed", error);
+              showError(t("auth.signOut.failed"));
+            });
           }}
         >
           <LogOut className="size-3.5" /> {t("auth.signOut.title")}

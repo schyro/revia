@@ -9,6 +9,7 @@ import { setExpanded } from "./tree-expanded";
 import { undoableTree } from "./undo";
 import { workspaceDoc } from "./workspace";
 import { useTranslation } from "./i18n";
+import { showError } from "./toast";
 
 /** Creating top-level workspace items, shared by the sidebar and Home. */
 export function useCreateActions() {
@@ -49,7 +50,10 @@ export function useCreateActions() {
       // The pages are created before `instantiate` first awaits, so they are recorded.
       void undoableTree(() => instantiate(templateId, { kind: "page" }))
         .then((id) => open(markCreated(id)))
-        .catch((error: unknown) => console.error("Could not create a page from the template", error));
+        .catch((error: unknown) => {
+          console.error("Could not create a page from the template", error);
+          showError(t("toast.templateFailed"));
+        });
     },
   };
 }
