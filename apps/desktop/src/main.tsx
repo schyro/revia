@@ -1,3 +1,5 @@
+// First, so errors thrown while the other modules load are logged too.
+import "./lib/app-log-install";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";

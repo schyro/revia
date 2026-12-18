@@ -731,6 +731,13 @@ export const es = {
 
   "settings.about.addGuide": "Añadir",
   "settings.about.description": "Notas y tableros local-first para equipos pequeños.",
+  "settings.about.diagnostics.title": "Diagnóstico",
+  "settings.about.diagnostics.hint": "Inclúyelos cuando informes de un problema.",
+  "settings.about.diagnostics.openLogs": "Abrir carpeta de registros",
+  "settings.about.diagnostics.copy": "Copiar información de diagnóstico",
+  "settings.about.diagnostics.copied": "Copiado",
+  "settings.about.diagnostics.copyFailed": "No se pudo recopilar o copiar la información.",
+  "settings.about.diagnostics.openFailed": "No se pudo abrir la carpeta de registros.",
   "settings.about.gettingStarted": "Guía de primeros pasos",
   "settings.about.license": "Licencia",
   "settings.about.releases": "Versiones publicadas",

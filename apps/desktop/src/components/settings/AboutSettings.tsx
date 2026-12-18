@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { useNavigate } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import logo from "../../assets/logo.svg";
 import { version } from "../../../src-tauri/tauri.conf.json";
+import { diagnosticInfo, openLogFolder } from "../../lib/diagnostics";
 import { addGettingStartedPage } from "../../lib/getting-started";
 import { markCreated } from "../../lib/motion";
 import { currentUserId } from "../../lib/session";
@@ -45,6 +47,50 @@ function ExternalLinkRow({ label, href, value }: { label: string; href: string; 
         <ExternalLink className="size-3.5" aria-hidden />
       </span>
     </a>
+  );
+}
+
+/** The log folder and a summary to paste into a bug report. */
+function DiagnosticsSection() {
+  const t = useTranslation();
+  const [status, setStatus] = useState<"idle" | "copied" | "copyFailed" | "openFailed">("idle");
+
+  const copy = async () => {
+    setStatus("idle");
+    try {
+      await navigator.clipboard.writeText(await diagnosticInfo());
+      setStatus("copied");
+    } catch (error) {
+      console.error("Could not copy the diagnostic info", error);
+      setStatus("copyFailed");
+    }
+  };
+
+  const open = async () => {
+    setStatus("idle");
+    try {
+      await openLogFolder();
+    } catch (error) {
+      console.error("Could not open the log folder", error);
+      setStatus("openFailed");
+    }
+  };
+
+  return (
+    <div className="py-3.5">
+      <div className="text-[14.5px] text-fg">{t("settings.about.diagnostics.title")}</div>
+      <div className="mt-0.5 text-[13.5px] text-muted" role="status">
+        {status === "copyFailed" || status === "openFailed"
+          ? t(`settings.about.diagnostics.${status}`)
+          : t("settings.about.diagnostics.hint")}
+      </div>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {isTauri() && <SecondaryButton onClick={() => void open()}>{t("settings.about.diagnostics.openLogs")}</SecondaryButton>}
+        <SecondaryButton onClick={() => void copy()}>
+          {t(status === "copied" ? "settings.about.diagnostics.copied" : "settings.about.diagnostics.copy")}
+        </SecondaryButton>
+      </div>
+    </div>
   );
 }
 
@@ -141,6 +187,7 @@ export function AboutSettings({ onClose }: { onClose: () => void }) {
         <SettingRow label={t("settings.about.gettingStarted")}>
           <SecondaryButton onClick={addGuide}>{t("settings.about.addGuide")}</SecondaryButton>
         </SettingRow>
+        <DiagnosticsSection />
         <button type="button" onClick={() => { onClose(); openChangelog(); }} className="block w-full py-2.5 text-left text-[14px] text-muted hover:text-fg">
           {t("navigation.changelog")}
         </button>
