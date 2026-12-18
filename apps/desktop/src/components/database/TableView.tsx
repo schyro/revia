@@ -24,6 +24,9 @@ import { AddPropertyButton, PropertyMenu } from "./PropertyMenu";
 import { ValueEditor } from "./PropertyValue";
 import { useTranslation } from "../../lib/i18n";
 
+/** Narrowest the columns get before the table scrolls sideways, in pixels. */
+const columnMin = { select: 36, name: 220, property: 130, actions: 44 };
+
 export function TableView({
   databaseId,
   doc,
@@ -41,7 +44,10 @@ export function TableView({
 }) {
   const t = useTranslation();
   const shown = properties.filter((p) => !view.hiddenProperties.includes(p.id));
-  const columns = `36px minmax(260px, 2fr) repeat(${shown.length}, minmax(160px, 1fr)) 44px`;
+  const { select, name, property, actions } = columnMin;
+  const columns = `${select}px minmax(${name}px, 2fr) repeat(${shown.length}, minmax(${property}px, 1fr)) ${actions}px`;
+  // Every row is its own grid, so the width must not depend on cell content or columns misalign.
+  const minWidth = select + name + shown.length * property + actions;
   const last = rows[rows.length - 1];
 
   const order = rows.map((row) => row.page.id);
@@ -67,7 +73,7 @@ export function TableView({
   return (
     <div ref={containerRef}>
       <div className="overflow-x-auto rounded-card border border-line bg-panel/60">
-        <div className="min-w-max" role="grid" aria-label={t("database.table.title")} onKeyDown={(event) => onGridKey(event, onOpen)}>
+        <div style={{ minWidth }} role="grid" aria-label={t("database.table.title")} onKeyDown={(event) => onGridKey(event, onOpen)}>
           <div role="row" className="grid border-b border-line text-[12.5px] text-muted" style={{ gridTemplateColumns: columns }}>
             <div role="columnheader" className="grid place-items-center">
               <SelectBox

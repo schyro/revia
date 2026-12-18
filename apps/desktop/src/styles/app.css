@@ -338,9 +338,25 @@ body {
   background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
-  outline-offset: 1px;
+/* Layered, so that utilities such as outline-none can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+    outline-offset: 1px;
+  }
+}
+
+/* Page header actions keep their labels on one line in narrow windows. */
+@layer base {
+  header[data-tauri-drag-region] :where(button) {
+    white-space: nowrap;
+  }
+}
+
+/* Title bar text and buttons dim while the window is inactive; a hovered control stays bright. */
+[data-window-inactive] header[data-tauri-drag-region] > :not(:hover, :disabled),
+[data-window-inactive] [data-window-controls] > button:not(:hover) {
+  opacity: 0.5;
 }
 
 /* Thin, theme-aware scrollbars. */
@@ -433,6 +449,8 @@ body {
 .m-collapse {
   display: grid;
   grid-template-rows: 1fr;
+  /* Without a zero minimum the column grows with its content and rows never truncate. */
+  grid-template-columns: minmax(0, 1fr);
   transition:
     grid-template-rows var(--motion-slow) var(--ease-out),
     opacity var(--motion-slow) var(--ease-out);

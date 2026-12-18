@@ -18,6 +18,8 @@
         "dragDropEnabled": false,
         "width": 1200,
         "height": 800,
+        "minWidth": 760,
+        "minHeight": 500,
         "center": true,
         "visible": false
       }

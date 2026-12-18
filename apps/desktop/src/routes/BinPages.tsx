@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw, Settings, Trash2 } from "lucide-react";
 import {
   archiveItems,
   purgeDueAt,
@@ -50,9 +50,9 @@ function BinLayout({ title, actions, children }: { title: string; actions?: Reac
     <div className="flex min-h-0 flex-1 flex-col">
       <header
         data-tauri-drag-region
-        className={`flex h-12 shrink-0 items-center gap-2 border-b border-line px-8 text-[13px] ${windowControlsInset}`}
+        className={`@container flex h-12 shrink-0 items-center gap-2 border-b border-line px-8 text-[13px] ${windowControlsInset}`}
       >
-        <span className="font-medium">{title}</span>
+        <span className="truncate font-medium">{title}</span>
         <span data-tauri-drag-region className="flex-1 self-stretch" />
         <OnlineAvatars />
         {actions}
@@ -163,21 +163,27 @@ export function TrashPage() {
     ? t("trash.deletePageConfirm", { name: confirm.page.title || t("common.untitled"), scope })
     : confirm && t("trash.emptyConfirm", { count: confirm.ids.length, scope });
 
+  const retentionText = retention === null ? t("trash.retention.untilDeleted") : t("trash.retention.duration", { duration: retentionLabel(retention, t) });
+
+  // Below 36rem of header width the retention note moves into the tooltip of an icon-only settings button.
   const actions = (
     <>
-      <span className="text-faint">{retention === null ? t("trash.retention.untilDeleted") : t("trash.retention.duration", { duration: retentionLabel(retention, t) })}</span>
+      <span className="truncate text-faint @max-xl:hidden">{retentionText}</span>
       <button
         type="button"
         onClick={() => openAppSettings("teamspace")}
-        className="rounded-control px-2.5 py-1 text-muted hover:bg-hover hover:text-fg"
+        title={`${retentionText} · ${t("trash.changeInSettings")}`}
+        aria-label={t("trash.changeInSettings")}
+        className="shrink-0 rounded-control px-2.5 py-1 text-muted hover:bg-hover hover:text-fg @max-xl:px-1.5"
       >
-        {t("trash.changeInSettings")}
+        <span className="@max-xl:hidden">{t("trash.changeInSettings")}</span>
+        <Settings className="hidden size-4 @max-xl:block" />
       </button>
       <button
         type="button"
         disabled={items.length === 0}
         onClick={() => setConfirm({ ids: items.map((p) => p.id) })}
-        className="rounded-control px-2.5 py-1 text-danger hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
+        className="shrink-0 rounded-control px-2.5 py-1 text-danger hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
       >
         {t("trash.emptyAction")}
       </button>

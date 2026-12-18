@@ -34,9 +34,28 @@ export function WindowControls() {
     };
     refresh();
     const unlisten = win.onResized(refresh);
+
+    // app.css dims the title bar while another window has the focus.
+    const root = document.documentElement;
+    const setActive = (active: boolean) => root.toggleAttribute("data-window-inactive", !active);
+    // An event that arrives first is newer than the answer to the initial query.
+    let focusChanged = false;
+    const unlistenFocus = win.onFocusChanged(({ payload }) => {
+      focusChanged = true;
+      if (!cancelled) setActive(payload);
+    });
+    win
+      .isFocused()
+      .then((value) => {
+        if (!cancelled && !focusChanged) setActive(value);
+      })
+      .catch((error: unknown) => console.error("Could not read the window focus", error));
+
     return () => {
       cancelled = true;
+      root.removeAttribute("data-window-inactive");
       void unlisten.then((fn) => fn());
+      void unlistenFocus.then((fn) => fn());
     };
   }, []);
 
@@ -63,7 +82,7 @@ export function WindowControls() {
         type="button"
         aria-label={t("common.close")}
         onClick={() => void run(win.close())}
-        className={`${button} hover:!bg-[#e81123] hover:!text-white`}
+        className={`${button} hover:!bg-[#c42b1c] hover:!text-white`}
       >
         <X className="size-4" />
       </button>
