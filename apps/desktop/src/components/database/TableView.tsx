@@ -13,6 +13,7 @@ import {
 import { archiveRow, archiveRows, createRowInView, trashRows, type Row } from "../../lib/database";
 import { duplicateRow } from "../../lib/templates";
 import { moveToTrash } from "../../lib/trash";
+import { showError } from "../../lib/toast";
 import { undoableRows } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
 import { exitItem, exitItems, markCreated, useGrowIn } from "../../lib/motion";
@@ -384,9 +385,10 @@ function RowMenu({
   const rowId = row.page.id;
 
   const duplicate = () => {
-    void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).then(markCreated, (error: unknown) =>
-      console.error("Could not duplicate the row", error),
-    );
+    void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).then(markCreated, (error: unknown) => {
+      console.error("Could not duplicate the row", error);
+      showError(t("toast.duplicateFailed"));
+    });
   };
 
   return (

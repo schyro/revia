@@ -11,6 +11,7 @@ import { exportPage, importFiles, readPickedFiles } from "../lib/transfer/app";
 import { CheckBox } from "./ui/CheckBox";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 import { useTranslation } from "../lib/i18n";
+import { showError, showToast } from "../lib/toast";
 
 const FORMATS = [
   { value: "markdown", label: "Markdown", hintKey: "transfer.formatHint.markdown" },
@@ -41,9 +42,11 @@ export function ExportDialog({ page, open, onClose }: { page: PageMeta; open: bo
     setBusy(true);
     setError(null);
     withTaskbarProgress(exportPage(page.id, { format, includeSubpages: isFolder || (askSubpages && includeSubpages), members }))
-      .then(() => {
+      .then((saved) => {
         setBusy(false);
         onClose();
+        // PDF only opens the print dialog, which does not say whether anything was saved.
+        if (saved && format !== "pdf") showToast({ message: t("toast.exported") });
       })
       .catch((reason: unknown) => {
         console.error("Could not export the page", reason);
@@ -98,7 +101,6 @@ export function useImportPicker(): { pick: (parentId: string | null) => void; el
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const onChange = (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -112,7 +114,7 @@ export function useImportPicker(): { pick: (parentId: string | null) => void; el
       })
       .catch((reason: unknown) => {
         if (!(reason instanceof ImportError)) console.error("Could not import the files", reason);
-        setError(reason instanceof ImportError ? reason.message : t("transfer.importFailed"));
+        showError(reason instanceof ImportError ? reason.message : t("transfer.importFailed"));
       })
       .finally(() => {
         if (input.current) input.current.value = "";
@@ -120,23 +122,15 @@ export function useImportPicker(): { pick: (parentId: string | null) => void; el
   };
 
   const element = (
-    <>
-      <input
-        ref={input}
-        type="file"
-        accept=".zip,.md,.markdown"
-        multiple
-        hidden
-        data-import-input=""
-        onChange={(event) => onChange(event.target.files)}
-      />
-      <Dialog open={error !== null} onClose={() => setError(null)} title={t("transfer.import")}>
-        <p className="text-[13.5px] text-muted">{error}</p>
-        <div className="mt-5 flex justify-end">
-          <PrimaryButton onClick={() => setError(null)}>{t("common.ok")}</PrimaryButton>
-        </div>
-      </Dialog>
-    </>
+    <input
+      ref={input}
+      type="file"
+      accept=".zip,.md,.markdown"
+      multiple
+      hidden
+      data-import-input=""
+      onChange={(event) => onChange(event.target.files)}
+    />
   );
 
   return {

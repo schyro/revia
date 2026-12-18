@@ -1,5 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import { translate } from "./i18n";
+import { showError } from "./toast";
 
 let permission: Promise<boolean> | null = null;
 
@@ -15,5 +17,6 @@ export async function notify(title: string, body: string): Promise<void> {
     if (await permission) sendNotification({ title, body });
   } catch (error) {
     console.error("Notification failed", error);
+    showError(translate("toast.notificationFailed"));
   }
 }

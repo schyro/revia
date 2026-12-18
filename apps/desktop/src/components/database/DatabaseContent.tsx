@@ -23,6 +23,7 @@ import { ViewSettingsPanel } from "./ViewSettingsPanel";
 import { ViewSortMenu } from "./ViewSortMenu";
 import { useTranslation } from "../../lib/i18n";
 import { useFindShortcuts } from "../../lib/find-shortcuts";
+import { showError } from "../../lib/toast";
 
 const viewIcon = { board: SquareKanban, table: Table2 };
 
@@ -87,7 +88,10 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
       }),
     )
       .then((id) => setPeekId(markCreated(id)))
-      .catch((error: unknown) => console.error("Could not create a row from the template", error));
+      .catch((error: unknown) => {
+        console.error("Could not create a row from the template", error);
+        showError(t("toast.templateFailed"));
+      });
   };
 
   return (

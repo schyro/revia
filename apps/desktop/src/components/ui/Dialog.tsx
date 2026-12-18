@@ -31,7 +31,14 @@ export function Modal({
   const t = useTranslation();
   useClosablePanel(open, onClose);
   const { refs, context } = useFloating({ open, onOpenChange: (next) => !next && onClose() });
-  const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "mousedown" }), useRole(context, { role: "dialog" })]);
+  const { getFloatingProps } = useInteractions([
+    useDismiss(context, {
+      outsidePressEvent: "mousedown",
+      // Toasts sit above the modal; pressing one of their buttons leaves it open.
+      outsidePress: (event) => !(event.target instanceof Element && event.target.closest("[data-toaster]")),
+    }),
+    useRole(context, { role: "dialog" }),
+  ]);
   const state = usePresence(open, MOTION.fast);
   // While closing, the dialog keeps showing what it showed when it was open: callers often
   // clear the data behind it at the same time.

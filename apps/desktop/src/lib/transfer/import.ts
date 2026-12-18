@@ -378,6 +378,8 @@ export type ImportTarget = {
    * packaged images all become plain text.
    */
   saveImage?: (file: File) => Promise<{ url: string; name?: string }>;
+  /** Told how many pages stayed empty because their content could not be written. */
+  onIncomplete?: (failed: number) => void;
 };
 
 /**
@@ -452,7 +454,10 @@ export async function runImport(plans: readonly ImportPlan[], target: ImportTarg
       }),
   );
   await Promise.all(fills);
-  if (failed > 0) console.warn(`${failed} imported page(s) could not be filled`);
+  if (failed > 0) {
+    console.warn(`${failed} imported page(s) could not be filled`);
+    target.onIncomplete?.(failed);
+  }
   // Roots are the entries created directly under the target, in creation order.
   return created.flatMap(({ plan, ids }) => plan.roots.map((root) => ids.get(root.key)!));
 }

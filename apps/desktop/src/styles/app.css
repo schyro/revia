@@ -753,3 +753,9 @@ html:active-view-transition-type(theme)::view-transition-new(root) {
     opacity: 0;
   }
 }
+
+/* Toasts rise into place; under Reduce motion only the fade is left. */
+.m-toast {
+  --m-y: 8px;
+  animation: m-pop-in var(--motion-base) var(--ease-out);
+}

@@ -3,6 +3,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
 import { useTranslation } from "../lib/i18n";
+import { showError } from "../lib/toast";
 
 /** True inside the Tauri window, where the native title bar is replaced by the app-drawn one. */
 export const hasCustomTitleBar = isTauri();
@@ -61,7 +62,11 @@ export function WindowControls() {
 
   if (!hasCustomTitleBar) return null;
   const win = getCurrentWindow();
-  const run = (action: Promise<void>) => action.catch((error: unknown) => console.error("Window action failed", error));
+  const run = (action: Promise<void>) =>
+    action.catch((error: unknown) => {
+      console.error("Window action failed", error);
+      showError(t("toast.windowActionFailed"));
+    });
 
   return (
     // Above the row side panel (z-40), which also reaches the top-right corner.

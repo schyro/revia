@@ -3,7 +3,9 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { create } from "zustand";
 import { flushLocal } from "./persistence/attach";
+import { translate } from "./i18n";
 import { refreshTray } from "./taskbar";
+import { showError } from "./toast";
 
 /*
  * Desktop-only behavior of the app window: closing it to the tray and starting at login.
@@ -78,7 +80,10 @@ export function installCloseToTray(): void {
       // The window closes when this handler returns, and with it the app.
       await flushBeforeExit();
     })
-    .catch((error: unknown) => console.error("Could not watch window close", error));
+    .catch((error: unknown) => {
+      console.error("Could not watch window close", error);
+      showError(translate("toast.closeToTrayFailed"));
+    });
   void listen(QUIT_REQUESTED_EVENT, async () => {
     await flushBeforeExit();
     await invoke("quit_now");

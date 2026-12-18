@@ -5,7 +5,7 @@ import { Archive, Maximize2, Trash2, X } from "lucide-react";
 import { updatePage, type PropertyDefinition } from "@revia/core";
 import { usePageDoc } from "../../lib/page-doc";
 import { PeekedCardContext } from "../../lib/presence";
-import { moveToTrash } from "../../lib/trash";
+import { archivePage, moveToTrash } from "../../lib/trash";
 import { undoableRows } from "../../lib/undo";
 import { exitItem } from "../../lib/motion";
 import { usePage, workspaceDoc } from "../../lib/workspace";
@@ -93,7 +93,7 @@ export function RowPeek({
           type="button"
             title={t("database.row.archive")}
             aria-label={t("database.row.archive")}
-          onClick={() => exitItem(rowId, () => recordRow(() => updatePage(workspaceDoc, rowId, { archived: true })))}
+          onClick={() => exitItem(rowId, () => archivePage(rowId))}
           className={button}
         >
           <Archive className="size-3.5" />

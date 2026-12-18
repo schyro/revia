@@ -29,7 +29,8 @@ import {
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { undoable, undoIn, whiteboardScope } from "../../lib/undo";
 import { saveExport } from "../../lib/transfer/save";
-import { useTranslation, type MessageKey } from "../../lib/i18n";
+import { translate, useTranslation, type MessageKey } from "../../lib/i18n";
+import { showError, showToast } from "../../lib/toast";
 import { ArrowDownToLine, ArrowUpToLine, BoxSelect, Circle, Copy, Diamond, Frame, ImagePlus, Lock, LockOpen, Maximize, Square, StickyNote, Trash2, Type } from "lucide-react";
 import { ImageCache, renderPng, storeImage } from "./assets";
 import {
@@ -203,7 +204,11 @@ const hasText = (el: WhiteboardElement) => hasStyledText(el.type) || el.type ===
 function openLink(url: string) {
   const safe = normalizeLink(url);
   if (!safe) return;
-  if (isTauri()) void invoke("plugin:opener|open_url", { url: safe }).catch((error: unknown) => console.error("Could not open the link", error));
+  if (isTauri())
+    void invoke("plugin:opener|open_url", { url: safe }).catch((error: unknown) => {
+      console.error("Could not open the link", error);
+      showError(translate("toast.openLinkFailed"));
+    });
   else window.open(safe, "_blank", "noopener,noreferrer");
 }
 
@@ -907,7 +912,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       const data = await renderPng(all, targets, themeRef.current, images.images, t("whiteboard.frame"));
       if (!data) return;
       const name = (page.title.trim() || t("whiteboard.title")).replace(/[\\/:*?"<>|]+/g, "-");
-      await saveExport({ fileName: `${name}.png`, mime: "image/png", data });
+      if (await saveExport({ fileName: `${name}.png`, mime: "image/png", data })) showToast({ message: t("toast.exported") });
     } catch (error) {
       console.error("Could not export the whiteboard", error);
       setNotice(t("whiteboard.exportFailed"));

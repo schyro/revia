@@ -5,6 +5,7 @@ import { authErrorText, listAppRepos, relayConnect, type RelayConfig } from "../
 import { buildInvite, listenForInvites, useInvites, type Invite } from "../lib/invite";
 import { activeTeamspace, loadUser, useSession } from "../lib/session";
 import { useTranslation } from "../lib/i18n";
+import { showError, showToast } from "../lib/toast";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 import { SignInDialog } from "./SignInDialog";
 import { Trans } from "./ui/Trans";
@@ -20,6 +21,7 @@ const hostOf = (url: string) => {
 
 /** Copies `text` and shows a check for a moment. */
 function CopyButton({ text, label }: { text: string; label: string }) {
+  const t = useTranslation();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -32,7 +34,16 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       aria-label={label}
       title={label}
       onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => setCopied(true));
+        void navigator.clipboard.writeText(text).then(
+          () => {
+            setCopied(true);
+            showToast({ message: t("toast.linkCopied") });
+          },
+          (error: unknown) => {
+            console.error("Could not copy to the clipboard", error);
+            showError(t("toast.copyFailed"));
+          },
+        );
       }}
       className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-line text-muted hover:bg-hover hover:text-fg"
     >

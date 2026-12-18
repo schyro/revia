@@ -20,6 +20,7 @@ import { SlashMenu } from "./editor/SlashMenu";
 import { spellCheck } from "./editor/spellCheck";
 import { editorSchema } from "./editor/schema";
 import { translate, useEditorDictionary, useTranslation } from "../lib/i18n";
+import { showError } from "../lib/toast";
 
 export type EditorHandle = {
   focus(): void;
@@ -123,7 +124,8 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
       if (!target) throw new Error(translate("editor.image.unavailable"));
       return { props: await saveTeamImage(target, file) };
     } catch (error) {
-      setImageError(error instanceof Error && !(error instanceof DOMException) ? error.message : translate("editor.image.saveFailed"));
+      console.error("Could not add the image", error);
+      showError(error instanceof Error && !(error instanceof DOMException) ? error.message : translate("editor.image.saveFailed"));
       throw error;
     }
   }, [local, target]);

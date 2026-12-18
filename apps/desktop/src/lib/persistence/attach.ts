@@ -1,5 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import * as Y from "yjs";
+import { translate } from "../i18n";
+import { showError } from "../toast";
 import { storeAppend, storeLoad, storeReplace } from "./local-store";
 import { usePersistenceStatus } from "./status";
 import { createWriteQueue, flushQueues, type WriteQueue } from "./write-queue";
@@ -61,7 +63,10 @@ export async function attachLocalPersistence(
   const status = usePersistenceStatus.getState();
   const queue = createWriteQueue({
     onError: (error, failures) => {
-      if (failures === 1) console.error(`Local persistence write failed for ${name}; retrying`, error);
+      if (failures === 1) {
+        console.error(`Local persistence write failed for ${name}; retrying`, error);
+        showError(translate("toast.saveFailed"));
+      }
       status.markFailing(name);
     },
     onRecover: () => status.markHealthy(name),

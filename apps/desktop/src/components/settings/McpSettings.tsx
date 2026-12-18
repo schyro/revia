@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { mcpStatus, newMcpToken, updateMcp, type McpPatch, type McpStatus } from "../../lib/mcp/settings";
 import { useTranslation } from "../../lib/i18n";
+import { showError } from "../../lib/toast";
 import { CheckBox } from "../ui/CheckBox";
 import { SecondaryButton } from "../ui/Dialog";
 import { Segmented, SettingRow, SettingsHeading } from "./controls";
@@ -20,7 +21,10 @@ function CodeBlock({ text }: { text: string }) {
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1500);
       })
-      .catch((e: unknown) => console.error("Could not copy to the clipboard", e));
+      .catch((e: unknown) => {
+        console.error("Could not copy to the clipboard", e);
+        showError(t("toast.copyFailed"));
+      });
   };
   return (
     <div className="relative mt-3">

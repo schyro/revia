@@ -3,7 +3,7 @@ import { useClosablePanel } from "../../lib/panel-stack";
 
 /**
  * Pointer-downs on these never close a side panel: floating menus, BlockNote UI, dialogs,
- * the title bar and window controls.
+ * the title bar, window controls and toasts.
  */
 const KEEP_OPEN_SELECTOR = [
   "[data-floating-ui-portal]",
@@ -14,6 +14,7 @@ const KEEP_OPEN_SELECTOR = [
   "[role='listbox']",
   "[data-tauri-drag-region]",
   "[data-window-controls]",
+  "[data-toaster]",
 ].join(",");
 
 /**

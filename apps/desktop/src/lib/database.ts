@@ -12,6 +12,8 @@ import {
   queryRows,
   readValue,
   readViews,
+  restoreFromArchive,
+  restoreFromTrash,
   setValue,
   trashPage,
   updatePage,
@@ -24,8 +26,9 @@ import {
 import { acquireDoc, syncTarget, useDoc } from "./docs";
 import { usePages, workspaceDoc } from "./workspace";
 import { currentUserId } from "./session";
-import { undoableRows } from "./undo";
-import { translate } from "./i18n";
+import { databaseScope, undoableRows } from "./undo";
+import { withUndoToast } from "./undo-toast";
+import { translate, type PluralKey } from "./i18n";
 
 export type DatabaseState = {
   properties: PropertyDefinition[];
@@ -205,7 +208,7 @@ export function createRowInView(
 
 /** Hides a row from its database's views (undoable). */
 export function archiveRow(databaseId: string, doc: Y.Doc, rowId: string): void {
-  undoableRows(databaseId, doc, () => updatePage(workspaceDoc, rowId, { archived: true }));
+  archiveRows(databaseId, doc, [rowId]);
 }
 
 /*
@@ -233,14 +236,29 @@ export function setRowsValue(
 }
 
 export function archiveRows(databaseId: string, doc: Y.Doc, rowIds: string[]): void {
-  undoableRows(databaseId, doc, () => {
-    for (const id of rowIds) updatePage(workspaceDoc, id, { archived: true });
-  });
+  removeRows(databaseId, doc, rowIds, "toast.archived", "toast.rowsArchived", (id) => updatePage(workspaceDoc, id, { archived: true }), restoreFromArchive);
 }
 
 export function trashRows(databaseId: string, doc: Y.Doc, rowIds: string[]): void {
   const opts = { by: currentUserId(), at: Date.now() };
-  undoableRows(databaseId, doc, () => {
-    for (const id of rowIds) trashPage(workspaceDoc, id, opts);
-  });
+  removeRows(databaseId, doc, rowIds, "toast.trashed", "toast.rowsTrashed", (id) => trashPage(workspaceDoc, id, opts), restoreFromTrash);
+}
+
+/** Archives or trashes rows as one history entry and offers to undo it. */
+function removeRows(
+  databaseId: string,
+  doc: Y.Doc,
+  rowIds: string[],
+  one: "toast.archived" | "toast.trashed",
+  many: PluralKey,
+  remove: (id: string) => void,
+  restore: (workspace: Y.Doc, id: string) => void,
+): void {
+  const each = (fn: (id: string) => void) => () => undoableRows(databaseId, doc, () => rowIds.forEach(fn));
+  const only = rowIds.length === 1 ? readPages(workspaceDoc).find((page) => page.id === rowIds[0]) : undefined;
+  const message =
+    rowIds.length === 1
+      ? translate(one, { name: only?.title || translate("common.untitled") })
+      : translate(many, { count: rowIds.length });
+  withUndoToast(databaseScope(databaseId), message, each(remove), each((id) => restore(workspaceDoc, id)));
 }

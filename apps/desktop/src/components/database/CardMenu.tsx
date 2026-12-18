@@ -4,6 +4,7 @@ import { Archive, Check, CircleDot, Copy, Ellipsis, PanelRight, Pencil, Trash2 }
 import { readValue, setValue, type PropertyDefinition } from "@revia/core";
 import { archiveRow, type Row } from "../../lib/database";
 import { moveToTrash } from "../../lib/trash";
+import { showError } from "../../lib/toast";
 import { duplicateRow } from "../../lib/templates";
 import { exitItem, markCreated } from "../../lib/motion";
 import { undoableRows } from "../../lib/undo";
@@ -63,9 +64,10 @@ function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close 
   };
 
   const duplicate = () => {
-    void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).then(markCreated, (error: unknown) =>
-      console.error("Could not duplicate the row", error),
-    );
+    void undoableRows(databaseId, doc, () => duplicateRow(databaseId, doc, rowId)).then(markCreated, (error: unknown) => {
+      console.error("Could not duplicate the row", error);
+      showError(t("toast.duplicateFailed"));
+    });
   };
 
   return (

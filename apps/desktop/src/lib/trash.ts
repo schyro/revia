@@ -15,16 +15,19 @@ import {
   restoreFromArchive,
   restoreFromTrash,
   trashPage,
+  updatePage,
   RETENTION_CHOICES,
   trashRetentionDays,
   type PageMeta,
   type WorkspaceSettings,
 } from "@revia/core";
 import { acquireDoc, waitForSync } from "./docs";
-import type { Translate } from "./i18n";
+import { translate, type MessageKey, type Translate } from "./i18n";
 import { compactLocal } from "./persistence/attach";
 import { currentUserId } from "./session";
-import { databaseScope, undoable, undoableTree } from "./undo";
+import { showToast } from "./toast";
+import { databaseScope, TREE_SCOPE, undoable, undoableTree } from "./undo";
+import { withUndoToast } from "./undo-toast";
 import { isLocalWorkspace, workspaceDoc, workspaceProvider } from "./workspace";
 
 /** Transaction origin of purges. No undo history tracks it: a purge cannot be undone. */
@@ -42,35 +45,69 @@ function findPage(id: string): PageMeta | undefined {
 }
 
 /**
- * Runs a change to one page in the undo history it belongs to: its database's for a
- * database row (also when the board or table is on screen), else the page tree's.
+ * The undo history a change to one page belongs to: its database's for a database row
+ * (also when the board or table is on screen), else the page tree's.
  */
-function recordFor<T>(id: string, fn: () => T): T {
+function scopeOf(id: string): string {
   const page = findPage(id);
   const parent = page?.parentId ? findPage(page.parentId) : undefined;
-  return parent?.kind === "database" ? undoable(databaseScope(parent.id), [workspaceDoc], fn) : undoableTree(fn);
+  return parent?.kind === "database" ? databaseScope(parent.id) : TREE_SCOPE;
+}
+
+/** A toast text that names the page. */
+function named(key: MessageKey, pageId: string): string {
+  const page = findPage(pageId);
+  return translate(key, { name: page?.title || translate(page?.folder ? "pages.untitledFolder" : "common.untitled") });
+}
+
+/** Records `change` in `scopeId` and offers to undo it (`revert`: see `withUndoToast`). */
+function recordWithUndo(scopeId: string, message: string, change: () => void, revert: () => void): void {
+  const record = (fn: () => void) => () => undoable(scopeId, [workspaceDoc], fn);
+  withUndoToast(scopeId, message, record(change), record(revert));
 }
 
 /** Moves a page, folder, database or database row (with everything below it) to the Trash. Undoable. */
 export function moveToTrash(pageId: string): void {
-  recordFor(pageId, () => trashPage(workspaceDoc, pageId, { by: currentUserId(), at: Date.now() }));
+  recordWithUndo(
+    scopeOf(pageId),
+    named("toast.trashed", pageId),
+    () => trashPage(workspaceDoc, pageId, { by: currentUserId(), at: Date.now() }),
+    () => restoreFromTrash(workspaceDoc, pageId),
+  );
+}
+
+/** Archives a page or database row. Undoable. */
+export function archivePage(pageId: string): void {
+  recordWithUndo(
+    scopeOf(pageId),
+    named("toast.archived", pageId),
+    () => updatePage(workspaceDoc, pageId, { archived: true }),
+    () => restoreFromArchive(workspaceDoc, pageId),
+  );
 }
 
 // The Archive and Trash screens undo in the page tree's history, whatever the item is.
 
 /** Moves an archived page to the Trash from the Archive screen. Undoable there. */
 export function trashArchived(pageId: string): void {
-  undoableTree(() => trashPage(workspaceDoc, pageId, { by: currentUserId(), at: Date.now() }));
+  recordWithUndo(
+    TREE_SCOPE,
+    named("toast.trashed", pageId),
+    () => trashPage(workspaceDoc, pageId, { by: currentUserId(), at: Date.now() }),
+    () => restoreFromTrash(workspaceDoc, pageId),
+  );
 }
 
 /** Takes a page out of the Trash (back to the Archive if it was archived before). Undoable on the Trash screen. */
 export function restoreTrashed(pageId: string): void {
   undoableTree(() => restoreFromTrash(workspaceDoc, pageId));
+  showToast({ message: named("toast.restored", pageId) });
 }
 
 /** Takes a page out of the Archive. Undoable on the Archive screen. */
 export function restoreArchived(pageId: string): void {
   undoableTree(() => restoreFromArchive(workspaceDoc, pageId));
+  showToast({ message: named("toast.restored", pageId) });
 }
 
 /** Opens a doc, lets it load (and sync when it has a relay), changes it, and lets it go. */
