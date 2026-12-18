@@ -55,12 +55,15 @@ type AppearanceState = {
   boardCardStyle: BoardCardStyle;
   motion: MotionPreference;
   scale: AppScale;
+  /** Spell checking in the page editor. Other fields never have it (lib/input-hygiene.ts). */
+  spellCheck: boolean;
   setTheme: (theme: ThemePreference) => void;
   setTextSize: (textSize: TextSize) => void;
   setPageWidth: (pageWidth: PageWidth) => void;
   setBoardCardStyle: (boardCardStyle: BoardCardStyle) => void;
   setMotion: (motion: MotionPreference) => void;
   setScale: (scale: AppScale) => void;
+  setSpellCheck: (spellCheck: boolean) => void;
 };
 
 const textSizes: readonly TextSize[] = ["small", "default", "large"];
@@ -87,17 +90,19 @@ export const useAppearance = create<AppearanceState>()(
       boardCardStyle: "compact",
       motion: "system",
       scale: 1,
+      spellCheck: true,
       setTheme: (theme) => set({ theme }),
       setTextSize: (textSize) => set({ textSize }),
       setPageWidth: (pageWidth) => set({ pageWidth }),
       setBoardCardStyle: (boardCardStyle) => set({ boardCardStyle }),
       setMotion: (motion) => set({ motion }),
       setScale: (scale) => set({ scale }),
+      setSpellCheck: (spellCheck) => set({ spellCheck }),
     }),
     {
       name: STORAGE_KEY,
       version: 1,
-      partialize: ({ theme, textSize, pageWidth, boardCardStyle, motion, scale }) => ({ theme, textSize, pageWidth, boardCardStyle, motion, scale }),
+      partialize: ({ theme, textSize, pageWidth, boardCardStyle, motion, scale, spellCheck }) => ({ theme, textSize, pageWidth, boardCardStyle, motion, scale, spellCheck }),
       // Values written by a newer or older version must not break the app.
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as Partial<Record<keyof AppearanceState, unknown>>;
@@ -109,6 +114,7 @@ export const useAppearance = create<AppearanceState>()(
           boardCardStyle: boardCardStyles.find((style) => style.value === stored.boardCardStyle)?.value ?? current.boardCardStyle,
           motion: motions.includes(stored.motion as MotionPreference) ? (stored.motion as MotionPreference) : current.motion,
           scale: appScales.includes(stored.scale as AppScale) ? (stored.scale as AppScale) : current.scale,
+          spellCheck: typeof stored.spellCheck === "boolean" ? stored.spellCheck : current.spellCheck,
         };
       },
     },

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { Bot, Cloud, Info, Keyboard, Monitor, Palette, PanelLeft, Users, type LucideIcon } from "lucide-react";
+import { Bot, Cloud, Info, Keyboard, Monitor, Palette, PanelLeft, SquarePen, Users, type LucideIcon } from "lucide-react";
 import { Modal } from "../ui/Dialog";
 import { SignInDialog } from "../SignInDialog";
 import { RestoreBackupDialog } from "../RestoreBackupDialog";
@@ -9,13 +9,14 @@ import { AboutSettings } from "./AboutSettings";
 import { AccountSettings } from "./AccountSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DesktopSettings } from "./DesktopSettings";
+import { EditorSettings } from "./EditorSettings";
 import { McpSettings } from "./McpSettings";
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { SidebarSettings } from "./SidebarSettings";
 import { TeamspaceSettings } from "./TeamspaceSettings";
 import { useTranslation, type MessageKey } from "../../lib/i18n";
 
-export type AppSettingsTab = "appearance" | "sidebar" | "desktop" | "agents" | "account" | "teamspace" | "shortcuts" | "about";
+export type AppSettingsTab = "appearance" | "editor" | "sidebar" | "desktop" | "agents" | "account" | "teamspace" | "shortcuts" | "about";
 
 const OPEN_EVENT = "revia:open-app-settings";
 
@@ -29,6 +30,7 @@ export function openAppSettings(tab: AppSettingsTab = "appearance"): void {
 
 const allTabs: { id: AppSettingsTab; labelKey: MessageKey; Icon: LucideIcon }[] = [
   { id: "appearance", labelKey: "settings.appearance.title", Icon: Palette },
+  { id: "editor", labelKey: "settings.editor.title", Icon: SquarePen },
   { id: "sidebar", labelKey: "settings.sidebar.title", Icon: PanelLeft },
   { id: "desktop", labelKey: "settings.desktop.title", Icon: Monitor },
   { id: "agents", labelKey: "settings.mcp.title", Icon: Bot },
@@ -116,6 +118,7 @@ export function AppSettings() {
           </nav>
           <div className="min-w-0 flex-1 overflow-y-auto px-6 pt-8 pb-8 sm:px-10">
             {tab === "appearance" && <AppearanceSettings />}
+            {tab === "editor" && <EditorSettings />}
             {tab === "sidebar" && <SidebarSettings />}
             {tab === "desktop" && <DesktopSettings />}
             {tab === "agents" && <McpSettings />}
