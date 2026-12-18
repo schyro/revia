@@ -170,7 +170,7 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
           </Popover>
         </div>
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         {hasOwnIcon(page) && (
           <Popover
             className="p-0"
@@ -183,21 +183,33 @@ function TitleInput({ page, databaseId, onEnter }: { page: PageMeta; databaseId?
             {picker}
           </Popover>
         )}
-        <input
+        <textarea
           key={page.id}
           data-app-undo
+          rows={1}
           autoFocus={page.title === ""}
           value={page.title}
-          onChange={(event) => rename(event.target.value)}
+          onChange={(event) => {
+            // A title is one line that only wraps: pasted or dropped line breaks become spaces.
+            const field = event.currentTarget;
+            const title = field.value.replace(/[\r\n]/g, " ");
+            if (title !== field.value) {
+              // Same length, so the caret stays where the paste left it.
+              const { selectionStart, selectionEnd } = field;
+              field.value = title;
+              field.setSelectionRange(selectionStart, selectionEnd);
+            }
+            rename(title);
+          }}
           onKeyDown={(event) => {
-            if (event.key === "Enter") {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.preventDefault();
               onEnter?.();
             }
           }}
           placeholder={t("common.untitled")}
           aria-label={t("pages.pageTitle")}
-          className="min-w-0 flex-1 bg-transparent text-(length:--page-title) leading-tight font-bold tracking-tight outline-none placeholder:text-faint"
+          className="field-sizing-content block w-full min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-(length:--page-title) leading-tight font-bold tracking-tight wrap-break-word outline-none placeholder:text-faint"
         />
       </div>
     </div>
