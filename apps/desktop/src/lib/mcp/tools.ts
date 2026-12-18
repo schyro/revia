@@ -257,7 +257,7 @@ function readTools(): Tool[] {
         const repoId = findTeamspace(str(args, "teamspace"));
         const session = useSession.getState();
         if (session.activeRepoId !== repoId) {
-          void router.navigate({ to: "/", viewTransition: false });
+          void router.navigate({ to: "/" });
           session.setActive(repoId);
         }
         if (!(await whenWorkspaceOpened(repoId, SWITCH_TIMEOUT_MS))) {

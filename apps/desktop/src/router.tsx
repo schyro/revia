@@ -28,10 +28,6 @@ export const router = createRouter({
   defaultErrorComponent: RouteError,
   defaultNotFoundComponent: NotFound,
   defaultOnCatch: (error, info) => console.error("Caught a route error", error, info.componentStack),
-  // Opening another page fades the page area in (app.css); the first load does not animate.
-  defaultViewTransition: {
-    types: ({ fromLocation, pathChanged }) => (fromLocation && pathChanged ? ["page"] : false),
-  },
 });
 
 declare module "@tanstack/react-router" {
