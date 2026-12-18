@@ -433,6 +433,8 @@ body {
 .m-collapse {
   display: grid;
   grid-template-rows: 1fr;
+  /* Without a zero minimum the column grows with its content and rows never truncate. */
+  grid-template-columns: minmax(0, 1fr);
   transition:
     grid-template-rows var(--motion-slow) var(--ease-out),
     opacity var(--motion-slow) var(--ease-out);
