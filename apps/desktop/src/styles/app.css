@@ -717,6 +717,11 @@ html:active-view-transition-type(theme)::view-transition-new(root) {
   transform-origin: top left;
 }
 
+/* Shortcut badges keep their casing: Mantine's uppercase turns "Shift" into "SHİFT" under lang="tr". */
+.revia-editor .bn-suggestion-menu .mantine-Badge-root {
+  text-transform: none;
+}
+
 .revia-caret {
   position: absolute;
   top: 0;
