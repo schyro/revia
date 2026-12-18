@@ -1,6 +1,8 @@
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { create } from "zustand";
+import { flushLocal } from "./persistence/attach";
 import { refreshTray } from "./taskbar";
 
 /*
@@ -39,20 +41,48 @@ export const useDesktopPrefs = create<DesktopPrefsState>()((set) => ({
 }));
 
 /**
- * Hides the window instead of closing it while "Close to tray" is on, for every close
- * request: the title bar button, Alt+F4 and the taskbar. The tray icon's Quit exits.
- * Call once at startup; a no-op in a plain browser.
+ * How long exiting waits for pending local writes. The tray's Quit in Rust gives up a
+ * little later (`QUIT_TIMEOUT` in lib.rs), so keep the two in step.
+ */
+const EXIT_FLUSH_TIMEOUT_MS = 2000;
+
+/** Tray Quit: Rust asks the frontend to save, then waits for `quit_now` or a timeout. */
+const QUIT_REQUESTED_EVENT = "quit-requested";
+
+async function flushBeforeExit(): Promise<void> {
+  try {
+    if (!(await flushLocal(EXIT_FLUSH_TIMEOUT_MS))) {
+      console.error("Exiting with local writes still pending");
+    }
+  } catch (error) {
+    console.error("Could not flush local writes before exit", error);
+  }
+}
+
+/**
+ * Handles every close request (the title bar button, Alt+F4, the taskbar): hides the
+ * window while "Close to tray" is on, and otherwise lets it close once pending local
+ * writes are saved. Also answers the tray's Quit the same way. Call once at startup;
+ * a no-op in a plain browser.
  */
 export function installCloseToTray(): void {
   if (!isTauri()) return;
   const win = getCurrentWindow();
   void win
     .onCloseRequested(async (event) => {
-      if (!useDesktopPrefs.getState().closeToTray) return;
-      event.preventDefault();
-      await win.hide();
+      if (useDesktopPrefs.getState().closeToTray) {
+        event.preventDefault();
+        await win.hide();
+        return;
+      }
+      // The window closes when this handler returns, and with it the app.
+      await flushBeforeExit();
     })
     .catch((error: unknown) => console.error("Could not watch window close", error));
+  void listen(QUIT_REQUESTED_EVENT, async () => {
+    await flushBeforeExit();
+    await invoke("quit_now");
+  }).catch((error: unknown) => console.error("Could not watch tray quit", error));
 }
 
 /** Whether the app starts when the user signs in to the OS. */

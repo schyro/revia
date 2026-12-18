@@ -865,6 +865,8 @@ export const de = {
   "shortcuts.undo": "Rückgängig",
 
   "sync.local": "Auf diesem Gerät gespeichert",
+  "sync.localFailed": "Nicht gespeichert, neuer Versuch",
+  "sync.localFailedDescription": "Speichern auf diesem Gerät fehlgeschlagen — neuer Versuch läuft",
   "sync.offline": "Offline",
   "sync.offlineDescription": "Offline — Änderungen werden synchronisiert, sobald du wieder verbunden bist",
   "sync.onlineTeammates": "Teammitglieder online",

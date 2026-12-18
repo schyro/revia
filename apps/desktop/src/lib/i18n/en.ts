@@ -863,6 +863,8 @@ export const en = {
   "shortcuts.undo": "Undo",
 
   "sync.local": "Saved on this device",
+  "sync.localFailed": "Couldn't save, retrying",
+  "sync.localFailedDescription": "Couldn't save on this device — retrying",
   "sync.offline": "Offline",
   "sync.offlineDescription": "Offline — changes sync when you reconnect",
   "sync.onlineTeammates": "Online teammates",

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { CloudOff, HardDrive, Loader2, Cloud, LogIn } from "lucide-react";
+import { AlertTriangle, CloudOff, HardDrive, Loader2, Cloud, LogIn } from "lucide-react";
 import { usePresenceUsers, useSyncStatus, type PresenceUser } from "../lib/presence";
+import { useLocalSaveFailing } from "../lib/persistence/status";
 import { useSession } from "../lib/session";
 import { useTranslation } from "../lib/i18n";
 
@@ -17,6 +18,16 @@ export function SyncBadge() {
   const t = useTranslation();
   const hasTeamspace = useSession((s) => s.activeRepoId !== null);
   const status = useSyncStatus(hasTeamspace);
+  const saveFailing = useLocalSaveFailing();
+  // A failing local write outranks every sync state: edits may exist only in memory.
+  if (saveFailing) {
+    const label = t("sync.localFailedDescription");
+    return (
+      <span title={label} role="status" className="inline-flex items-center gap-1.5 text-xs text-danger">
+        <AlertTriangle className="size-3.5" /> {t("sync.localFailed")}
+      </span>
+    );
+  }
   const { Icon, labelKey } = labels[status];
   const label = t(labelKey);
   const short = status === "signed-out" ? t("sync.signedOut") : status === "offline" ? t("sync.offline") : label;

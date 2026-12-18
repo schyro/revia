@@ -865,6 +865,8 @@ export const tr = {
   "shortcuts.undo": "Geri al",
 
   "sync.local": "Bu cihaza kaydedildi",
+  "sync.localFailed": "Kaydedilemedi, yeniden deneniyor",
+  "sync.localFailedDescription": "Bu cihaza kaydedilemedi. Yeniden deneniyor.",
   "sync.offline": "Çevrimdışı",
   "sync.offlineDescription": "Çevrimdışı. Yeniden bağlandığınızda değişiklikler eşitlenir.",
   "sync.onlineTeammates": "Çevrimiçi ekip üyeleri",
