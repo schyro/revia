@@ -72,4 +72,29 @@ describe("attachLocalPersistence", () => {
     expect(usePersistenceStatus.getState().failing.has("page-c")).toBe(false);
     persistence.destroy();
   });
+
+  it("resolves compactLocal while an earlier write keeps failing", async () => {
+    const doc = new Y.Doc();
+    const persistence = await attachLocalPersistence(doc, "page-d");
+    store.storeAppend.mockRejectedValue(new Error("database is locked"));
+
+    edit(doc, "stuck");
+    await compactLocal(doc);
+    expect(store.storeReplace).not.toHaveBeenCalled();
+    persistence.destroy();
+  });
+
+  it("queues one compaction for a backlog of appends past the threshold", async () => {
+    const doc = new Y.Doc();
+    const persistence = await attachLocalPersistence(doc, "page-e");
+    store.storeAppend.mockResolvedValue(500);
+
+    for (const text of ["a", "b", "c"]) edit(doc, text);
+    await flushLocal(2000);
+    // Queues of earlier tests may still retry during the flush; count this doc's calls.
+    const calls = (mock: { mock: { calls: unknown[][] } }) => mock.mock.calls.filter(([name]) => name === "page-e").length;
+    expect(calls(store.storeAppend)).toBe(3);
+    expect(calls(store.storeReplace)).toBe(1);
+    persistence.destroy();
+  });
 });

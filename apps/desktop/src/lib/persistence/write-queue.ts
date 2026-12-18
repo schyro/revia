@@ -24,7 +24,10 @@ export type WriteQueueOptions = {
 export type PushResult = {
   /** Settles once the write has succeeded. Never rejects. */
   done: Promise<void>;
-  /** Settles after the write's first attempt, whether it succeeded or failed. */
+  /**
+   * Settles after the write's first attempt, whether it succeeded or failed, or as soon
+   * as a write ahead of it fails: callers that only need "tried" must not wait out an outage.
+   */
   attempted: Promise<void>;
 };
 
@@ -45,6 +48,8 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
   // Consecutive failures across writes: the backoff keeps growing until something succeeds.
   let failures = 0;
   let wake: (() => void) | null = null;
+  // `attempted` callbacks of writes not tried yet; released when a write ahead fails.
+  const waiting = new Set<() => void>();
 
   const wait = (ms: number) =>
     new Promise<void>((resolve) => {
@@ -62,10 +67,13 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
       pending += 1;
       let markAttempted!: () => void;
       const attempted = new Promise<void>((resolve) => (markAttempted = resolve));
+      if (failures > 0) markAttempted();
+      else waiting.add(markAttempted);
       const run = async () => {
         for (;;) {
           try {
             await write();
+            waiting.delete(markAttempted);
             markAttempted();
             if (failures > 0) {
               failures = 0;
@@ -74,6 +82,8 @@ export function createWriteQueue(options: WriteQueueOptions = {}): WriteQueue {
             return;
           } catch (error) {
             failures += 1;
+            for (const release of waiting) release();
+            waiting.clear();
             markAttempted();
             options.onError?.(error, failures);
             await wait(delay(failures));

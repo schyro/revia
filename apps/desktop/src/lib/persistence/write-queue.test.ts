@@ -100,6 +100,18 @@ describe("createWriteQueue", () => {
     expect(finished).toBe(true);
   });
 
+  it("settles `attempted` of queued writes when a write ahead of them fails", async () => {
+    const queue = createWriteQueue();
+    queue.push(async () => {
+      throw new Error("disk full");
+    });
+    const behind = queue.push(async () => {});
+    await behind.attempted;
+    const later = queue.push(async () => {});
+    await later.attempted;
+    expect(queue.busy).toBe(true);
+  });
+
   it("waits in idle() for writes pushed while it waits", async () => {
     const log: string[] = [];
     const queue = createWriteQueue();

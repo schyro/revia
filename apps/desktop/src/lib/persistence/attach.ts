@@ -67,13 +67,19 @@ export async function attachLocalPersistence(
     onRecover: () => status.markHealthy(name),
   });
   queues.add(queue);
+  // One compaction at a time: a backlog of appends past the threshold queues a single rewrite.
+  let compactionQueued = false;
   const onUpdate = (update: Uint8Array, origin: unknown) => {
     if (origin === persistenceOrigin) return;
     queue.push(async () => {
       const count = await storeAppend(name, update);
-      if (count > COMPACT_THRESHOLD) {
+      if (count > COMPACT_THRESHOLD && !compactionQueued) {
         // Its own write: retrying a failed compaction must not append the update again.
-        queue.push(() => storeReplace(name, Y.encodeStateAsUpdate(doc)));
+        compactionQueued = true;
+        queue.push(() => {
+          compactionQueued = false;
+          return storeReplace(name, Y.encodeStateAsUpdate(doc));
+        });
       }
     });
   };
