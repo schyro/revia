@@ -357,6 +357,13 @@ export const tr = {
   "editor.offline.editAnyway": "Yine de düzenle",
   "editor.offline.pageNotLoaded": "Bu sayfa henüz ekip alanından bu cihaza yüklenmedi. Yüklemek için oturum açın.",
   "editor.slash.suggested": "Önerilenler",
+  "errors.copied": "Kopyalandı",
+  "errors.copyDetails": "Hata ayrıntılarını kopyala",
+  "errors.description": "Sayfa gösterilirken bir sorun oluştu. Revia'nın geri kalanı çalışmaya devam ediyor.",
+  "errors.goHome": "Ana sayfaya git",
+  "errors.notFound": "Bu adreste bir şey yok.",
+  "errors.title": "Bu sayfa gösterilemedi",
+  "errors.tryAgain": "Yeniden dene",
 
   "home.activity.editedPage": "{name}, {page} sayfasını düzenledi",
   "home.activity.editedPageInParent": "{name}, {parent} içindeki {page} sayfasını düzenledi",
