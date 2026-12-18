@@ -6,7 +6,7 @@ import type { EditorHandle } from "../Editor";
 import type { FindController } from "./findInPage";
 
 /** Menus and dialogs that take Escape before the find bar does. */
-const ESCAPE_FIRST = ".m-dialog, .bn-suggestion-menu, .revia-mention-menu, [data-floating-ui-portal] > *";
+const ESCAPE_FIRST = ".m-dialog, .bn-suggestion-menu, .revia-mention-menu, [data-floating-ui-portal] [data-menu]";
 
 const button = "grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-hover hover:text-fg disabled:opacity-40";
 

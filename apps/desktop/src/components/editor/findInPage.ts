@@ -81,6 +81,8 @@ export function createFindController(editor: BlockNoteEditor<any, any, any>) {
   return {
     /** The selected text, when it is something to search for. */
     selectedText(): string {
+      // The selection outlives the focus; typing in the bar must not be replaced by it.
+      if (!view().hasFocus()) return "";
       const { doc, selection } = view().state;
       const text = doc.textBetween(selection.from, selection.to, "\n");
       return text.includes("\n") ? "" : text;
