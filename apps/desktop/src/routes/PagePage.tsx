@@ -5,6 +5,7 @@ import { childrenOf, createPage, inactiveTreeIds, updatePage, type PageMeta } fr
 import { hasOwnIcon, PageIcon } from "../components/PageIcon";
 import { IconPicker, type IconPatch } from "../components/IconPicker";
 import { HistoryButtons } from "../components/HistoryButtons";
+import { PageActions } from "../components/PageActions";
 import { Popover } from "../components/ui/Popover";
 import { currentUserId } from "../lib/session";
 import { markCreated } from "../lib/motion";
@@ -89,6 +90,7 @@ export function PagePage() {
         <span className="ml-3 flex items-center">
           <SyncBadge />
         </span>
+        <PageActions key={page.id} page={page} pages={pages} />
       </header>
 
       {page.whiteboard ? (
