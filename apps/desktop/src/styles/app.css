@@ -346,6 +346,13 @@ body {
   }
 }
 
+/* Page header actions keep their labels on one line in narrow windows. */
+@layer base {
+  header[data-tauri-drag-region] :where(button) {
+    white-space: nowrap;
+  }
+}
+
 /* Thin, theme-aware scrollbars. */
 * {
   scrollbar-width: thin;
