@@ -1,22 +1,18 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Archive, ChevronRight, Copy, FileDown, FileUp, FolderPlus, LayoutTemplate, MoreHorizontal, Pencil, Plus, Star, Trash2 } from "lucide-react";
-import { childrenOf, createPage, descendantIds, hasSubpages, movePage, updatePage, type PageMeta } from "@revia/core";
+import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
+import { childrenOf, createPage, descendantIds, movePage, updatePage, type PageMeta } from "@revia/core";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
-import { useFavorite } from "../lib/favorites";
-import { duplicatePage, saveAsTemplate } from "../lib/templates";
 import { setExpanded, useExpanded } from "../lib/tree-expanded";
 import { undoableTree } from "../lib/undo";
-import { moveToTrash } from "../lib/trash";
 import { IconPicker } from "./IconPicker";
 import { PageIcon } from "./PageIcon";
-import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
-import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "./ui/Popover";
+import { usePageMenu } from "./PageMenu";
+import { openContextMenu, Popover, type PopoverHandle } from "./ui/Popover";
 import { Collapse } from "./ui/Collapse";
 import { Tree, TREE_DELETE_EVENT, TREE_MENU_EVENT, TREE_RENAME_EVENT } from "./ui/Tree";
-import { ExportDialog, useImportPicker } from "./TransferDialogs";
-import { exitThen, flash, markCreated, useFlashing, useGrowIn } from "../lib/motion";
+import { flash, markCreated, useFlashing, useGrowIn } from "../lib/motion";
 import { useTranslation } from "../lib/i18n";
 
 type DropPosition = "before" | "inside" | "after";
@@ -50,15 +46,11 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const expand = (value: boolean) => setExpanded(page.id, value);
   const [drop, setDrop] = useState<DropPosition | null>(null);
   const [renaming, setRenaming] = useState(false);
-  const [askDuplicate, setAskDuplicate] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const importPicker = useImportPicker();
   const menuHandle = useRef<PopoverHandle>(null);
   const itemRef = useRef<HTMLLIElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   useGrowIn(page.id, itemRef);
   const flashing = useFlashing(page.id);
-  const [favorite, toggleFavorite] = useFavorite(page.id);
   const isDatabase = page.kind === "database";
   const isFolder = page.folder === true;
   // A whiteboard holds no pages of its own.
@@ -66,6 +58,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   // Database rows live inside the board/table, not in the sidebar.
   const children = isDatabase || isWhiteboard ? [] : childrenOf(pages, page.id);
   const active = params.pageId === page.id;
+  const menu = usePageMenu(page, pages, { onRename: () => setRenaming(true) });
 
   // A folder has no content of its own, so clicking it opens or closes it instead.
   const open = () => (isFolder ? expand(!expanded) : void navigate({ to: "/p/$pageId", params: { pageId: page.id } }));
@@ -74,15 +67,6 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
     const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() })));
     expand(true);
     void navigate({ to: "/p/$pageId", params: { pageId: id } });
-  };
-
-  const addFolder = () => {
-    markCreated(
-      undoableTree(() =>
-        createPage(workspaceDoc, { title: t("pages.newFolder"), parentId: page.id, kind: "page", folder: true, createdBy: currentUserId() }),
-      ),
-    );
-    expand(true);
   };
 
   const endRename = () => {
@@ -96,22 +80,11 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
     if (next !== page.title) undoableTree(() => updatePage(workspaceDoc, page.id, { title: next }));
   };
 
-  // The row closes first, then the change is written.
-  const archive = () => {
-    if (active) void navigate({ to: "/" });
-    exitThen(itemRef.current, () => undoableTree(() => updatePage(workspaceDoc, page.id, { archived: true })));
-  };
-
-  const trash = () => {
-    if (active) void navigate({ to: "/" });
-    exitThen(itemRef.current, () => moveToTrash(page.id));
-  };
-
   // Keyboard actions from the tree: F2, Delete and the menu keys.
   const keyActions = useRef({ rename: () => {}, trash: () => {}, menu: () => {} });
   keyActions.current = {
     rename: () => setRenaming(true),
-    trash,
+    trash: menu.trash,
     menu: () => {
       const rect = rowRef.current?.getBoundingClientRect();
       if (rect) menuHandle.current?.openAt(rect.left + 28, rect.bottom);
@@ -132,22 +105,6 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
       row.removeEventListener(TREE_MENU_EVENT, menu);
     };
   }, []);
-
-  const saveTemplate = () => {
-    void saveAsTemplate(page.id)
-      .then((id) => navigate({ to: "/p/$pageId", params: { pageId: id } }))
-      .catch((error: unknown) => console.error("Could not save the template", error));
-  };
-
-  const duplicate = (includeSubpages: boolean) => {
-    setAskDuplicate(false);
-    void duplicatePage(page.id, { includeSubpages })
-      .then((id) => navigate({ to: "/p/$pageId", params: { pageId: markCreated(id) } }))
-      .catch((error: unknown) => console.error("Could not duplicate the page", error));
-  };
-
-  // Asks about sub-pages only when there are some; otherwise duplicates at once.
-  const startDuplicate = () => (hasSubpages(pages, page.id) ? setAskDuplicate(true) : duplicate(false));
 
   const positionFor = (event: DragEvent<HTMLDivElement>): DropPosition => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -284,96 +241,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                 </button>
               )}
             >
-              {(close) => (
-                <>
-                  <MenuItem
-                    onClick={() => {
-                      close();
-                      setRenaming(true);
-                    }}
-                  >
-                    <Pencil className="size-3.5 text-muted" /> {t("common.rename")}
-                  </MenuItem>
-                  {!isDatabase && !isWhiteboard && (
-                    <MenuItem
-                      onClick={() => {
-                        close();
-                        addFolder();
-                      }}
-                    >
-                      <FolderPlus className="size-3.5 text-muted" /> {t("pages.newFolderInside")}
-                    </MenuItem>
-                  )}
-                  <MenuItem
-                    onClick={() => {
-                      close();
-                      startDuplicate();
-                    }}
-                  >
-                    <Copy className="size-3.5 text-muted" /> {t("common.duplicate")}
-                  </MenuItem>
-                  {!page.isTemplate && !isFolder && (
-                    <MenuItem
-                      onClick={() => {
-                        close();
-                        toggleFavorite();
-                      }}
-                    >
-                      <Star className={`size-3.5 ${favorite ? "fill-current" : ""} text-muted`} />{" "}
-                      {favorite ? t("pages.removeFavorite") : t("pages.addFavorite")}
-                    </MenuItem>
-                  )}
-                  {!page.isTemplate && !isFolder && (
-                    <MenuItem
-                      onClick={() => {
-                        close();
-                        saveTemplate();
-                      }}
-                    >
-                      <LayoutTemplate className="size-3.5 text-muted" /> {t("templates.save")}
-                    </MenuItem>
-                  )}
-                  {!isWhiteboard && <MenuSeparator />}
-                  {!isWhiteboard && (
-                    <MenuItem
-                      onClick={() => {
-                        close();
-                        setExporting(true);
-                      }}
-                    >
-                      <FileDown className="size-3.5 text-muted" /> {t("transfer.exportMenu")}
-                    </MenuItem>
-                  )}
-                  {!isDatabase && !isWhiteboard && (
-                    <MenuItem
-                      onClick={() => {
-                        close();
-                        importPicker.pick(page.id);
-                      }}
-                    >
-                      <FileUp className="size-3.5 text-muted" /> {t("transfer.importInto")}
-                    </MenuItem>
-                  )}
-                  <MenuSeparator />
-                  <MenuItem
-                    onClick={() => {
-                      close();
-                      archive();
-                    }}
-                  >
-                    <Archive className="size-3.5 text-muted" /> {t("pages.archive")}
-                  </MenuItem>
-                  <MenuItem
-                    danger
-                    onClick={() => {
-                      close();
-                      trash();
-                    }}
-                  >
-                    <Trash2 className="size-3.5" /> {t("trash.move")}
-                  </MenuItem>
-                </>
-              )}
+              {menu.items}
             </Popover>
             {!isDatabase && !isWhiteboard && (
               <RowAction label={isFolder ? t("pages.addToFolder") : t("pages.addSubpage")} onClick={addChild}>
@@ -384,19 +252,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         )}
       </div>
 
-      <Dialog open={askDuplicate} onClose={() => setAskDuplicate(false)} title={t("pages.duplicate")}>
-        <p className="text-[13.5px] text-muted">
-          {t("pages.duplicateChildrenPrompt", { name: page.title || t(isFolder ? "pages.untitledFolder" : "common.untitled") })}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <SecondaryButton onClick={() => setAskDuplicate(false)}>{t("common.cancel")}</SecondaryButton>
-          <SecondaryButton onClick={() => duplicate(false)}>{t("pages.duplicateOnlyPage")}</SecondaryButton>
-          <PrimaryButton onClick={() => duplicate(true)}>{t("pages.duplicateWithSubpages")}</PrimaryButton>
-        </div>
-      </Dialog>
-
-      <ExportDialog page={page} open={exporting} onClose={() => setExporting(false)} />
-      {importPicker.element}
+      {menu.dialogs}
 
       <Collapse open={expanded}>
         {children.length > 0 ? (

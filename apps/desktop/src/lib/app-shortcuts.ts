@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { createPage, readPages, trashedTreeIds } from "@revia/core";
 import { currentUserId, useSession } from "./session";
 import { toggleFavoritePage } from "./favorites";
+import { historyStepOf, historyStepOfButton, trackHistory } from "./history-nav";
 import { markCreated } from "./motion";
 import { setExpanded } from "./tree-expanded";
 import { undoableTree } from "./undo";
@@ -24,15 +25,24 @@ export function createPageAndOpen(navigate: Navigate, parentId: string | null = 
  * Mod+N new page, Mod+Shift+N new subpage of the open page, Mod+Shift+I toggle the Inbox,
  * Mod+Shift+M open My tasks, Mod+Shift+F add or remove the open page to or from Favorites. None of these combinations
  * means anything inside a text field, so they also work while typing (e.g. in a page title).
+ * Back and forward also answer to Alt+Left/Right, Mod+[ / Mod+] and the mouse side buttons.
  */
 export function useAppShortcuts() {
   const navigate = useNavigate();
   const openId = useParams({ strict: false }).pageId ?? null;
+  const { history } = useRouter();
+  trackHistory(history);
   const current = useRef({ navigate, openId });
   current.current = { navigate, openId };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      const step = historyStepOf(event);
+      if (step) {
+        event.preventDefault();
+        history[step]();
+        return;
+      }
       if (event.isComposing || event.altKey || !(isMac ? event.metaKey : event.ctrlKey)) return;
       // Layouts without Latin letters report another character; fall back to the physical key.
       const typed = event.key.toLowerCase();
@@ -78,7 +88,20 @@ export function useAppShortcuts() {
         if (page && !page.isTemplate && page.folder !== true) toggleFavoritePage(page.id);
       }
     };
+    // Cancelling the side buttons keeps the webview from also navigating by itself.
+    const onMouse = (event: MouseEvent) => {
+      const step = historyStepOfButton(event.button);
+      if (!step) return;
+      event.preventDefault();
+      if (event.type === "mouseup") history[step]();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    window.addEventListener("mousedown", onMouse);
+    window.addEventListener("mouseup", onMouse);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onMouse);
+      window.removeEventListener("mouseup", onMouse);
+    };
+  }, [history]);
 }

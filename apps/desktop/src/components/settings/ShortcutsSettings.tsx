@@ -18,6 +18,8 @@ const GROUPS: { titleKey: MessageKey; shortcuts: Shortcut[] }[] = [
       { actionKey: "search.pages", keys: [[MOD, "K"], [MOD, "P"]] },
       { actionKey: "shortcuts.openSettings", keys: [[MOD, ","]] },
       { actionKey: "shortcuts.toggleSidebar", keys: [[MOD, "\\"]] },
+      { actionKey: "shortcuts.goBack", keys: [[ALT, "←"], [MOD, "["]] },
+      { actionKey: "shortcuts.goForward", keys: [[ALT, "→"], [MOD, "]"]] },
       { actionKey: "pages.newPage", keys: [[MOD, "N"]] },
       { actionKey: "shortcuts.createSubpage", keys: [[MOD, SHIFT, "N"]] },
       { actionKey: "shortcuts.toggleInbox", keys: [[MOD, SHIFT, "I"]] },
