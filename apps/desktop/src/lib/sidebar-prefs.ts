@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { MessageKey } from "./i18n";
+import { actionHint, matchesAction } from "./actions";
 
 /*
  * Per-device sidebar layout: width, hidden state and which items are visible or collapsed. UI
@@ -32,13 +33,12 @@ export const sidebarItemIds = Object.keys(sidebarItems) as SidebarItem[];
 
 const STORAGE_KEY = "revia-sidebar";
 
-const isMac = /mac/i.test(navigator.platform);
 /** Shortcut that toggles the sidebar, for tooltips. */
-export const sidebarToggleHint = isMac ? "⌘\\" : "Ctrl+\\";
+export const sidebarToggleHint = actionHint("sidebar.toggle")!;
 
 /** True for the sidebar toggle shortcut: Ctrl+\ (Cmd+\ on macOS). */
 export function isSidebarToggleKey(event: KeyboardEvent): boolean {
-  return (isMac ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey && event.key === "\\";
+  return matchesAction(event, "sidebar.toggle");
 }
 
 type SidebarPrefsState = {

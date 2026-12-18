@@ -13,6 +13,7 @@ import { undoableRows, undoableTree } from "../lib/undo";
 import { moveToTrash } from "../lib/trash";
 import { exitItem, markCreated } from "../lib/motion";
 import { useTranslation } from "../lib/i18n";
+import { actionHint } from "../lib/actions";
 import { Dialog, PrimaryButton, SecondaryButton } from "./ui/Dialog";
 import { MenuItem, MenuSeparator } from "./ui/Popover";
 import { ExportDialog, useImportPicker } from "./TransferDialogs";
@@ -103,7 +104,7 @@ export function usePageMenu(page: PageMeta, pages: PageMeta[], { onRename }: { o
     return (
       <>
         {onRename && (
-          <MenuItem onClick={run(onRename)}>
+          <MenuItem onClick={run(onRename)} shortcut={actionHint("tree.rename")}>
             <Pencil className="size-3.5 text-muted" /> {t("common.rename")}
           </MenuItem>
         )}
@@ -118,7 +119,8 @@ export function usePageMenu(page: PageMeta, pages: PageMeta[], { onRename }: { o
           </MenuItem>
         )}
         {!page.isTemplate && !isFolder && (
-          <MenuItem onClick={run(toggleFavorite)}>
+          // Mod+Shift+F acts on the open page only.
+          <MenuItem onClick={run(toggleFavorite)} shortcut={openId === page.id ? actionHint("page.toggleFavorite") : undefined}>
             <Star className={`size-3.5 ${favorite ? "fill-current" : ""} text-muted`} />{" "}
             {favorite ? t("pages.removeFavorite") : t("pages.addFavorite")}
           </MenuItem>
@@ -143,7 +145,8 @@ export function usePageMenu(page: PageMeta, pages: PageMeta[], { onRename }: { o
         <MenuItem onClick={run(archive)}>
           <Archive className="size-3.5 text-muted" /> {t(databaseId === null ? "pages.archive" : "database.row.archive")}
         </MenuItem>
-        <MenuItem danger onClick={run(trash)}>
+        {/* Delete acts on the focused tree row, which only the tree's menu belongs to. */}
+        <MenuItem danger onClick={run(trash)} shortcut={onRename ? actionHint("tree.trash") : undefined}>
           <Trash2 className="size-3.5" /> {t("trash.move")}
         </MenuItem>
       </>
