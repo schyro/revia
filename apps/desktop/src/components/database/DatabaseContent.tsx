@@ -18,10 +18,11 @@ import { MenuItem, MenuLabel, MenuSeparator, Popover } from "../ui/Popover";
 import { BoardView } from "./BoardView";
 import { RowPeek } from "./RowPeek";
 import { TableView } from "./TableView";
-import { ViewFilterMenu } from "./ViewFilterMenu";
+import { focusViewFilter, ViewFilterMenu } from "./ViewFilterMenu";
 import { ViewSettingsPanel } from "./ViewSettingsPanel";
 import { ViewSortMenu } from "./ViewSortMenu";
 import { useTranslation } from "../../lib/i18n";
+import { useFindShortcuts } from "../../lib/find-shortcuts";
 
 const viewIcon = { board: SquareKanban, table: Table2 };
 
@@ -41,6 +42,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
   const peek = useLingering(peekId, MOTION.base);
   const settings = useLingering(panel?.kind === "settings" ? true : null, MOTION.base);
   const pages = usePages();
+  useFindShortcuts((action) => action === "open" && focusViewFilter());
 
   if (!doc || !state) return null;
 

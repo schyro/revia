@@ -11,6 +11,7 @@ import { exitItem } from "../../lib/motion";
 import { usePage, workspaceDoc } from "../../lib/workspace";
 import { Editor, type EditorHandle } from "../Editor";
 import { focusEditorOnBlankClick } from "../editor/blank-click";
+import { FindBar } from "../editor/FindBar";
 import { useSidePanelDismiss } from "../ui/useSidePanelDismiss";
 import { windowControlsInset } from "../WindowControls";
 import { PropertyList } from "./PropertyList";
@@ -106,6 +107,7 @@ export function RowPeek({
         className="flex-1 overflow-y-auto px-10 pt-8 pb-24"
         onMouseDown={(e) => focusEditorOnBlankClick(e, editorAreaRef.current, editorRef)}
       >
+        <FindBar key={`find:${rowId}`} editorRef={editorRef} />
         <input
           key={rowId}
           autoFocus={page.title === ""}

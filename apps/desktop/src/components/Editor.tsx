@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import type * as Y from "yjs";
 import type YProvider from "y-partyserver/provider";
 import { PlaceholderExtension } from "@blocknote/core/extensions";
@@ -12,6 +12,7 @@ import { cachePrefix, flushImages, imageResolver, saveTeamImage, useUploads } fr
 import { supportsImages, useSession } from "../lib/session";
 import { useThemeMode } from "../lib/appearance";
 import { capitalizeListItems } from "./editor/capitalizeListItems";
+import { createFindController, findInPage, type FindController } from "./editor/findInPage";
 import { EditorCaret } from "./editor/EditorCaret";
 import { LocalImagePanel } from "./editor/LocalImagePanel";
 import { MentionMenu } from "./editor/MentionMenu";
@@ -24,6 +25,8 @@ export type EditorHandle = {
   focus(): void;
   /** Focuses with the caret at the end of the content. */
   focusEnd(): void;
+  /** Find in page for this editor; the same object for as long as the editor lives. */
+  find(): FindController;
 };
 
 type Props = { doc: Y.Doc; provider?: YProvider | null; ref?: Ref<EditorHandle> };
@@ -133,6 +136,7 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
       extensions: [
         capitalizeListItems,
         spellCheck,
+        findInPage,
         CollaborationExtension({
           fragment: doc.getXmlFragment("content"),
           user: { name: me?.name ?? translate("common.you"), color: me?.color ?? "#5b7cff" },
@@ -157,9 +161,12 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
     setEditorContext({});
   }, [editor, dictionary, me, provider]);
 
+  const find = useMemo(() => createFindController(editor), [editor]);
+
   useImperativeHandle(
     ref,
     () => ({
+      find: () => find,
       focus: () => editor.focus(),
       focusEnd: () => {
         let last = editor.document[editor.document.length - 1];
@@ -177,7 +184,7 @@ function BoundEditor({ doc, provider, local, ref }: { doc: Y.Doc; provider: YPro
         editor.focus();
       },
     }),
-    [editor],
+    [editor, find],
   );
 
   const containerRef = useRef<HTMLDivElement>(null);
