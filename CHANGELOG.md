@@ -1,3 +1,35 @@
+# Revia v0.13.0
+
+## What's new
+
+- **Command palette.** Type `>` in search (Ctrl+K or Ctrl+P) to run commands: create pages, boards, tables and whiteboards, open Meetings, the Archive or the Trash, switch the theme and more. Typing a name that matches no page offers to create it.
+- **Keyboard shortcut list.** Press Ctrl+/ to see every shortcut, with a filter. Page menus show the shortcut next to their items.
+- **Find in page.** Press Ctrl+F to find text on a page; Enter, F3 or Ctrl+G jump between matches. On a board or table, Ctrl+F filters it.
+- **Back and forward.** Go back and forward between pages with Alt+Left and Alt+Right, Ctrl+[ and Ctrl+], or the arrows in the page header.
+- **Page header actions.** A star marks the page as a favorite (Ctrl+Shift+F), and the **⋯** menu holds the page actions, a Full width switch, and when the page was created and edited, with its word and character count.
+- **Notifications with undo.** Moving a page or rows to the Trash or the Archive shows a notification with Undo. Failed actions, such as a copy, export or template, now say so instead of failing silently.
+- **Spell check setting.** Turn spell checking of page text on or off in Settings → Editor. Form fields no longer underline words.
+- **Diagnostics.** Revia writes a log file. Settings → About can open the log folder and copy diagnostic info to include in a problem report.
+
+## Changes
+
+- When part of a page fails to show, Revia shows an error card with Try again and Go to Home instead of a blank window.
+- The title bar dims when the window is inactive, and the close button uses the Windows 11 colour.
+- The window has a minimum size, and header actions stay on one line.
+- Long page titles wrap in the header and are shortened in the sidebar instead of widening it.
+- A new database's table view fits without scrolling sideways.
+
+## Fixes
+
+- When saving on this device fails, Revia says so and retries, and it finishes pending writes before it quits.
+- Clicks made while a page is opening are no longer lost.
+- List items and slash menu shortcuts are capitalized by the app language, not the Windows language.
+- The focus outline no longer shows on fields that hide it.
+
+## Notes
+
+- Revia now restricts what the app may load. Relays must use `https://`, or `http://` on `localhost`/`127.0.0.1`; a relay on plain `http://` at another address can no longer be reached. Images in pages load only over `https://`.
+
 # Revia v0.12.0
 
 ## What's new
