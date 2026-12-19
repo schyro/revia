@@ -374,7 +374,7 @@ body {
 
 /* Title bar text and buttons dim while the window is inactive; a hovered control stays bright. */
 [data-window-inactive] header[data-tauri-drag-region] > :not(:hover, :disabled),
-[data-window-inactive] [data-window-controls] > button:not(:hover) {
+[data-window-inactive] [data-window-controls] > button:not(:hover, [data-hovered]) {
   opacity: 0.5;
 }
 

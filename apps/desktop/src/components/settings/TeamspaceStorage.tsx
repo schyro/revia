@@ -91,7 +91,7 @@ export function TeamspaceStorage({ space }: { space: Teamspace }) {
     <section className="mt-5 border-t border-line pt-4 text-[13.5px]" aria-label={t("storage.title")}>
       <div className="flex items-center gap-2">
         <h3 className="text-[14.5px] font-medium">{t("storage.title")}</h3>
-        <button type="button" aria-label={t("storage.refresh")} title={t("storage.refresh")}
+        <button type="button" aria-label={t("storage.refresh")} data-tooltip={t("storage.refresh")}
           disabled={loading || input !== null} onClick={() => setRefresh(refresh + 1)}
           className="rounded-control p-1.5 text-muted hover:bg-hover hover:text-fg disabled:opacity-50">
           <RefreshCw className={loading ? "size-3.5 animate-spin" : "size-3.5"} />
@@ -114,7 +114,7 @@ export function TeamspaceStorage({ space }: { space: Teamspace }) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{t("storage.limit")}</span>
               {data.editable && input === null && (
-                <button type="button" aria-label={t("storage.edit")} title={t("storage.edit")} disabled={loading}
+                <button type="button" aria-label={t("storage.edit")} data-tooltip={t("storage.edit")} disabled={loading}
                   onClick={() => { setInput(String(data.limit / 1e6)); setSaveFailed(false); }}
                   className="rounded-control p-1 text-muted hover:bg-hover hover:text-fg"><Pencil className="size-3.5" /></button>
               )}

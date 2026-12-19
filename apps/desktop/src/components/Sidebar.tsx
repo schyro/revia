@@ -74,7 +74,8 @@ export function Sidebar() {
         <button
           type="button"
           onClick={toggleHidden}
-          title={t("navigation.hideSidebarWithShortcut", { shortcut: sidebarToggleHint })}
+          data-tooltip={t("navigation.hideSidebar")}
+          data-tooltip-keys={sidebarToggleHint}
           aria-label={t("navigation.hideSidebar")}
           className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
         >
@@ -140,7 +141,7 @@ export function Sidebar() {
                 <button
                   type="button"
                   {...props}
-                  title={t("common.new")}
+                  data-tooltip={t("common.new")}
                   aria-label={t("navigation.createWorkspaceItem")}
                   className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
                 >
@@ -211,7 +212,8 @@ export function Sidebar() {
           <button
             type="button"
             onClick={() => openAppSettings()}
-            title={t("settings.withShortcut", { shortcut: appSettingsHint })}
+            data-tooltip={t("settings.title")}
+            data-tooltip-keys={appSettingsHint}
             aria-label={t("settings.title")}
             className="grid size-8 shrink-0 place-items-center rounded-control text-muted hover:bg-hover hover:text-fg"
           >
@@ -362,7 +364,7 @@ function FavoriteRow({ page }: { page: PageMeta }) {
         {!renaming && (
           <button
             type="button"
-            title={t("pages.removeFavorite")}
+            data-tooltip={t("pages.removeFavorite")}
             aria-label={t("pages.removeFavorite")}
             onClick={(event) => {
               event.stopPropagation();
@@ -406,7 +408,7 @@ function TemplatesSection({ templates }: { templates: ReturnType<typeof pageTemp
         </button>
         <button
           type="button"
-          title={t("templates.new")}
+          data-tooltip={t("templates.new")}
           aria-label={t("templates.newPage")}
           onClick={addTemplate}
           className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
@@ -503,7 +505,7 @@ function AccountRow() {
         <button
           type="button"
           onClick={() => setSigningIn(true)}
-          title={t("auth.signIn.withGitHub")}
+          data-tooltip={t("auth.signIn.withGitHub")}
           className="flex min-w-0 items-center gap-2 rounded-control border border-line bg-panel px-2.5 py-1.5 text-[13px] text-muted hover:text-fg"
         >
           <LogIn className="size-3.5 shrink-0" />

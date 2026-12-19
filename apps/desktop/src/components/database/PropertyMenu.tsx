@@ -80,7 +80,7 @@ export function PropertyMenu({
                 <div key={option.id} className="flex items-center gap-2 px-2 py-0.5">
                   <button
                     type="button"
-                    title={t("icons.changeColor")}
+                    data-tooltip={t("icons.changeColor")}
                     aria-label={t("database.option.changeColor", { name: option.name })}
                     onClick={() => {
                       const index = optionColors.indexOf(option.color as (typeof optionColors)[number]);
@@ -100,7 +100,7 @@ export function PropertyMenu({
                   {property.type === "status" && (
                     <button
                       type="button"
-                      title={t("database.option.markComplete")}
+                      data-tooltip={t("database.option.markComplete")}
                       aria-label={t("database.option.completeLabel", { name: option.name })}
                       aria-pressed={option.complete === true}
                       onClick={() => updateOption(doc, property.id, option.id, { complete: !option.complete })}
@@ -149,7 +149,7 @@ export function AddPropertyButton({ doc, className = "" }: { doc: Y.Doc; classNa
   return (
     <Popover
       trigger={(props) => (
-        <button type="button" {...props} title={t("database.property.add")} aria-label={t("database.property.add")} className={className}>
+        <button type="button" {...props} data-tooltip={t("database.property.add")} aria-label={t("database.property.add")} className={className}>
           <Plus className="size-4" />
         </button>
       )}

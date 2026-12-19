@@ -23,7 +23,7 @@ export function SyncBadge() {
   if (saveFailing) {
     const label = t("sync.localFailedDescription");
     return (
-      <span title={label} role="status" className="inline-flex items-center gap-1.5 text-xs text-danger">
+      <span data-tooltip={label} role="status" className="inline-flex items-center gap-1.5 text-xs text-danger">
         <AlertTriangle className="size-3.5" /> {t("sync.localFailed")}
       </span>
     );
@@ -32,7 +32,7 @@ export function SyncBadge() {
   const label = t(labelKey);
   const short = status === "signed-out" ? t("sync.signedOut") : status === "offline" ? t("sync.offline") : label;
   return (
-    <span title={label} className={`inline-flex items-center gap-1.5 text-xs ${status === "offline" || status === "signed-out" ? "text-danger/80" : "text-faint"}`}>
+    <span data-tooltip={label} className={`inline-flex items-center gap-1.5 text-xs ${status === "offline" || status === "signed-out" ? "text-danger/80" : "text-faint"}`}>
       <Icon className={`size-3.5 ${status === "syncing" ? "animate-spin" : ""}`} /> {short}
     </span>
   );
@@ -47,7 +47,7 @@ export function OnlineAvatars() {
       {users.slice(0, 5).map((user) => (
         <Avatar key={user.id} user={user} />
       ))}
-      {users.length > 5 && <span title={users.slice(5).map((user) => user.login).join(", ")} className="pl-2.5 text-xs text-faint">+{users.length - 5}</span>}
+      {users.length > 5 && <span data-tooltip={users.slice(5).map((user) => user.login).join(", ")} className="pl-2.5 text-xs text-faint">+{users.length - 5}</span>}
     </div>
   );
 }
@@ -58,7 +58,7 @@ export function Avatar({ user, size = 24, ring = true }: { user: Pick<PresenceUs
     <img
       src={user.avatar}
       alt={user.login}
-      title={user.login}
+      data-tooltip={user.login}
       onError={() => setFailedSrc(user.avatar)}
       style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px var(--bg), 0 0 0 3.5px ${user.color}` : undefined }}
       className="block shrink-0 rounded-full object-cover object-center"
@@ -67,7 +67,7 @@ export function Avatar({ user, size = 24, ring = true }: { user: Pick<PresenceUs
     <span
       role="img"
       aria-label={user.login}
-      title={user.login}
+      data-tooltip={user.login}
       style={{ width: size, height: size, background: user.color, boxShadow: ring ? "0 0 0 2px var(--bg)" : undefined }}
       className="grid shrink-0 place-items-center rounded-full text-[10px] leading-none font-bold text-white uppercase"
     >

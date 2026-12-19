@@ -17,7 +17,7 @@ function UpdateGuide() {
         <p>{t("relay.owner")}</p>
         <div className="flex items-center gap-2 rounded-control border border-line bg-panel-2 px-2.5 py-1.5">
           <code className="min-w-0 flex-1 select-text text-[12px] break-all text-fg">{source}</code>
-          <button type="button" title={t(copied ? "relay.copied" : "relay.copy")}
+          <button type="button" data-tooltip={t(copied ? "relay.copied" : "relay.copy")}
             aria-label={t(copied ? "relay.copied" : "relay.copy")}
             className="shrink-0 rounded-control p-1 hover:bg-hover hover:text-fg"
             onClick={() => void navigator.clipboard.writeText(source).then(() => setCopied(true), () => setCopied(false))}>

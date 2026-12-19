@@ -45,6 +45,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { isConnector, whiteboardColors, type WhiteboardElement, type WhiteboardFont } from "@revia/core";
+import { actionHint, formatShortcut } from "../../lib/actions";
 import { useTranslation, type MessageKey } from "../../lib/i18n";
 import { MenuItem, Popover } from "../ui/Popover";
 import { FONT_STACKS, HUES, STICKY_PAPER, stickyPaper } from "./render";
@@ -115,7 +116,8 @@ export function Toolbar({ tool, onTool }: { tool: Tool; onTool: (tool: Tool) => 
           {(index === 2 || index === 10) && <span className="mx-1 h-5 w-px bg-line" />}
           <button
             type="button"
-            title={`${t(label)} (${key})`}
+            data-tooltip={t(label)}
+            data-tooltip-keys={key}
             aria-label={t(label)}
             aria-pressed={tool === item}
             onClick={() => onTool(item)}
@@ -133,7 +135,7 @@ function Swatch({ color, label, active, onClick, ring }: { color: string; label:
   return (
     <button
       type="button"
-      title={label}
+      data-tooltip={label}
       aria-label={label}
       aria-pressed={active}
       onClick={onClick}
@@ -148,7 +150,7 @@ function Choice({ active, onClick, label, children }: { active: boolean; onClick
   return (
     <button
       type="button"
-      title={label}
+      data-tooltip={label}
       aria-label={label}
       aria-pressed={active}
       onClick={onClick}
@@ -244,7 +246,7 @@ function BarButton({
   return (
     <button
       type="button"
-      title={label}
+      data-tooltip={label}
       aria-label={label}
       aria-pressed={active}
       onMouseDown={keepFocus}
@@ -263,7 +265,7 @@ function BarPopover({ label, icon, children, wide }: { label: string; icon: Reac
       placement="bottom"
       className={wide ? "p-2" : "p-1"}
       trigger={(props, open) => (
-        <button {...props} type="button" title={label} aria-label={label} className={`${iconButton} ${open ? "bg-hover text-fg" : ""}`}>
+        <button {...props} type="button" data-tooltip={label} aria-label={label} className={`${iconButton} ${open ? "bg-hover text-fg" : ""}`}>
           {icon}
         </button>
       )}
@@ -435,7 +437,7 @@ export function ContextToolbar({
                   <button
                     {...props}
                     type="button"
-                    title={t("whiteboard.style.font")}
+                    data-tooltip={t("whiteboard.style.font")}
                     className={`flex h-8 min-w-24 items-center rounded-control px-2 text-left text-[13px] text-fg hover:bg-hover ${open ? "bg-hover" : ""}`}
                     style={{ fontFamily: fontFamilyCss(texted.fontFamily) }}
                   >
@@ -488,7 +490,7 @@ export function ContextToolbar({
                     {...props}
                     onMouseDown={keepFocus}
                     type="button"
-                    title={t("whiteboard.style.list")}
+                    data-tooltip={t("whiteboard.style.list")}
                     aria-label={t("whiteboard.style.list")}
                     aria-pressed={currentList !== null}
                     className={`${iconButton} ${currentList ? "bg-accent/15 text-accent hover:bg-accent/20 hover:text-accent" : open ? "bg-hover text-fg" : ""}`}
@@ -584,7 +586,7 @@ export function ContextToolbar({
       <Popover
         placement="bottom-end"
         trigger={(props, open) => (
-          <button {...props} type="button" title={t("whiteboard.more")} aria-label={t("whiteboard.more")} className={`${iconButton} ${open ? "bg-hover text-fg" : ""}`}>
+          <button {...props} type="button" data-tooltip={t("whiteboard.more")} aria-label={t("whiteboard.more")} className={`${iconButton} ${open ? "bg-hover text-fg" : ""}`}>
             <EllipsisVertical className="size-4" />
           </button>
         )}
@@ -646,7 +648,7 @@ function FontSizeInput({ size, onSize, onStep, label }: { size: number; onSize: 
     if (Number.isFinite(value) && value >= 4 && value <= 400 && value !== size) onSize(value);
   };
   return (
-    <div className="flex items-center" title={label}>
+    <div className="flex items-center" data-tooltip={label}>
       <input
         aria-label={label}
         inputMode="numeric"
@@ -690,7 +692,7 @@ function LinkButton({ link, onLink, onOpen }: { link: string; onLink: (link: str
         <button
           {...props}
           type="button"
-          title={link ? t("whiteboard.link.edit") : t("whiteboard.link.add")}
+          data-tooltip={link ? t("whiteboard.link.edit") : t("whiteboard.link.add")}
           aria-label={link ? t("whiteboard.link.edit") : t("whiteboard.link.add")}
           onClick={(event) => {
             setValue(link);
@@ -792,28 +794,28 @@ export function ZoomControls({
   return (
     <>
       <div data-board-ui className={`absolute bottom-3 left-3 ${panel}`}>
-        <button type="button" className={iconButton} title={t("whiteboard.zoomOut")} aria-label={t("whiteboard.zoomOut")} onClick={() => onZoom(1 / 1.2)}>
+        <button type="button" className={iconButton} data-tooltip={t("whiteboard.zoomOut")} aria-label={t("whiteboard.zoomOut")} onClick={() => onZoom(1 / 1.2)}>
           <Minus className="size-4" />
         </button>
         <button
           type="button"
           className="h-8 min-w-14 rounded-control px-1 text-[12px] text-muted tabular-nums hover:bg-hover hover:text-fg"
-          title={t("whiteboard.resetZoom")}
+          data-tooltip={t("whiteboard.resetZoom")}
           onClick={onReset}
         >
           {Math.round(zoom * 100)}%
         </button>
-        <button type="button" className={iconButton} title={t("whiteboard.zoomIn")} aria-label={t("whiteboard.zoomIn")} onClick={() => onZoom(1.2)}>
+        <button type="button" className={iconButton} data-tooltip={t("whiteboard.zoomIn")} aria-label={t("whiteboard.zoomIn")} onClick={() => onZoom(1.2)}>
           <Plus className="size-4" />
         </button>
-        <button type="button" className={iconButton} title={`${t("whiteboard.zoomToFit")} (Shift+1)`} aria-label={t("whiteboard.zoomToFit")} onClick={onFit}>
+        <button type="button" className={iconButton} data-tooltip={t("whiteboard.zoomToFit")} data-tooltip-keys={formatShortcut("Shift-1")} aria-label={t("whiteboard.zoomToFit")} onClick={onFit}>
           <Maximize className="size-4" />
         </button>
         <span className="mx-1 h-5 w-px bg-line" />
-        <button type="button" className={iconButton} title={t("whiteboard.undo")} aria-label={t("whiteboard.undo")} onClick={onUndo}>
+        <button type="button" className={iconButton} data-tooltip={t("whiteboard.undo")} data-tooltip-keys={actionHint("undo")} aria-label={t("whiteboard.undo")} onClick={onUndo}>
           <Undo2 className="size-4" />
         </button>
-        <button type="button" className={iconButton} title={t("whiteboard.redo")} aria-label={t("whiteboard.redo")} onClick={onRedo}>
+        <button type="button" className={iconButton} data-tooltip={t("whiteboard.redo")} data-tooltip-keys={actionHint("redo")} aria-label={t("whiteboard.redo")} onClick={onRedo}>
           <Redo2 className="size-4" />
         </button>
       </div>
@@ -829,7 +831,7 @@ export function ExportButton({ onExport }: { onExport: () => void }) {
         type="button"
         className="flex h-8 items-center gap-1.5 rounded-control px-2 text-[13px] whitespace-nowrap text-muted hover:bg-hover hover:text-fg"
         onClick={onExport}
-        title={t("whiteboard.exportHint")}
+        data-tooltip={t("whiteboard.exportHint")}
         aria-label={t("whiteboard.exportPng")}
       >
         <Download className="size-4" /> <span className="max-[1100px]:hidden">{t("whiteboard.exportPng")}</span>

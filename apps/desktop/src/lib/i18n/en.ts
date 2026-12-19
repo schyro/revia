@@ -649,7 +649,6 @@ export const en = {
   "navigation.editSidebar": "Edit sidebar",
   "navigation.favorites": "Favorites",
   "navigation.hideSidebar": "Hide sidebar",
-  "navigation.hideSidebarWithShortcut": "Hide sidebar ({shortcut})",
   "navigation.goBack": "Back",
   "navigation.goForward": "Forward",
   "navigation.home": "Home",
@@ -659,7 +658,6 @@ export const en = {
   "navigation.pages": "Pages",
   "navigation.resizeSidebar": "Resize sidebar",
   "navigation.showSidebar": "Show sidebar",
-  "navigation.showSidebarWithShortcut": "Show sidebar ({shortcut})",
   "navigation.trash": "Trash",
 
   "pageInfo.edited": "Edited {date}",
@@ -850,7 +848,6 @@ export const en = {
   "settings.theme.system": "System",
   "settings.theme.systemDescription": "System switches between Daylight and Midnight with your OS setting.",
   "settings.title": "Settings",
-  "settings.withShortcut": "Settings ({shortcut})",
 
   "shortcuts.changeAppScale": "Make the app larger or smaller",
   "shortcuts.closePanel": "Close a dialog, menu or side panel",

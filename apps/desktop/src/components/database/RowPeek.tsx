@@ -73,12 +73,12 @@ export function RowPeek({
     >
       {/* The panel reaches the window's top edge, so its bar is a drag region that clears the window controls. */}
       <div data-tauri-drag-region className={`flex h-12 shrink-0 items-center gap-1 border-b border-line px-3 ${windowControlsInset}`}>
-        <button type="button" title={t("common.close")} aria-label={t("common.close")} onClick={onClose} className={button}>
+        <button type="button" data-tooltip={t("common.close")} aria-label={t("common.close")} onClick={onClose} className={button}>
           <X className="size-4" />
         </button>
         <button
           type="button"
-          title={t("database.row.openFullPage")}
+          data-tooltip={t("database.row.openFullPage")}
           aria-label={t("database.row.openFullPage")}
           onClick={() => void navigate({ to: "/p/$pageId", params: { pageId: rowId } })}
           className={button}
@@ -91,14 +91,14 @@ export function RowPeek({
         <span data-tauri-drag-region className="flex-1 self-stretch" />
         <button
           type="button"
-            title={t("database.row.archive")}
+            data-tooltip={t("database.row.archive")}
             aria-label={t("database.row.archive")}
           onClick={() => exitItem(rowId, () => archivePage(rowId))}
           className={button}
         >
           <Archive className="size-3.5" />
         </button>
-        <button type="button" title={t("trash.move")} aria-label={t("trash.move")} onClick={() => exitItem(rowId, () => moveToTrash(rowId))} className={button}>
+        <button type="button" data-tooltip={t("trash.move")} aria-label={t("trash.move")} onClick={() => exitItem(rowId, () => moveToTrash(rowId))} className={button}>
           <Trash2 className="size-3.5" />
         </button>
       </div>

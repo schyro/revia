@@ -3,6 +3,8 @@
  * file-drop navigation, middle-click new windows) so the webview feels like a
  * native desktop app. Handlers only call preventDefault, never stopPropagation,
  * so app-level shortcuts keep working.
+ * Release builds also turn the shortcuts off in WebView2 (browserAcceleratorKeys in
+ * tauri.conf.json); the list here covers dev builds and the browser.
  */
 
 const EDITABLE = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';

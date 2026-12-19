@@ -88,7 +88,7 @@ export function BulkActionBar({
         <button type="button" onClick={onTrash} className={`${barButton} text-danger`}>
           <Trash2 className="size-3.5" /> {t("common.delete")}
         </button>
-        <button type="button" title={t("database.selection.clear")} aria-label={t("database.selection.clear")} onClick={onClear} className={barButton}>
+        <button type="button" data-tooltip={t("database.selection.clear")} aria-label={t("database.selection.clear")} onClick={onClear} className={barButton}>
           <X className="size-4 text-muted" />
         </button>
       </div>

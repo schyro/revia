@@ -96,7 +96,7 @@ function CardPeople({ ids, cardStyle }: { ids: string[]; cardStyle: BoardCardSty
     <span
       role="group"
       aria-label={t("database.card.assignees", { people: names })}
-      title={names}
+      data-tooltip={names}
       className={`inline-flex max-w-full min-w-0 items-center gap-1.5 ${
         compact ? "ml-auto shrink-0 self-center" : edge ? "rounded-full bg-accent/10 py-0.5 pr-2 pl-0.5 text-fg" : "text-muted"
       }`}

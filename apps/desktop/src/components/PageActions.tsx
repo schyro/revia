@@ -1,5 +1,6 @@
 import { Check, MoreHorizontal, MoveHorizontal, Star } from "lucide-react";
 import { extractPageText, type PageMeta } from "@revia/core";
+import { actionHint } from "../lib/actions";
 import { useAppearance } from "../lib/appearance";
 import { useFavorite } from "../lib/favorites";
 import { useLocale, useTranslation } from "../lib/i18n";
@@ -26,14 +27,14 @@ export function PageActions({ page, pages }: { page: PageMeta; pages: PageMeta[]
   return (
     <span className="ml-2 flex shrink-0 items-center">
       {!page.isTemplate && !page.folder && (
-        <button type="button" onClick={toggleFavorite} title={favoriteLabel} aria-label={favoriteLabel} aria-pressed={favorite} className={button}>
+        <button type="button" onClick={toggleFavorite} data-tooltip={favoriteLabel} data-tooltip-keys={actionHint("page.toggleFavorite")} aria-label={favoriteLabel} aria-pressed={favorite} className={button}>
           <Star className={`size-4 ${favorite ? "fill-current text-accent" : ""}`} />
         </button>
       )}
       <Popover
         placement="bottom-end"
         trigger={(props) => (
-          <button type="button" {...props} title={t("common.more")} aria-label={t("common.moreActions")} className={button}>
+          <button type="button" {...props} data-tooltip={t("common.more")} aria-label={t("common.moreActions")} className={button}>
             <MoreHorizontal className="size-4" />
           </button>
         )}

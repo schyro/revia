@@ -66,7 +66,7 @@ export function OptionPicker({
             {selected.includes(option.id) && <Check className="size-3.5 text-accent" />}
             <button
               type="button"
-              title={t("database.option.delete")}
+              data-tooltip={t("database.option.delete")}
               aria-label={t("database.option.deleteNamed", { name: option.name })}
               onClick={(e) => {
                 e.stopPropagation();

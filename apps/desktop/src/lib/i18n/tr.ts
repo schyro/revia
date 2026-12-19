@@ -651,7 +651,6 @@ export const tr = {
   "navigation.editSidebar": "Kenar çubuğunu düzenle",
   "navigation.favorites": "Favoriler",
   "navigation.hideSidebar": "Kenar çubuğunu gizle",
-  "navigation.hideSidebarWithShortcut": "Kenar çubuğunu gizle ({shortcut})",
   "navigation.goBack": "Geri",
   "navigation.goForward": "İleri",
   "navigation.home": "Ana sayfa",
@@ -661,7 +660,6 @@ export const tr = {
   "navigation.pages": "Sayfalar",
   "navigation.resizeSidebar": "Kenar çubuğunun boyutunu değiştir",
   "navigation.showSidebar": "Kenar çubuğunu göster",
-  "navigation.showSidebarWithShortcut": "Kenar çubuğunu göster ({shortcut})",
   "navigation.trash": "Çöp kutusu",
 
   "pageInfo.edited": "Düzenlendi: {date}",
@@ -852,7 +850,6 @@ export const tr = {
   "settings.theme.system": "Sistem",
   "settings.theme.systemDescription": "Sistem seçeneği, işletim sistemi ayarına göre Gün ışığı ve Gece yarısı temaları arasında geçiş yapar.",
   "settings.title": "Ayarlar",
-  "settings.withShortcut": "Ayarlar ({shortcut})",
 
   "shortcuts.changeAppScale": "Uygulamayı büyüt veya küçült",
   "shortcuts.closePanel": "İletişim kutusunu, menüyü veya yan paneli kapat",

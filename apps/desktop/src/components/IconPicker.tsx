@@ -80,7 +80,7 @@ export function IconPicker({
       <button
         key={name}
         type="button"
-        title={iconLabel(name)}
+        data-tooltip={iconLabel(name)}
         aria-label={iconLabel(name)}
         onClick={() => {
           onChange(pageIconPatch.builtIn(name));
@@ -140,7 +140,7 @@ export function IconPicker({
           <div className="mb-2 flex items-center gap-1.5 px-0.5">
             <button
               type="button"
-              title={t("icons.defaultColor")}
+              data-tooltip={t("icons.defaultColor")}
               aria-label={t("icons.defaultColor")}
               onClick={() => onChange(pageIconPatch.color(undefined))}
               className={`grid size-5 place-items-center rounded-full border border-line-strong text-muted ${!page.color ? "ring-2 ring-accent/60" : ""}`}
@@ -151,7 +151,7 @@ export function IconPicker({
               <button
                 key={color}
                 type="button"
-                title={t(`colors.${color}`)}
+                data-tooltip={t(`colors.${color}`)}
                 aria-label={t(`colors.${color}`)}
                 onClick={() => onChange(pageIconPatch.color(color))}
                 style={{ backgroundColor: colorHex(color) }}

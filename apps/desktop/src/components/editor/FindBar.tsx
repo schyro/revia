@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { actionHint } from "../../lib/actions";
 import { useTranslation } from "../../lib/i18n";
 import { useFindShortcuts, type FindAction } from "../../lib/find-shortcuts";
 import type { EditorHandle } from "../Editor";
@@ -112,13 +113,13 @@ export function FindBar({ editorRef }: { editorRef: RefObject<EditorHandle | nul
           </span>
           {/* Keeps the focus in the input, so Enter still steps after a click. */}
           <span className="flex" onMouseDown={(event) => event.preventDefault()}>
-            <button type="button" disabled={status.count === 0} onClick={() => controller.step(-1)} title={t("find.previous")} aria-label={t("find.previous")} className={button}>
+            <button type="button" disabled={status.count === 0} onClick={() => controller.step(-1)} data-tooltip={t("find.previous")} data-tooltip-keys={actionHint("find.previous")} aria-label={t("find.previous")} className={button}>
               <ChevronUp className="size-3.5" />
             </button>
-            <button type="button" disabled={status.count === 0} onClick={() => controller.step(1)} title={t("find.next")} aria-label={t("find.next")} className={button}>
+            <button type="button" disabled={status.count === 0} onClick={() => controller.step(1)} data-tooltip={t("find.next")} data-tooltip-keys={actionHint("find.next")} aria-label={t("find.next")} className={button}>
               <ChevronDown className="size-3.5" />
             </button>
-            <button type="button" onClick={close} title={t("common.close")} aria-label={t("common.close")} className={button}>
+            <button type="button" onClick={close} data-tooltip={t("common.close")} aria-label={t("common.close")} className={button}>
               <X className="size-3.5" />
             </button>
           </span>
