@@ -58,25 +58,19 @@ export function refreshTray(): void {
   void invoke("refresh_tray").catch((error: unknown) => console.error("Could not refresh the tray", error));
 }
 
-const BADGE_SIZE = 16;
+/** Twice the 16 px Windows shows at 100%, so the dot stays sharp on scaled displays. */
+const BADGE_SIZE = 32;
 
-/** A filled red dot with a white ring, antialiased, as RGBA pixels for the overlay icon. */
+/** A filled red dot (#e5484d), antialiased, as RGBA pixels for the overlay icon. */
 function badgePixels(): Uint8Array {
   const pixels = new Uint8Array(BADGE_SIZE * BADGE_SIZE * 4);
   const center = BADGE_SIZE / 2;
-  const outer = BADGE_SIZE / 2 - 0.5;
-  const inner = outer - 1.5;
+  const radius = BADGE_SIZE / 2 - 2;
   for (let y = 0; y < BADGE_SIZE; y++) {
     for (let x = 0; x < BADGE_SIZE; x++) {
       const distance = Math.hypot(x + 0.5 - center, y + 0.5 - center);
-      const alpha = Math.min(1, Math.max(0, outer + 0.5 - distance));
-      const fill = Math.min(1, Math.max(0, inner + 0.5 - distance));
-      const i = (y * BADGE_SIZE + x) * 4;
-      // White ring blended into the red fill (#e5484d).
-      pixels[i] = Math.round(0xe5 * fill + 0xff * (1 - fill));
-      pixels[i + 1] = Math.round(0x48 * fill + 0xff * (1 - fill));
-      pixels[i + 2] = Math.round(0x4d * fill + 0xff * (1 - fill));
-      pixels[i + 3] = Math.round(alpha * 255);
+      const alpha = Math.min(1, Math.max(0, radius + 0.5 - distance));
+      pixels.set([0xe5, 0x48, 0x4d, Math.round(alpha * 255)], (y * BADGE_SIZE + x) * 4);
     }
   }
   return pixels;
