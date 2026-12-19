@@ -10,8 +10,9 @@ import { markCreated } from "../../lib/motion";
 import { currentUserId } from "../../lib/session";
 import { undoableTree } from "../../lib/undo";
 import { workspaceDoc } from "../../lib/workspace";
-import { findUpdate, updatesSupported, useUpdateCheckRequests, type AvailableUpdate } from "../../lib/updater";
+import { checkForUpdate, installAndRestart, setAutoUpdate, updatesSupported, useUpdateCheckRequests, useUpdater } from "../../lib/updater";
 import { openChangelog } from "../ChangelogDialog";
+import { CheckBox } from "../ui/CheckBox";
 import { SecondaryButton } from "../ui/Dialog";
 import { SettingRow, SettingsHeading } from "./controls";
 import { useTranslation } from "../../lib/i18n";
@@ -24,13 +25,7 @@ const LINKS = [
   { labelKey: "settings.about.reportIssue", href: `${REPO}/issues` },
 ] as const;
 
-type UpdateState =
-  | { kind: "idle" }
-  | { kind: "checking" }
-  | { kind: "none" }
-  | { kind: "error" }
-  | { kind: "found"; update: AvailableUpdate }
-  | { kind: "installing"; update: AvailableUpdate; fraction: number | null };
+type CheckState = "idle" | "checking" | "none" | "error";
 
 /** A link that opens in the system browser (the Tauri opener plugin handles target="_blank"). */
 function ExternalLinkRow({ label, href, value }: { label: string; href: string; value?: string }) {
@@ -97,7 +92,9 @@ function DiagnosticsSection() {
 /** App version, update check and project links. */
 export function AboutSettings({ onClose }: { onClose: () => void }) {
   const t = useTranslation();
-  const [state, setState] = useState<UpdateState>({ kind: "idle" });
+  const [check, setCheck] = useState<CheckState>("idle");
+  const update = useUpdater((s) => s.update);
+  const autoUpdate = useUpdater((s) => s.auto);
   const navigate = useNavigate();
 
   /** Creates the guide again at the top level of the open workspace and opens it. */
@@ -108,64 +105,42 @@ export function AboutSettings({ onClose }: { onClose: () => void }) {
     void filled.then(() => navigate({ to: "/p/$pageId", params: { pageId: markCreated(id) } }));
   };
 
-  const check = async () => {
-    setState({ kind: "checking" });
+  const runCheck = async () => {
+    setCheck("checking");
     try {
-      const update = await findUpdate();
-      setState(update ? { kind: "found", update } : { kind: "none" });
+      setCheck((await checkForUpdate()) ? "idle" : "none");
     } catch (error) {
       console.error("Update check failed", error);
-      setState({ kind: "error" });
+      setCheck("error");
     }
   };
 
   // The tray's "Check for updates" opens this tab and asks for a check.
   useUpdateCheckRequests(() => {
-    if (updatesSupported && state.kind !== "checking" && state.kind !== "installing") void check();
+    if (updatesSupported && check !== "checking" && update?.phase !== "installing") void runCheck();
   });
-
-  const install = async (update: AvailableUpdate) => {
-    setState({ kind: "installing", update, fraction: null });
-    try {
-      await update.install((fraction) => setState({ kind: "installing", update, fraction }));
-    } catch (error) {
-      console.error("Update install failed", error);
-      setState({ kind: "error" });
-    }
-  };
 
   let description: string | undefined = t("updates.unavailable");
   let button: ReactNode = null;
-  if (updatesSupported) {
-    const checkButton = <SecondaryButton onClick={() => void check()}>{t("updates.check")}</SecondaryButton>;
-    switch (state.kind) {
-      case "idle":
-        description = undefined;
-        button = checkButton;
-        break;
-      case "checking":
-        description = undefined;
-        button = <SecondaryButton disabled>{t("updates.checking")}</SecondaryButton>;
-        break;
-      case "none":
-        description = t("updates.current");
-        button = checkButton;
-        break;
-      case "error":
-        description = t("updates.checkFailed");
-        button = checkButton;
-        break;
-      case "found":
-        description = t("updates.versionAvailable", { version: state.update.version });
-        button = <SecondaryButton onClick={() => void install(state.update)}>{t("updates.restart")}</SecondaryButton>;
-        break;
-      case "installing":
-        description = t("updates.versionAvailable", { version: state.update.version });
-        button = (
-          <SecondaryButton disabled>{state.fraction === null ? t("updates.installing") : t("updates.installProgress", { progress: Math.round(state.fraction * 100) })}</SecondaryButton>
-        );
-        break;
-    }
+  if (updatesSupported && update && check !== "checking") {
+    const busy = update.phase === "downloading" || update.phase === "installing";
+    description = update.failed
+      ? t("updates.installFailed")
+      : t(update.phase === "ready" ? "updates.versionReady" : "updates.versionAvailable", { version: update.version });
+    button = busy ? (
+      <SecondaryButton disabled>
+        {update.progress === null ? t("updates.installing") : t("updates.installProgress", { progress: Math.round(update.progress * 100) })}
+      </SecondaryButton>
+    ) : (
+      <SecondaryButton onClick={() => void installAndRestart()}>{t("updates.restart")}</SecondaryButton>
+    );
+  } else if (updatesSupported) {
+    description = check === "none" ? t("updates.current") : check === "error" ? t("updates.checkFailed") : undefined;
+    button = (
+      <SecondaryButton disabled={check === "checking"} onClick={() => void runCheck()}>
+        {t(check === "checking" ? "updates.checking" : "updates.check")}
+      </SecondaryButton>
+    );
   }
 
   return (
@@ -184,6 +159,11 @@ export function AboutSettings({ onClose }: { onClose: () => void }) {
         <SettingRow label={t("updates.title")} description={description}>
           {button}
         </SettingRow>
+        {isTauri() && (
+          <SettingRow label={t("updates.automatic")} description={t("updates.automaticDescription")}>
+            <CheckBox checked={autoUpdate} onClick={() => setAutoUpdate(!autoUpdate)} />
+          </SettingRow>
+        )}
         <SettingRow label={t("settings.about.gettingStarted")}>
           <SecondaryButton onClick={addGuide}>{t("settings.about.addGuide")}</SecondaryButton>
         </SettingRow>

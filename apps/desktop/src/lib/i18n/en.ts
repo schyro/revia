@@ -1003,6 +1003,8 @@ export const en = {
   "tray.unreadCount.one": "Revia – {count} unread",
   "tray.unreadCount.other": "Revia – {count} unread",
 
+  "updates.automatic": "Automatic updates",
+  "updates.automaticDescription": "Downloads new versions in the background and installs them when you quit Revia. Turn this off to stay on the current version until you choose to update.",
   "updates.check": "Check for updates",
   "updates.checkFailed": "Couldn't check for updates. Try again later.",
   "updates.checking": "Checking…",
@@ -1015,6 +1017,7 @@ export const en = {
   "updates.title": "Updates",
   "updates.unavailable": "Update checks run in installed release builds.",
   "updates.versionAvailable": "Version {version} is available.",
+  "updates.versionReady": "Version {version} is ready to install.",
 
   "window.maximize": "Maximize",
   "window.minimize": "Minimize",

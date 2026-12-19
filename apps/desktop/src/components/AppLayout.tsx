@@ -12,7 +12,7 @@ import { listenForLinks } from "../lib/invite";
 import { listenForNotificationClicks } from "../lib/notify";
 import { openPageLink, type PageLink } from "../lib/page-link";
 import { useTrayActions, useUnreadBadge, type TrayAction } from "../lib/taskbar";
-import { requestUpdateCheck } from "../lib/updater";
+import { requestUpdateCheck, useUpdateChecks } from "../lib/updater";
 import { PeekedCardContext, PresenceContext, useTeamPresence } from "../lib/presence";
 import { backfillIndex } from "../lib/search-index";
 import { startAutoPurge } from "../lib/trash";
@@ -81,6 +81,8 @@ export function AppLayout() {
     openWorkspace(teamspace?.repoId ?? null, sync);
     setOpenedKey(key);
   }, [key, userLoaded, relayLoaded, user, relayUrl]);
+
+  useUpdateChecks();
 
   return (
     <>

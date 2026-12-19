@@ -3,6 +3,7 @@ import { Bug, Server, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import changelog from "../../../../CHANGELOG.md?raw";
 import { Modal } from "./ui/Dialog";
 import { useTranslation } from "../lib/i18n";
+import { takeUpdatedVersion } from "../lib/whats-new";
 
 const OPEN_EVENT = "revia:open-changelog";
 
@@ -36,6 +37,9 @@ function parseReleases(source: string): Release[] {
   }
   return releases;
 }
+
+/** Read once per start, so a remount does not open the notes again. */
+const openAtStart = takeUpdatedVersion();
 
 const releases = parseReleases(changelog);
 
@@ -127,10 +131,10 @@ function ReleaseNotes({ release, latest }: { release: Release; latest: boolean }
   );
 }
 
-/** Release notes from CHANGELOG.md in a modal, newest first. Mount once. */
+/** Release notes from CHANGELOG.md in a modal, newest first; opens by itself after an update. Mount once. */
 export function ChangelogDialog() {
   const t = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openAtStart);
   useEffect(() => {
     const onOpen = () => setOpen(true);
     window.addEventListener(OPEN_EVENT, onOpen);

@@ -1005,6 +1005,8 @@ export const tr = {
   "tray.unreadCount.one": "Revia – {count} okunmamış",
   "tray.unreadCount.other": "Revia – {count} okunmamış",
 
+  "updates.automatic": "Otomatik güncelleme",
+  "updates.automaticDescription": "Yeni sürümler arka planda indirilir ve Revia'dan çıktığınızda kurulur. Siz güncellemek isteyene kadar mevcut sürümde kalmak için kapatın.",
   "updates.check": "Güncellemeleri denetle",
   "updates.checkFailed": "Güncellemeler denetlenemedi. Daha sonra tekrar deneyin.",
   "updates.checking": "Kontrol ediliyor…",
@@ -1017,6 +1019,7 @@ export const tr = {
   "updates.title": "Güncellemeler",
   "updates.unavailable": "Güncellemeler, yayımlanmış bir sürüm kurulu olduğunda denetlenir.",
   "updates.versionAvailable": "{version} sürümü hazır.",
+  "updates.versionReady": "{version} sürümü kurulmaya hazır.",
 
   "window.maximize": "Ekranı kapla",
   "window.minimize": "Simge durumuna küçült",
