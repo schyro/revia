@@ -1,3 +1,30 @@
+# Revia v0.14.0
+
+## What's new
+
+- **Automatic updates.** Revia downloads new versions in the background and installs them when you quit, or right away when you restart from the banner. Turn this off in Settings → About to stay on your version until you choose to update.
+- **Page links.** Copy a link to a page, card or row in a teamspace from its menu, or press Ctrl+Shift+C for the open page. The link opens the page in Revia for teammates who already have the teamspace on their device; it gives nobody access.
+- **Notifications open their page.** Click a Windows notification while it is on screen to bring Revia back and open the page it is about.
+- **Snap Layouts.** Hover over the maximize button on Windows 11 to choose a window layout.
+- **Dark gray** is a new color for options and page icons.
+
+## Changes
+
+- The card or row that is open in the side peek is highlighted.
+- Tooltips match the app's theme instead of using the Windows style.
+- The taskbar shows unread items as a plain red dot that stays sharp on scaled displays.
+- Browser shortcuts, such as reloading or printing the window, no longer work inside the app.
+
+## Fixes
+
+- Empty pages in the sidebar open and close with the arrow keys.
+- A menu no longer jumps while it closes when its button is hidden.
+- Release notes show inline code correctly.
+
+## Notes
+
+- Automatic updates start with this version, so updating to it from an older one still needs a click.
+
 # Revia v0.13.0
 
 ## What's new
