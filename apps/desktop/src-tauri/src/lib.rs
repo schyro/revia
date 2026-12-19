@@ -4,6 +4,7 @@ mod invite;
 mod logging;
 mod mcp;
 mod search;
+mod snap;
 mod store;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -375,6 +376,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_ready,
             show_window,
+            snap::set_maximize_button,
             quit_now,
             set_tray_labels,
             set_tray_tooltip,
