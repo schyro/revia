@@ -115,6 +115,7 @@ export const de = {
   "colors.pink": "rosa",
   "colors.purple": "lila",
   "colors.red": "rot",
+  "colors.slate": "dunkelgrau",
   "colors.yellow": "gelb",
 
   "changelog.latest": "Neueste",

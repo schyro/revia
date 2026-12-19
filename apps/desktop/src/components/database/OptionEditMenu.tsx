@@ -89,7 +89,7 @@ export function OptionEditMenu({
         className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none focus:border-accent"
       />
       <MenuLabel>{t("common.color")}</MenuLabel>
-      <div className="flex flex-wrap gap-0.5 px-2 pb-1">
+      <div className="flex flex-wrap px-1 pb-1">
         {optionColors.map((color) => (
           <button
             key={color}

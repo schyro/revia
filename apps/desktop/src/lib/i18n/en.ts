@@ -113,6 +113,7 @@ export const en = {
   "colors.pink": "pink",
   "colors.purple": "purple",
   "colors.red": "red",
+  "colors.slate": "dark gray",
   "colors.yellow": "yellow",
 
   "changelog.latest": "Latest",

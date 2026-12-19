@@ -115,6 +115,7 @@ export const tr = {
   "colors.pink": "pembe",
   "colors.purple": "mor",
   "colors.red": "kırmızı",
+  "colors.slate": "koyu gri",
   "colors.yellow": "sarı",
 
   "changelog.latest": "En yeni",
