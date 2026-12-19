@@ -3,6 +3,7 @@ import { Bug, Server, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import changelog from "../../../../CHANGELOG.md?raw";
 import { Modal } from "./ui/Dialog";
 import { useTranslation } from "../lib/i18n";
+import { takeUpdatedVersion } from "../lib/whats-new";
 
 const OPEN_EVENT = "revia:open-changelog";
 
@@ -37,6 +38,9 @@ function parseReleases(source: string): Release[] {
   return releases;
 }
 
+/** Read once per start, so a remount does not open the notes again. */
+const openAtStart = takeUpdatedVersion();
+
 const releases = parseReleases(changelog);
 
 function sectionIcon(title: string): LucideIcon {
@@ -50,15 +54,25 @@ function sectionIcon(title: string): LucideIcon {
 function inline(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
   let end = 0;
-  for (const match of text.matchAll(/\*\*([^*]+)\*\*|\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g)) {
+  // Code spans come first so `**` or link syntax inside backticks stays literal.
+  const pattern = /`([^`]+)`|\*\*((?:[^*`]|`[^`]*`)+)\*\*|\[((?:[^\]`]|`[^`]*`)+)\]\((https:\/\/[^\s)]+)\)/g;
+  for (const match of text.matchAll(pattern)) {
     parts.push(text.slice(end, match.index));
-    parts.push(match[1] !== undefined ? (
-      <strong key={match.index} className="font-semibold text-fg">{match[1]}</strong>
-    ) : (
-      <a key={match.index} href={match[3]} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
-        {match[2]}
-      </a>
-    ));
+    if (match[1] !== undefined) {
+      parts.push(
+        <code key={match.index} className="rounded-sm border border-line bg-panel-2 px-1 font-mono text-[0.9em] break-words text-fg">
+          {match[1]}
+        </code>,
+      );
+    } else if (match[2] !== undefined) {
+      parts.push(<strong key={match.index} className="font-semibold text-fg">{inline(match[2])}</strong>);
+    } else {
+      parts.push(
+        <a key={match.index} href={match[4]} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
+          {inline(match[3]!)}
+        </a>,
+      );
+    }
     end = match.index + match[0].length;
   }
   parts.push(text.slice(end));
@@ -117,10 +131,10 @@ function ReleaseNotes({ release, latest }: { release: Release; latest: boolean }
   );
 }
 
-/** Release notes from CHANGELOG.md in a modal, newest first. Mount once. */
+/** Release notes from CHANGELOG.md in a modal, newest first; opens by itself after an update. Mount once. */
 export function ChangelogDialog() {
   const t = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openAtStart);
   useEffect(() => {
     const onOpen = () => setOpen(true);
     window.addEventListener(OPEN_EVENT, onOpen);

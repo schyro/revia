@@ -8,8 +8,11 @@ import { startImageSync } from "../lib/team-images";
 import { publishMember } from "../lib/members";
 import { acquireDoc, syncTarget, type SyncTarget } from "../lib/docs";
 import { useInbox, useReminderClock } from "../lib/inbox";
+import { listenForLinks } from "../lib/invite";
+import { listenForNotificationClicks } from "../lib/notify";
+import { openPageLink, type PageLink } from "../lib/page-link";
 import { useTrayActions, useUnreadBadge, type TrayAction } from "../lib/taskbar";
-import { requestUpdateCheck } from "../lib/updater";
+import { requestUpdateCheck, useUpdateChecks } from "../lib/updater";
 import { PeekedCardContext, PresenceContext, useTeamPresence } from "../lib/presence";
 import { backfillIndex } from "../lib/search-index";
 import { startAutoPurge } from "../lib/trash";
@@ -79,6 +82,8 @@ export function AppLayout() {
     setOpenedKey(key);
   }, [key, userLoaded, relayLoaded, user, relayUrl]);
 
+  useUpdateChecks();
+
   return (
     <>
       {openedKey === key ? <Workspace key={key} /> : null}
@@ -87,6 +92,7 @@ export function AppLayout() {
       <ChangelogDialog />
       <ShortcutListDialog />
       <JoinInviteDialog />
+      <LinkListener />
       <Toaster />
     </>
   );
@@ -340,6 +346,21 @@ function useBackgroundSync() {
   }, []);
 
   useEffect(() => syncRef.current?.schedule(pages), [pages]);
+}
+
+/** Opens pages from `revia://` links and clicked notifications; renders nothing. */
+function LinkListener() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const open = (link: PageLink) => openPageLink(link, navigate);
+    const stopLinks = listenForLinks(open);
+    const stopClicks = listenForNotificationClicks(open);
+    return () => {
+      stopLinks();
+      stopClicks();
+    };
+  }, [navigate]);
+  return null;
 }
 
 /** Mirrors the inbox's unread count on the taskbar and tray; renders nothing. */

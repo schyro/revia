@@ -20,6 +20,7 @@ export type PropertyType = z.infer<typeof PropertyType>;
 
 export const optionColors = [
   "gray",
+  "slate",
   "brown",
   "orange",
   "yellow",

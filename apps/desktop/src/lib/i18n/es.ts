@@ -118,6 +118,7 @@ export const es = {
   "colors.pink": "rosa",
   "colors.purple": "morado",
   "colors.red": "rojo",
+  "colors.slate": "gris oscuro",
   "colors.yellow": "amarillo",
 
   "changelog.latest": "Más reciente",
@@ -689,6 +690,7 @@ export const es = {
   "pages.addToFolder": "Añadir página a la carpeta",
   "pages.archive": "Archivar página",
   "pages.backlinks": "Retroenlaces",
+  "pages.copyLink": "Copiar enlace",
   "pages.duplicate": "Duplicar página",
   "pages.duplicateChildrenPrompt": "{name} contiene páginas. ¿Copiarlas también?",
   "pages.duplicateOnlyPage": "Solo esta página",
@@ -699,6 +701,7 @@ export const es = {
   "pages.fullWidth": "Ancho completo",
   "pages.gettingStarted": "Primeros pasos",
   "pages.gettingStartedGuide": "## Te damos la bienvenida a Revia\nRevia guarda tus notas, tableros y pizarras en este dispositivo, así que todo funciona sin conexión. Inicia sesión más adelante si quieres compartir trabajo con un equipo.\n\n## Crear cosas\n- Haz clic en **+** junto a **Páginas** en la barra lateral para añadir una página, un tablero, una tabla, una pizarra o una carpeta.\n- Los tableros y las tablas son bases de datos: cada tarjeta o fila es una página propia.\n- Las pizarras son lienzos libres para esbozar y conectar ideas.\n\n## Escribir\n- Escribe **/** en una página para insertar títulos, listas, listas de tareas, imágenes y más.\n- Escribe **@** para enlazar otra página o para mencionar a un compañero en un Teamspace compartido.\n- Pasa el cursor sobre el título de una página y elige **Añadir icono** para darle un icono.\n- **Reuniones** en la barra lateral es un calendario; cada reunión tiene una página para la agenda y las notas.\n\n## Buscar y ordenar\n- Pulsa **{search}** para buscar en todas las páginas.\n- **Archivo** oculta una página sin eliminarla. Las páginas eliminadas permanecen un tiempo en la **Papelera** antes de borrarse definitivamente. Ambos están al final de la barra lateral.\n\n## Trabajar en equipo\n- Elige **Acceder con GitHub** al final de la barra lateral.\n- Pide a un compañero un enlace de invitación, o añade un Teamspace desde el menú de Teamspaces, arriba a la izquierda.\n\n## Pruébalo\n- [ ] Crea tu primera página con **+**\n- [ ] Escribe **/** e inserta una lista de tareas\n- [ ] Escribe **@** y enlaza esta página\n- [ ] Pulsa **{search}** y encuentra una página\n- [ ] Dale un icono a una página\n\nEsta página es tuya. Edítala o elimínala cuando quieras; puedes volver a añadirla desde Ajustes > Acerca de.",
+  "pages.linkUnknownTeamspace": "{name} no está en este dispositivo. Únete primero al Teamspace y vuelve a abrir el enlace.",
   "pages.missingParent": "Falta la página superior",
   "pages.newFolder": "Nueva carpeta",
   "pages.newFolderInside": "Nueva carpeta dentro",
@@ -723,6 +726,7 @@ export const es = {
   "search.noResults": "Sin resultados",
   "search.commands": "Comandos",
   "search.createPage": "Crear página «{title}»",
+  "commands.copyPageLink": "Copiar el enlace de la página abierta",
   "commands.goHome": "Ir a Inicio",
   "commands.newBoard": "Nuevo tablero",
   "commands.newTable": "Nueva tabla",
@@ -1021,6 +1025,8 @@ export const es = {
   "tray.unreadCount.many": "Revia – {count} sin leer",
   "tray.unreadCount.other": "Revia – {count} sin leer",
 
+  "updates.automatic": "Actualizaciones automáticas",
+  "updates.automaticDescription": "Descarga las versiones nuevas en segundo plano y las instala al salir de Revia. Desactívalo para seguir en la versión actual hasta que decidas actualizar.",
   "updates.check": "Buscar actualizaciones",
   "updates.checkFailed": "No se pudieron buscar actualizaciones. Inténtalo más tarde.",
   "updates.checking": "Comprobando…",
@@ -1033,6 +1039,7 @@ export const es = {
   "updates.title": "Actualizaciones",
   "updates.unavailable": "La búsqueda de actualizaciones funciona en las compilaciones de versión instaladas.",
   "updates.versionAvailable": "La versión {version} está disponible.",
+  "updates.versionReady": "La versión {version} está lista para instalarse.",
 
   "window.maximize": "Maximizar",
   "window.minimize": "Minimizar",

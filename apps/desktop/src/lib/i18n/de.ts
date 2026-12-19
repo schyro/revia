@@ -115,6 +115,7 @@ export const de = {
   "colors.pink": "rosa",
   "colors.purple": "lila",
   "colors.red": "rot",
+  "colors.slate": "dunkelgrau",
   "colors.yellow": "gelb",
 
   "changelog.latest": "Neueste",
@@ -675,6 +676,7 @@ export const de = {
   "pages.addToFolder": "Seite zum Ordner hinzufügen",
   "pages.archive": "Seite archivieren",
   "pages.backlinks": "Backlinks",
+  "pages.copyLink": "Link kopieren",
   "pages.duplicate": "Seite duplizieren",
   "pages.duplicateChildrenPrompt": "{name} enthält Seiten. Auch kopieren?",
   "pages.duplicateOnlyPage": "Nur diese Seite",
@@ -685,6 +687,7 @@ export const de = {
   "pages.fullWidth": "Volle Breite",
   "pages.gettingStarted": "Erste Schritte",
   "pages.gettingStartedGuide": "## Willkommen bei Revia\nRevia speichert deine Notizen, Boards und Whiteboards auf diesem Gerät, daher funktioniert alles offline. Melde dich später an, wenn du mit einem Team zusammenarbeiten möchtest.\n\n## Dinge erstellen\n- Klicke in der Seitenleiste neben **Seiten** auf **+**, um eine Seite, ein Board, eine Tabelle, ein Whiteboard oder einen Ordner anzulegen.\n- Boards und Tabellen sind Datenbanken: Jede Karte und jede Zeile ist eine eigene Seite.\n- Whiteboards sind freie Flächen zum Skizzieren und Verbinden von Ideen.\n\n## Schreiben\n- Tippe **/** auf einer Seite, um Überschriften, Listen, Checklisten, Bilder und mehr einzufügen.\n- Tippe **@**, um eine andere Seite zu verlinken oder in einem gemeinsamen Teamspace ein Teammitglied zu erwähnen.\n- Fahre über den Seitentitel und wähle **Icon hinzufügen**, um der Seite ein Icon zu geben.\n- **Meetings** in der Seitenleiste ist ein Kalender; jedes Meeting erhält eine Seite für Agenda und Notizen.\n\n## Finden und aufräumen\n- Drücke **{search}**, um alle Seiten zu durchsuchen.\n- **Archiv** blendet eine Seite aus, ohne sie zu löschen. Gelöschte Seiten bleiben eine Weile im **Papierkorb**, bevor sie endgültig entfernt werden. Beides findest du unten in der Seitenleiste.\n\n## Zusammenarbeiten\n- Wähle unten in der Seitenleiste **Mit GitHub anmelden**.\n- Bitte ein Teammitglied um einen Einladungslink oder füge im Teamspace-Menü oben links einen Teamspace hinzu.\n\n## Ausprobieren\n- [ ] Erstelle mit **+** deine erste Seite\n- [ ] Tippe **/** und füge eine Checkliste ein\n- [ ] Tippe **@** und verlinke diese Seite\n- [ ] Drücke **{search}** und finde eine Seite\n- [ ] Gib einer Seite ein Icon\n\nDiese Seite gehört dir. Du kannst sie jederzeit bearbeiten oder löschen; unter Einstellungen > Info kannst du sie wieder hinzufügen.",
+  "pages.linkUnknownTeamspace": "{name} ist nicht auf diesem Gerät. Tritt zuerst dem Teamspace bei und öffne den Link dann erneut.",
   "pages.missingParent": "Übergeordnete Seite fehlt",
   "pages.newFolder": "Neuer Ordner",
   "pages.newFolderInside": "Neuer Ordner darin",
@@ -709,6 +712,7 @@ export const de = {
   "search.noResults": "Keine Ergebnisse",
   "search.commands": "Befehle",
   "search.createPage": "Seite „{title}“ erstellen",
+  "commands.copyPageLink": "Link zur geöffneten Seite kopieren",
   "commands.goHome": "Zur Startseite",
   "commands.newBoard": "Neues Board",
   "commands.newTable": "Neue Tabelle",
@@ -1001,6 +1005,8 @@ export const de = {
   "tray.unreadCount.one": "Revia – {count} ungelesen",
   "tray.unreadCount.other": "Revia – {count} ungelesen",
 
+  "updates.automatic": "Automatische Updates",
+  "updates.automaticDescription": "Lädt neue Versionen im Hintergrund herunter und installiert sie, wenn du Revia beendest. Schalte dies aus, um bei der aktuellen Version zu bleiben, bis du selbst aktualisierst.",
   "updates.check": "Nach Updates suchen",
   "updates.checkFailed": "Die Suche nach Updates ist fehlgeschlagen. Versuche es später erneut.",
   "updates.checking": "Wird geprüft …",
@@ -1013,6 +1019,7 @@ export const de = {
   "updates.title": "Updates",
   "updates.unavailable": "Die Suche nach Updates funktioniert in installierten Release-Builds.",
   "updates.versionAvailable": "Version {version} ist verfügbar.",
+  "updates.versionReady": "Version {version} ist bereit zur Installation.",
 
   "window.maximize": "Maximieren",
   "window.minimize": "Minimieren",

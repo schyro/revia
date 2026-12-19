@@ -15,6 +15,7 @@ import { getLocale, type MessageKey } from "../../lib/i18n";
 /** Hex per option color name; chips tint these so they work in both themes. */
 const optionHex: Record<string, string> = {
   gray: "#8b93a3",
+  slate: "#5f6778",
   brown: "#a1795b",
   orange: "#f08a3c",
   yellow: "#dba514",
@@ -30,7 +31,7 @@ export function colorHex(color: string): string {
 }
 
 /** Colors for newly created options, most distinct first. */
-const newOptionColors = ["blue", "purple", "green", "orange", "pink", "yellow", "red", "brown", "gray"];
+const newOptionColors = ["blue", "purple", "green", "orange", "pink", "yellow", "red", "brown", "gray", "slate"];
 
 /** Color for a new option of a property that already has `count` options. */
 export function nextOptionColor(count: number): string {

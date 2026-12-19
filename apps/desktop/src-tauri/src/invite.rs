@@ -1,8 +1,10 @@
-//! Receives `revia://` links (team invites) from the OS and hands them to the frontend.
+//! Receives `revia://` links (team invites and page links) from the OS and hands them to
+//! the frontend.
 //!
 //! Rust only queues the raw link and tells the webview one arrived; the frontend parses
-//! and validates it and always asks the user before acting on it. Nothing here touches
-//! the network or the sign-in state.
+//! and validates it. It asks the user before joining anything, and a page link only opens
+//! pages that are already on this device. Nothing here touches the network or the sign-in
+//! state.
 
 use std::sync::Mutex;
 

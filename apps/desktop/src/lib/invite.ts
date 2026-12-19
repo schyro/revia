@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
+import { parsePageLink, type PageLink } from "./page-link";
 
 /**
  * A team invite: where the team's relay is and which teamspace to open. It holds no
@@ -88,16 +89,22 @@ export const useInvites = create<InviteState>()((set) => ({
   dismiss: () => set({ pending: null, invalid: false }),
 }));
 
-/** Picks up `revia://` links the OS hands the app, now and whenever one arrives. */
-export function listenForInvites(): () => void {
+/**
+ * Picks up `revia://` links the OS hands the app, now and whenever one arrives. Page links go
+ * to `openPage`; everything else is treated as an invite.
+ */
+export function listenForLinks(openPage: (link: PageLink) => void): () => void {
   if (!isTauri()) return () => undefined;
   const take = () => {
     void invoke<string[]>("invite_take")
       .then((links) => {
         const latest = links[links.length - 1];
-        if (latest) useInvites.getState().receive(latest);
+        if (!latest) return;
+        const page = parsePageLink(latest);
+        if (page) openPage(page);
+        else useInvites.getState().receive(latest);
       })
-      .catch((error: unknown) => console.error("Could not read invite links", error));
+      .catch((error: unknown) => console.error("Could not read links", error));
   };
   let stop: (() => void) | null = null;
   let stopped = false;

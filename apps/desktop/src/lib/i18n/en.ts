@@ -113,6 +113,7 @@ export const en = {
   "colors.pink": "pink",
   "colors.purple": "purple",
   "colors.red": "red",
+  "colors.slate": "dark gray",
   "colors.yellow": "yellow",
 
   "changelog.latest": "Latest",
@@ -673,6 +674,7 @@ export const en = {
   "pages.addToFolder": "Add page to folder",
   "pages.archive": "Archive page",
   "pages.backlinks": "Backlinks",
+  "pages.copyLink": "Copy link",
   "pages.duplicate": "Duplicate page",
   "pages.duplicateChildrenPrompt": "{name} has pages inside. Copy them too?",
   "pages.duplicateOnlyPage": "Only this page",
@@ -683,6 +685,7 @@ export const en = {
   "pages.fullWidth": "Full width",
   "pages.gettingStarted": "Getting started",
   "pages.gettingStartedGuide": "## Welcome to Revia\nRevia keeps your notes, boards and whiteboards on this device, so everything works offline. Sign in later if you want to share work with a team.\n\n## Create things\n- Click **+** next to **Pages** in the sidebar to add a page, board, table, whiteboard or folder.\n- Boards and tables are databases: every card or row is a page of its own.\n- Whiteboards are free canvases for sketching and connecting ideas.\n\n## Write\n- Type **/** on a page to insert headings, lists, checklists, images and more.\n- Type **@** to link another page, or to mention a teammate in a shared teamspace.\n- Hover over a page title and choose **Add icon** to give the page an icon.\n- **Meetings** in the sidebar is a calendar; each meeting gets a page for its agenda and notes.\n\n## Find and tidy up\n- Press **{search}** to search all pages.\n- **Archive** hides a page without deleting it. Deleted pages stay in the **Trash** for a while before they are removed for good. Both are at the bottom of the sidebar.\n\n## Work together\n- Choose **Sign in with GitHub** at the bottom of the sidebar.\n- Ask a teammate for an invite link, or add a teamspace from the teamspace menu at the top left.\n\n## Try it\n- [ ] Create your first page with **+**\n- [ ] Type **/** and insert a checklist\n- [ ] Type **@** and link to this page\n- [ ] Press **{search}** and find a page\n- [ ] Give a page an icon\n\nThis page is yours. Edit it or delete it any time; you can add it again from Settings > About.",
+  "pages.linkUnknownTeamspace": "{name} is not on this device. Join the teamspace first, then open the link again.",
   "pages.missingParent": "Missing parent",
   "pages.newFolder": "New folder",
   "pages.newFolderInside": "New folder inside",
@@ -707,6 +710,7 @@ export const en = {
   "search.noResults": "No results",
   "search.commands": "Commands",
   "search.createPage": "Create page “{title}”",
+  "commands.copyPageLink": "Copy link to the open page",
   "commands.goHome": "Go to Home",
   "commands.newBoard": "New board",
   "commands.newTable": "New table",
@@ -999,6 +1003,8 @@ export const en = {
   "tray.unreadCount.one": "Revia – {count} unread",
   "tray.unreadCount.other": "Revia – {count} unread",
 
+  "updates.automatic": "Automatic updates",
+  "updates.automaticDescription": "Downloads new versions in the background and installs them when you quit Revia. Turn this off to stay on the current version until you choose to update.",
   "updates.check": "Check for updates",
   "updates.checkFailed": "Couldn't check for updates. Try again later.",
   "updates.checking": "Checking…",
@@ -1011,6 +1017,7 @@ export const en = {
   "updates.title": "Updates",
   "updates.unavailable": "Update checks run in installed release builds.",
   "updates.versionAvailable": "Version {version} is available.",
+  "updates.versionReady": "Version {version} is ready to install.",
 
   "window.maximize": "Maximize",
   "window.minimize": "Minimize",

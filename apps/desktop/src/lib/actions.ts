@@ -41,6 +41,7 @@ export const ACTIONS = [
   { id: "sidebar.toggle", labelKey: "shortcuts.toggleSidebar", group: "general", keys: ["Mod-\\"], command: true, keywords: ["panel", "hide", "show"] },
   { id: "theme.toggle", labelKey: "commands.toggleTheme", group: "general", command: true, keywords: ["dark", "light", "mode", "appearance", "theme"] },
   { id: "page.toggleFavorite", labelKey: "shortcuts.toggleFavorite", group: "general", keys: ["Mod-Shift-F"], command: true, keywords: ["favorite", "star", "bookmark"] },
+  { id: "page.copyLink", labelKey: "commands.copyPageLink", group: "general", keys: ["Mod-Shift-C"], command: true, keywords: ["share", "url", "link"] },
   { id: "undo", labelKey: "shortcuts.undo", group: "general", keys: ["Mod-Z"] },
   { id: "redo", labelKey: "shortcuts.redo", group: "general", keys: ["Mod-Y", "Mod-Shift-Z"] },
   { id: "scale.change", labelKey: "shortcuts.changeAppScale", group: "general", keys: ["Mod-+", "Mod--"], desktopOnly: true },

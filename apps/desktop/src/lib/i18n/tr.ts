@@ -115,6 +115,7 @@ export const tr = {
   "colors.pink": "pembe",
   "colors.purple": "mor",
   "colors.red": "kırmızı",
+  "colors.slate": "koyu gri",
   "colors.yellow": "sarı",
 
   "changelog.latest": "En yeni",
@@ -675,6 +676,7 @@ export const tr = {
   "pages.addToFolder": "Klasöre sayfa ekle",
   "pages.archive": "Sayfayı arşivle",
   "pages.backlinks": "Geri bağlantılar",
+  "pages.copyLink": "Bağlantıyı kopyala",
   "pages.duplicate": "Sayfayı çoğalt",
   "pages.duplicateChildrenPrompt": "«{name}» alt sayfalar içeriyor. Onlar da kopyalansın mı?",
   "pages.duplicateOnlyPage": "Yalnızca bu sayfa",
@@ -685,6 +687,7 @@ export const tr = {
   "pages.fullWidth": "Tam genişlik",
   "pages.gettingStarted": "Başlarken",
   "pages.gettingStartedGuide": "## Revia'ya hoş geldin\nRevia notlarını, panolarını ve beyaz tahtalarını bu cihazda tutar, bu yüzden her şey çevrimdışı çalışır. Bir ekiple çalışmak istersen daha sonra oturum açabilirsin.\n\n## Oluştur\n- Kenar çubuğunda **Sayfalar** başlığının yanındaki **+** düğmesine tıklayarak sayfa, pano, tablo, beyaz tahta veya klasör ekle.\n- Panolar ve tablolar veritabanıdır: her kart veya satır kendi başına bir sayfadır.\n- Beyaz tahtalar fikirleri çizmek ve birbirine bağlamak için serbest tuvallerdir.\n\n## Yaz\n- Bir sayfada **/** yazarak başlık, liste, yapılacaklar listesi, görsel ve daha fazlasını ekle.\n- Başka bir sayfaya bağlantı vermek veya ortak bir ekip alanında bir takım arkadaşından söz etmek için **@** yaz.\n- Sayfa başlığının üzerine gel ve sayfaya simge vermek için **Simge ekle**yi seç.\n- Kenar çubuğundaki **Toplantılar** bir takvimdir; her toplantının gündem ve notlar için bir sayfası olur.\n\n## Bul ve düzenle\n- Tüm sayfalarda aramak için **{search}** tuşlarına bas.\n- **Arşiv** bir sayfayı silmeden gizler. Silinen sayfalar kalıcı olarak kaldırılmadan önce bir süre **Çöp kutusu**nda kalır. İkisi de kenar çubuğunun altındadır.\n\n## Birlikte çalış\n- Kenar çubuğunun altındaki **GitHub ile oturum aç** seçeneğini kullan.\n- Bir takım arkadaşından davet bağlantısı iste veya sol üstteki ekip alanı menüsünden bir ekip alanı ekle.\n\n## Dene\n- [ ] **+** ile ilk sayfanı oluştur\n- [ ] **/** yaz ve bir yapılacaklar listesi ekle\n- [ ] **@** yaz ve bu sayfaya bağlantı ver\n- [ ] **{search}** tuşlarına bas ve bir sayfa bul\n- [ ] Bir sayfaya simge ver\n\nBu sayfa senin. İstediğin zaman düzenleyebilir veya silebilirsin; Ayarlar > Hakkında bölümünden yeniden ekleyebilirsin.",
+  "pages.linkUnknownTeamspace": "{name} bu cihazda yok. Önce ekip alanına katılın, sonra bağlantıyı yeniden açın.",
   "pages.missingParent": "Üst sayfa bulunamadı",
   "pages.newFolder": "Yeni klasör",
   "pages.newFolderInside": "İçine yeni klasör ekle",
@@ -709,6 +712,7 @@ export const tr = {
   "search.noResults": "Sonuç yok",
   "search.commands": "Komutlar",
   "search.createPage": "“{title}” sayfasını oluştur",
+  "commands.copyPageLink": "Açık sayfanın bağlantısını kopyala",
   "commands.goHome": "Ana sayfaya git",
   "commands.newBoard": "Yeni pano",
   "commands.newTable": "Yeni tablo",
@@ -1001,6 +1005,8 @@ export const tr = {
   "tray.unreadCount.one": "Revia – {count} okunmamış",
   "tray.unreadCount.other": "Revia – {count} okunmamış",
 
+  "updates.automatic": "Otomatik güncelleme",
+  "updates.automaticDescription": "Yeni sürümler arka planda indirilir ve Revia'dan çıktığınızda kurulur. Siz güncellemek isteyene kadar mevcut sürümde kalmak için kapatın.",
   "updates.check": "Güncellemeleri denetle",
   "updates.checkFailed": "Güncellemeler denetlenemedi. Daha sonra tekrar deneyin.",
   "updates.checking": "Kontrol ediliyor…",
@@ -1013,6 +1019,7 @@ export const tr = {
   "updates.title": "Güncellemeler",
   "updates.unavailable": "Güncellemeler, yayımlanmış bir sürüm kurulu olduğunda denetlenir.",
   "updates.versionAvailable": "{version} sürümü hazır.",
+  "updates.versionReady": "{version} sürümü kurulmaya hazır.",
 
   "window.maximize": "Ekranı kapla",
   "window.minimize": "Simge durumuna küçült",
