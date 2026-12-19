@@ -35,6 +35,7 @@ export function TableView({
   properties,
   rows,
   onOpen,
+  peekId,
 }: {
   databaseId: string;
   doc: Y.Doc;
@@ -42,6 +43,8 @@ export function TableView({
   properties: PropertyDefinition[];
   rows: Row[];
   onOpen: (rowId: string) => void;
+  /** The row open in the side peek, if any. */
+  peekId?: string | null;
 }) {
   const t = useTranslation();
   const shown = properties.filter((p) => !view.hiddenProperties.includes(p.id));
@@ -123,6 +126,7 @@ export function TableView({
               columns={columns}
               onOpen={onOpen}
               selected={selection.ids.has(row.page.id)}
+              active={row.page.id === peekId}
               onSelect={(range) => setSelection(toggleRowSelection(selection, order, row.page.id, range))}
             />
           ))}
@@ -296,6 +300,7 @@ function TableRow({
   columns,
   onOpen,
   selected,
+  active,
   onSelect,
 }: {
   databaseId: string;
@@ -305,6 +310,8 @@ function TableRow({
   columns: string;
   onOpen: (rowId: string) => void;
   selected: boolean;
+  /** The row is open in the side peek. */
+  active: boolean;
   /** `range` is true for a Shift+click. */
   onSelect: (range: boolean) => void;
 }) {
@@ -321,7 +328,9 @@ function TableRow({
       role="row"
       data-grid-row={row.page.id}
       aria-selected={selected}
-      className={`group grid border-b border-line ${selected ? "bg-accent/10" : "hover:bg-hover/50"}`}
+      className={`group grid border-b border-line ${selected ? "bg-accent/10" : active ? "bg-accent/5" : "hover:bg-hover/50"} ${
+        active ? "shadow-[inset_2px_0_0_var(--accent)]" : ""
+      }`}
       style={{ gridTemplateColumns: columns }}
       onContextMenu={(event: MouseEvent) => {
         // Text fields keep their own context menu (cut, copy, paste).

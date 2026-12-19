@@ -108,6 +108,7 @@ export function BoardView({
   properties,
   rows,
   onOpen,
+  peekId,
 }: {
   databaseId: string;
   doc: Y.Doc;
@@ -115,6 +116,8 @@ export function BoardView({
   properties: PropertyDefinition[];
   rows: Row[];
   onOpen: (rowId: string) => void;
+  /** The row open in the side peek, if any. */
+  peekId?: string | null;
 }) {
   const t = useTranslation();
   const dragAccessibility = useDragAccessibility();
@@ -371,6 +374,7 @@ export function BoardView({
                       properties={cardProperties}
                       cardStyle={cardStyle}
                       tint={column.option?.color}
+                      active={row.page.id === peekId}
                       onOpen={onOpen}
                       tabbable={row.page.id === tabbableCard}
                       onFocusCard={() => setFocusedCard(row.page.id)}
@@ -668,6 +672,7 @@ function SortableCard({
   properties,
   cardStyle,
   tint,
+  active,
   onOpen,
   tabbable,
   onFocusCard,
@@ -680,6 +685,7 @@ function SortableCard({
   properties: PropertyDefinition[];
   cardStyle: BoardCardStyle;
   tint?: string;
+  active: boolean;
   onOpen: (id: string) => void;
   /** Whether the card is the board's Tab stop. */
   tabbable: boolean;
@@ -767,6 +773,7 @@ function SortableCard({
           properties={properties}
           cardStyle={cardStyle}
           tint={tint}
+          active={active}
           titleEditor={
             renaming ? <RenameInput initial={row.page.title} onDone={rename} onCancel={() => setRenaming(false)} /> : undefined
           }

@@ -16,6 +16,7 @@ export function BoardCard({
   cardStyle,
   tint,
   lifted,
+  active,
   titleEditor,
   onTitleDoubleClick,
 }: {
@@ -24,6 +25,8 @@ export function BoardCard({
   cardStyle: BoardCardStyle;
   tint?: string;
   lifted?: boolean;
+  /** The row is open in the side peek. */
+  active?: boolean;
   titleEditor?: ReactNode;
   onTitleDoubleClick?: () => void;
 }) {
@@ -56,7 +59,7 @@ export function BoardCard({
         edge && assigned
           ? "border-l-[3px] border-l-accent bg-[color-mix(in_srgb,var(--accent)_8%,var(--panel-2))] pl-2.5 hover:border-l-accent"
           : tint ? "bg-[color-mix(in_srgb,var(--c)_10%,var(--panel-2))]" : "bg-panel-2"
-      } ${lifted ? "m-lifted border-line-strong" : ""}`}
+      } ${lifted ? "m-lifted border-line-strong" : ""} ${active ? "ring-1 ring-accent/60" : ""}`}
     >
       <div className="flex min-h-5 items-start gap-1.5 pr-6 text-[13.5px] leading-snug font-medium">
         <PageIcon page={row.page} size={16} fallback={false} className="mt-px" />
