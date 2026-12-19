@@ -315,6 +315,10 @@ pub fn run() {
         context.config_mut().identifier = IDENTIFIER.to_owned();
         context.config_mut().product_name = Some(DEV_NAME.to_owned());
         context.package_info_mut().name = DEV_NAME.to_owned();
+        // tauri.conf.json turns off the browser shortcuts; DevTools needs them in dev builds.
+        for window in &mut context.config_mut().app.windows {
+            window.browser_accelerator_keys = true;
+        }
     }
     tauri::Builder::default()
         // Must be registered first. Two processes sharing revia.db could lose data
