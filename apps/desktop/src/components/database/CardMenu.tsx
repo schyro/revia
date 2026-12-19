@@ -1,6 +1,6 @@
 import type { CSSProperties, Ref } from "react";
 import type * as Y from "yjs";
-import { Archive, Check, CircleDot, Copy, Ellipsis, PanelRight, Pencil, Trash2 } from "lucide-react";
+import { Archive, Check, CircleDot, Copy, Ellipsis, Link, PanelRight, Pencil, Trash2 } from "lucide-react";
 import { readValue, setValue, type PropertyDefinition } from "@revia/core";
 import { archiveRow, type Row } from "../../lib/database";
 import { moveToTrash } from "../../lib/trash";
@@ -11,6 +11,8 @@ import { undoableRows } from "../../lib/undo";
 import { MenuItem, MenuSeparator, Popover, Submenu, type PopoverHandle } from "../ui/Popover";
 import { colorHex } from "./meta";
 import { useTranslation } from "../../lib/i18n";
+import { copyPageLink } from "../../lib/page-link";
+import { isLocalWorkspace } from "../../lib/workspace";
 
 type CardMenuProps = {
   databaseId: string;
@@ -103,6 +105,11 @@ function CardMenuItems({ databaseId, doc, groupBy, row, onOpen, onRename, close 
       <MenuItem onClick={run(duplicate)}>
         <Copy className="size-3.5 text-muted" /> {t("common.duplicate")}
       </MenuItem>
+      {!isLocalWorkspace() && (
+        <MenuItem onClick={run(() => copyPageLink(rowId))}>
+          <Link className="size-3.5 text-muted" /> {t("pages.copyLink")}
+        </MenuItem>
+      )}
       <MenuSeparator />
       <MenuItem onClick={run(() => exitItem(rowId, () => archiveRow(databaseId, doc, rowId)))}>
         <Archive className="size-3.5 text-muted" /> {t("database.row.archive")}

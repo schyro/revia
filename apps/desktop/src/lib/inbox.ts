@@ -150,7 +150,7 @@ function recordMentions(pageId: string, mentions: PageMention[]) {
   });
   if (fresh.length > 0) requestAttention();
   for (const mention of fresh) {
-    void notify(translate("inbox.notification.mention", { name: personName(mention.by) }), pageTitle(mention.pageId));
+    void notify(translate("inbox.notification.mention", { name: personName(mention.by) }), pageTitle(mention.pageId), mention.pageId);
   }
 }
 
@@ -251,7 +251,7 @@ export function checkReminders(now = new Date()) {
     return { ...b, notified };
   });
   for (const entry of due) {
-    void notify(entry.date === today ? translate("tasks.dueToday") : translate("tasks.bucket.overdue"), pageTitle(entry.rowId));
+    void notify(entry.date === today ? translate("tasks.dueToday") : translate("tasks.bucket.overdue"), pageTitle(entry.rowId), entry.rowId);
   }
 }
 
@@ -285,7 +285,7 @@ export function checkAssignments() {
     return { ...b, read, notified };
   });
   for (const entry of fresh) {
-    void notify(translate("inbox.notification.assignment", { name: personName(entry.by) }), pageTitle(entry.rowId));
+    void notify(translate("inbox.notification.assignment", { name: personName(entry.by) }), pageTitle(entry.rowId), entry.rowId);
   }
 }
 
@@ -332,10 +332,10 @@ export function checkMeetings(now = new Date()) {
     return { ...b, read, notified };
   });
   for (const invite of invited) {
-    void notify(translate("inbox.notification.invitation", { name: personName(invite.by) }), pageTitle(invite.pageId));
+    void notify(translate("inbox.notification.invitation", { name: personName(invite.by) }), pageTitle(invite.pageId), invite.pageId);
   }
   for (const { pageId, meeting } of reminders) {
-    void notify(meeting.start ? translate("inbox.notification.meetingAt", { time: meeting.start }) : translate("inbox.notification.meetingToday"), pageTitle(pageId));
+    void notify(meeting.start ? translate("inbox.notification.meetingAt", { time: meeting.start }) : translate("inbox.notification.meetingToday"), pageTitle(pageId), pageId);
   }
 }
 

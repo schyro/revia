@@ -78,6 +78,12 @@ fn app_ready(app: AppHandle) {
     show_at_startup(&app);
 }
 
+/// Brings the window back, for a click on a notification.
+#[tauri::command]
+fn show_window(app: AppHandle) {
+    show_main(&app);
+}
+
 /// Called by the frontend once pending writes are saved after `quit-requested`.
 #[tauri::command]
 fn quit_now(app: AppHandle) {
@@ -364,6 +370,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_ready,
+            show_window,
             quit_now,
             set_tray_labels,
             set_tray_tooltip,

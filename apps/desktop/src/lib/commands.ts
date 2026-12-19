@@ -5,6 +5,7 @@ import type { ActionId } from "./actions";
 import { modeOf, resolveTheme, useAppearance } from "./appearance";
 import { useCreateActions } from "./create-actions";
 import { toggleFavoritePage } from "./favorites";
+import { copyPageLink } from "./page-link";
 import { useSession } from "./session";
 import { useSidebarPrefs } from "./sidebar-prefs";
 import { isLocalWorkspace, workspaceDoc } from "./workspace";
@@ -82,6 +83,15 @@ export function useCommandRunners(): CommandRunners {
           const page = favoriteCandidate(current.current.openId);
           if (page) toggleFavoritePage(page.id);
           // The key is still taken, so the webview never acts on it.
+          return true;
+        },
+      },
+      "page.copyLink": {
+        available: () => !isLocalWorkspace() && openPageOf(current.current.openId) !== undefined,
+        run: () => {
+          const page = openPageOf(current.current.openId)?.page;
+          if (page) copyPageLink(page.id);
+          // Taken either way: in a webview the key would open the developer tools.
           return true;
         },
       },

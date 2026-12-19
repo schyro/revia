@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Archive, Copy, FileDown, FileUp, FolderPlus, LayoutTemplate, Pencil, Star, Trash2 } from "lucide-react";
+import { Archive, Copy, FileDown, FileUp, FolderPlus, LayoutTemplate, Link, Pencil, Star, Trash2 } from "lucide-react";
 import { createPage, docName, hasSubpages, type PageMeta } from "@revia/core";
-import { workspaceDoc } from "../lib/workspace";
+import { isLocalWorkspace, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
 import { useFavorite } from "../lib/favorites";
 import { duplicatePage, duplicateRow, saveAsTemplate } from "../lib/templates";
 import { archiveRow } from "../lib/database";
+import { copyPageLink } from "../lib/page-link";
 import { acquireDoc } from "../lib/docs";
 import { setExpanded } from "../lib/tree-expanded";
 import { undoableRows, undoableTree } from "../lib/undo";
@@ -127,6 +128,11 @@ export function usePageMenu(page: PageMeta, pages: PageMeta[], { onRename }: { o
         {!(databaseId !== null && page.isTemplate) && (
           <MenuItem onClick={run(startDuplicate)}>
             <Copy className="size-3.5 text-muted" /> {t("common.duplicate")}
+          </MenuItem>
+        )}
+        {!isLocalWorkspace() && (
+          <MenuItem onClick={run(() => copyPageLink(page.id))} shortcut={openId === page.id ? actionHint("page.copyLink") : undefined}>
+            <Link className="size-3.5 text-muted" /> {t("pages.copyLink")}
           </MenuItem>
         )}
         {!page.isTemplate && !isFolder && (

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, Copy, ExternalLink, Loader2, ShieldCheck, TriangleAlert } from "lucide-react";
 import { authErrorText, listAppRepos, relayConnect, type RelayConfig } from "../lib/auth-api";
-import { buildInvite, listenForInvites, useInvites, type Invite } from "../lib/invite";
+import { buildInvite, useInvites, type Invite } from "../lib/invite";
 import { activeTeamspace, loadUser, useSession } from "../lib/session";
 import { useTranslation } from "../lib/i18n";
 import { showError, showToast } from "../lib/toast";
@@ -167,8 +167,6 @@ export function JoinInviteDialog() {
   const [phase, setPhase] = useState<Phase>({ kind: "confirm" });
   // Bumped per invite, so a late answer for an earlier one is ignored.
   const run = useRef(0);
-
-  useEffect(() => listenForInvites(), []);
 
   useEffect(() => {
     run.current++;

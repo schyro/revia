@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type Ref } from "react";
 import type * as Y from "yjs";
-import { Archive, ArrowUpRight, Copy, Ellipsis, PanelRight, Plus, Trash2, Type } from "lucide-react";
+import { Archive, ArrowUpRight, Copy, Ellipsis, Link, PanelRight, Plus, Trash2, Type } from "lucide-react";
 import {
   emptySelection,
   pruneSelection,
@@ -15,7 +15,8 @@ import { duplicateRow } from "../../lib/templates";
 import { moveToTrash } from "../../lib/trash";
 import { showError } from "../../lib/toast";
 import { undoableRows } from "../../lib/undo";
-import { workspaceDoc } from "../../lib/workspace";
+import { copyPageLink } from "../../lib/page-link";
+import { isLocalWorkspace, workspaceDoc } from "../../lib/workspace";
 import { exitItem, exitItems, markCreated, useGrowIn } from "../../lib/motion";
 import { PageIcon } from "../PageIcon";
 import { MenuItem, MenuSeparator, openContextMenu, Popover, type PopoverHandle } from "../ui/Popover";
@@ -434,6 +435,11 @@ function RowMenu({
             <MenuItem onClick={run(duplicate)}>
               <Copy className="size-3.5 text-muted" /> {t("common.duplicate")}
             </MenuItem>
+            {!isLocalWorkspace() && (
+              <MenuItem onClick={run(() => copyPageLink(rowId))}>
+                <Link className="size-3.5 text-muted" /> {t("pages.copyLink")}
+              </MenuItem>
+            )}
             <MenuSeparator />
             <MenuItem onClick={run(() => exitItem(rowId, () => archiveRow(databaseId, doc, rowId)))}>
               <Archive className="size-3.5 text-muted" /> {t("database.row.archive")}
