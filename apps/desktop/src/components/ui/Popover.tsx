@@ -49,6 +49,22 @@ export function enterFrom(placement: Placement, scale: number): CSSProperties {
   } as CSSProperties;
 }
 
+/**
+ * `autoUpdate` that leaves the panel where it is while its trigger is not rendered. A row's
+ * "…" button shows only on hover, so it is gone while its menu still plays the exit; its empty
+ * rectangle would send the menu to the window's corner.
+ */
+const followTrigger: typeof autoUpdate = (reference, floating, update, options) =>
+  autoUpdate(
+    reference,
+    floating,
+    () => {
+      if (reference instanceof Element && reference.getClientRects().length === 0) return;
+      update();
+    },
+    options,
+  );
+
 /** Which submenu of a popover is open, so one that closes because another opens skips its exit. */
 const SubmenuGroup = createContext<{ active: string | null; setActive: (id: string | null) => void } | null>(null);
 
@@ -119,7 +135,7 @@ export function Popover({
     },
     placement: atPoint ? "bottom-start" : placement,
     middleware: [offset(atPoint ? 2 : 6), flip({ padding: 8 }), shift({ padding: 8 })],
-    whileElementsMounted: autoUpdate,
+    whileElementsMounted: followTrigger,
   });
   const { getReferenceProps, getFloatingProps } = useInteractions([
     useClick(context),

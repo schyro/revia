@@ -142,7 +142,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         data-tree-id={page.id}
         aria-label={page.title || (isFolder ? t("pages.untitledFolder") : t("common.untitled"))}
         aria-level={depth + 1}
-        aria-expanded={children.length > 0 ? expanded : undefined}
+        aria-expanded={isDatabase || isWhiteboard ? undefined : expanded}
         aria-selected={active}
         draggable={!renaming}
         onDragStart={(event) => {
