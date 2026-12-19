@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { actionHint } from "../lib/actions";
 import { useHistoryNavigation } from "../lib/history-nav";
 import { useTranslation } from "../lib/i18n";
 import { useSidebarPrefs } from "../lib/sidebar-prefs";
@@ -14,10 +15,10 @@ export function HistoryButtons() {
 
   return (
     <span className={`mr-2 flex shrink-0 items-center ${sidebarHidden ? "ml-1" : "-ml-1.5"}`}>
-      <button type="button" disabled={!canGoBack} onClick={back} title={t("navigation.goBack")} aria-label={t("navigation.goBack")} className={button}>
+      <button type="button" disabled={!canGoBack} onClick={back} data-tooltip={t("navigation.goBack")} data-tooltip-keys={actionHint("nav.back")} aria-label={t("navigation.goBack")} className={button}>
         <ArrowLeft className="size-4" />
       </button>
-      <button type="button" disabled={!canGoForward} onClick={forward} title={t("navigation.goForward")} aria-label={t("navigation.goForward")} className={button}>
+      <button type="button" disabled={!canGoForward} onClick={forward} data-tooltip={t("navigation.goForward")} data-tooltip-keys={actionHint("nav.forward")} aria-label={t("navigation.goForward")} className={button}>
         <ArrowRight className="size-4" />
       </button>
     </span>

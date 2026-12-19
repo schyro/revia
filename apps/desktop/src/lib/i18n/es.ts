@@ -663,7 +663,6 @@ export const es = {
   "navigation.editSidebar": "Editar barra lateral",
   "navigation.favorites": "Favoritos",
   "navigation.hideSidebar": "Ocultar barra lateral",
-  "navigation.hideSidebarWithShortcut": "Ocultar barra lateral ({shortcut})",
   "navigation.goBack": "Atrás",
   "navigation.goForward": "Adelante",
   "navigation.home": "Inicio",
@@ -673,7 +672,6 @@ export const es = {
   "navigation.pages": "Páginas",
   "navigation.resizeSidebar": "Cambiar el tamaño de la barra lateral",
   "navigation.showSidebar": "Mostrar barra lateral",
-  "navigation.showSidebarWithShortcut": "Mostrar barra lateral ({shortcut})",
   "navigation.trash": "Papelera",
 
   "pageInfo.edited": "Editada el {date}",
@@ -866,7 +864,6 @@ export const es = {
   "settings.theme.system": "Sistema",
   "settings.theme.systemDescription": "Sistema alterna entre Luz del día y Medianoche según el ajuste de tu sistema operativo.",
   "settings.title": "Ajustes",
-  "settings.withShortcut": "Ajustes ({shortcut})",
 
   "shortcuts.changeAppScale": "Hacer la app más grande o más pequeña",
   "shortcuts.closePanel": "Cerrar un cuadro de diálogo, menú o panel lateral",

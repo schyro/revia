@@ -63,7 +63,7 @@ export function ViewSettingsPanel({
       <div data-tauri-drag-region className={`flex h-12 shrink-0 items-center gap-2 border-b border-line px-3 ${windowControlsInset}`}>
         <button
           type="button"
-          title={t("common.close")}
+          data-tooltip={t("common.close")}
           aria-label={t("common.close")}
           onClick={onClose}
           className="grid size-7 place-items-center rounded-md text-muted hover:bg-hover hover:text-fg"
@@ -144,7 +144,7 @@ export function ViewSettingsPanel({
                   ) : (
                     <button
                       type="button"
-                      title={shown ? t("common.hide") : t("common.show")}
+                      data-tooltip={shown ? t("common.hide") : t("common.show")}
                       aria-label={t(shown ? "database.property.hideNamed" : "database.property.showNamed", { name: property.name || t("common.untitled") })}
                       aria-pressed={shown}
                       onClick={() => toggleHidden(property.id)}
@@ -256,7 +256,7 @@ function OptionRow({
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        title={t("database.drag.instructions")}
+        data-tooltip={t("database.drag.instructions")}
         aria-label={t("common.reorderNamed", { name: option.name || t("common.untitled") })}
         className="grid size-6 cursor-grab place-items-center rounded text-faint opacity-0 group-hover:opacity-100 hover:text-fg focus-visible:opacity-100 active:cursor-grabbing"
       >
@@ -273,7 +273,7 @@ function OptionRow({
             <span className="size-2 shrink-0 rounded-full bg-(--c) shadow-[0_0_8px_var(--c)]" />
             <span className={`truncate ${option.name ? "" : "text-faint"}`}>{option.name || t("common.untitled")}</span>
             {option.complete && (
-              <span title={t("database.option.markComplete")} className="text-accent">
+              <span role="img" aria-label={t("database.option.markComplete")} data-tooltip={t("database.option.markComplete")} className="text-accent">
                 <CircleCheck className="size-3.5" />
               </span>
             )}

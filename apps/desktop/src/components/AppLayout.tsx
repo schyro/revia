@@ -28,6 +28,7 @@ import { JoinInviteDialog } from "./InviteDialogs";
 import { PanelLeftOpen } from "lucide-react";
 import { isSidebarToggleKey, sidebarToggleHint, useSidebarPrefs } from "../lib/sidebar-prefs";
 import { Sidebar } from "./Sidebar";
+import { TooltipLayer } from "./ui/TooltipLayer";
 import { WindowControls } from "./WindowControls";
 import { Toaster } from "./ui/Toaster";
 import { dismissActionToasts } from "../lib/toast";
@@ -94,6 +95,7 @@ export function AppLayout() {
       <JoinInviteDialog />
       <LinkListener />
       <Toaster />
+      <TooltipLayer />
     </>
   );
 }
@@ -190,7 +192,8 @@ function Workspace() {
             <button
               type="button"
               onClick={() => useSidebarPrefs.getState().setHidden(false)}
-              title={t("navigation.showSidebarWithShortcut", { shortcut: sidebarToggleHint })}
+              data-tooltip={t("navigation.showSidebar")}
+              data-tooltip-keys={sidebarToggleHint}
               aria-label={t("navigation.showSidebar")}
               className="absolute top-2.5 left-1 z-20 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
             >

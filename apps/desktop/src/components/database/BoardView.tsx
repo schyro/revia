@@ -590,7 +590,7 @@ function ColumnShell({
         <span
           ref={handle?.ref}
           {...handle?.props}
-          title={handle ? t("database.drag.instructions") : undefined}
+          data-tooltip={handle ? t("database.drag.instructions") : undefined}
           className={`flex min-w-0 flex-1 items-center gap-2 self-stretch ${handle ? "cursor-grab active:cursor-grabbing" : ""}`}
         >
           <span className="size-2 shrink-0 rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" />
@@ -606,7 +606,7 @@ function ColumnShell({
           <button
             type="button"
             onClick={onAdd}
-            title={t("database.card.new")}
+            data-tooltip={t("database.card.new")}
             aria-label={t("database.card.newInColumn", { name: column.name })}
             className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
           >
@@ -649,7 +649,7 @@ function ColumnMenu({
         <button
           type="button"
           {...props}
-          title={t(property.type === "status" ? "database.status.edit" : "database.option.edit")}
+          data-tooltip={t(property.type === "status" ? "database.status.edit" : "database.option.edit")}
           aria-label={t("common.editNamed", { name: option.name || t("common.untitled") })}
           className={`grid size-6 place-items-center rounded-md text-faint group-hover/column:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
             open ? "bg-hover text-fg opacity-100" : "opacity-0"
@@ -807,7 +807,7 @@ function CardViewers({ cardId }: { cardId: string }) {
     <span
       role="group"
       aria-label={label}
-      title={label}
+      data-tooltip={label}
       className="absolute top-1/2 right-full z-10 isolate flex w-max translate-x-1 -translate-y-1/2 items-center"
     >
       {otherViewers > 0 && (

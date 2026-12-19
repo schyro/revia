@@ -174,7 +174,7 @@ export function ViewFilterMenu({
                   </MiniSelect>
                   <button
                     type="button"
-                    title={t("database.filter.remove")}
+                    data-tooltip={t("database.filter.remove")}
                     aria-label={t("database.filter.remove")}
                     onClick={() => write(view.filters.filter((f) => f.id !== filter.id))}
                     className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-danger"

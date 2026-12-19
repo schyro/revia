@@ -651,7 +651,6 @@ export const de = {
   "navigation.editSidebar": "Seitenleiste bearbeiten",
   "navigation.favorites": "Favoriten",
   "navigation.hideSidebar": "Seitenleiste ausblenden",
-  "navigation.hideSidebarWithShortcut": "Seitenleiste ausblenden ({shortcut})",
   "navigation.goBack": "Zurück",
   "navigation.goForward": "Vor",
   "navigation.home": "Start",
@@ -661,7 +660,6 @@ export const de = {
   "navigation.pages": "Seiten",
   "navigation.resizeSidebar": "Größe der Seitenleiste ändern",
   "navigation.showSidebar": "Seitenleiste anzeigen",
-  "navigation.showSidebarWithShortcut": "Seitenleiste anzeigen ({shortcut})",
   "navigation.trash": "Papierkorb",
 
   "pageInfo.edited": "Bearbeitet am {date}",
@@ -852,7 +850,6 @@ export const de = {
   "settings.theme.system": "System",
   "settings.theme.systemDescription": "System wechselt je nach Einstellung deines Betriebssystems zwischen Tageslicht und Mitternacht.",
   "settings.title": "Einstellungen",
-  "settings.withShortcut": "Einstellungen ({shortcut})",
 
   "shortcuts.changeAppScale": "App vergrößern oder verkleinern",
   "shortcuts.closePanel": "Dialog, Menü oder Seitenpanel schließen",

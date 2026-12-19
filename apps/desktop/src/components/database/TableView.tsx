@@ -412,7 +412,7 @@ function RowMenu({
           // Keeps an open row peek from closing before the menu is used.
           data-peek-opener
           data-row-menu
-          title={t("database.row.actions")}
+          data-tooltip={t("database.row.actions")}
           aria-label={t("common.actionsFor", { name: row.page.title || t("common.untitled") })}
           className={`grid size-6 place-items-center rounded-md text-muted group-hover:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
             open ? "bg-hover text-fg opacity-100" : "opacity-0"

@@ -102,7 +102,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
         ))}
         <Popover
           trigger={(props) => (
-            <button type="button" {...props} title={t("database.view.add")} aria-label={t("database.view.add")} className="mb-1 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg">
+            <button type="button" {...props} data-tooltip={t("database.view.add")} aria-label={t("database.view.add")} className="mb-1 grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg">
               <Plus className="size-4" />
             </button>
           )}
@@ -135,7 +135,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
           type="button"
           data-view-settings-toggle
           onClick={() => setPanel((current) => (current?.kind === "settings" ? null : { kind: "settings" }))}
-          title={view.type === "board" ? t("database.board.settings") : t("database.table.settings")}
+          data-tooltip={view.type === "board" ? t("database.board.settings") : t("database.table.settings")}
           aria-label={view.type === "board" ? t("database.board.settings") : t("database.table.settings")}
           aria-pressed={panel?.kind === "settings"}
           className={`mb-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] hover:bg-hover ${
@@ -163,7 +163,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
               <button
                 type="button"
                 {...props}
-                title={t("templates.list")}
+                data-tooltip={t("templates.list")}
                 aria-label={t("templates.rowList")}
                 className="m-press flex items-center rounded-r-[9px] border-l border-on-accent/20 px-1.5 hover:bg-black/15 active:bg-black/20 aria-expanded:bg-black/15"
               >
@@ -192,7 +192,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
                     </div>
                     <button
                       type="button"
-                      title={t("templates.edit")}
+                      data-tooltip={t("templates.edit")}
                       aria-label={t("templates.editNamed", { name: template.title || t("common.untitled") })}
                       onClick={() => {
                         close();

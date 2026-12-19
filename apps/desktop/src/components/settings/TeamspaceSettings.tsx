@@ -130,7 +130,7 @@ export function TeamspaceSettings({ onRestore }: { onRestore: (teamspace: Teamsp
               <div className="text-[14.5px] text-fg">{t("backup.title")}</div>
               <div
                 className="mt-0.5 text-[13.5px] text-muted"
-                title={backup.status === "ready" ? new Date(backup.at).toLocaleString(locale) : undefined}
+                data-tooltip={backup.status === "ready" ? new Date(backup.at).toLocaleString(locale) : undefined}
               >
                 {backup.status === "ready"
                   ? t("backup.status.lastBackup", { time: relativeTime(backup.at).toLocaleLowerCase(locale) })

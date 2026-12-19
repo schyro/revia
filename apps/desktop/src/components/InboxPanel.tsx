@@ -246,7 +246,7 @@ function DismissButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      title={t("common.dismiss")}
+      data-tooltip={t("common.dismiss")}
       aria-label={t("common.dismiss")}
       onClick={onClick}
       className="ml-1 grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"

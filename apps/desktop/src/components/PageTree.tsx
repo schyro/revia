@@ -192,7 +192,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
             <button
               type="button"
               {...props}
-              title={t("icons.change")}
+              data-tooltip={t("icons.change")}
               aria-label={t("icons.change")}
               onClick={(event: MouseEvent) => {
                 event.stopPropagation();
@@ -229,7 +229,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
                 <button
                   type="button"
                   {...props}
-                  title={t("common.more")}
+                  data-tooltip={t("common.more")}
                   aria-label={t("common.moreActions")}
                   onClick={(event: MouseEvent) => {
                     event.stopPropagation();
@@ -275,7 +275,7 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
   return (
     <button
       type="button"
-      title={label}
+      data-tooltip={label}
       aria-label={label}
       onClick={(event) => {
         event.stopPropagation();

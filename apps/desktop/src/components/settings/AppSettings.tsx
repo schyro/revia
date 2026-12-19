@@ -111,7 +111,7 @@ export function AppSettings() {
                 <Icon className="size-4" />
                 {t(labelKey)}
                 {id === "account" && outdated && (
-                  <span className="ml-auto size-2 rounded-full bg-amber-500" title={t("relay.outdated")} aria-hidden />
+                  <span className="ml-auto size-2 rounded-full bg-amber-500" data-tooltip={t("relay.outdated")} aria-hidden />
                 )}
               </button>
             ))}

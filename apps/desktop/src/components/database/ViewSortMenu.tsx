@@ -68,7 +68,7 @@ export function ViewSortMenu({
                 </MiniSelect>
                 <button
                   type="button"
-                  title={t("database.sort.remove")}
+                  data-tooltip={t("database.sort.remove")}
                   aria-label={t("database.sort.remove")}
                   onClick={() => write(view.sorts.filter((_, i) => i !== index))}
                   className="grid size-7 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-danger"

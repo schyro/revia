@@ -98,7 +98,7 @@ function RowButton({ onClick, title, danger, children }: { onClick: () => void; 
     <button
       type="button"
       onClick={onClick}
-      title={title}
+      data-tooltip={title}
       className={`inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-[12.5px] hover:bg-panel-2 ${
         danger ? "text-danger" : "text-muted hover:text-fg"
       }`}
@@ -173,7 +173,7 @@ export function TrashPage() {
       <button
         type="button"
         onClick={() => openAppSettings("teamspace")}
-        title={`${retentionText} · ${t("trash.changeInSettings")}`}
+        data-tooltip={`${retentionText} · ${t("trash.changeInSettings")}`}
         aria-label={t("trash.changeInSettings")}
         className="shrink-0 rounded-control px-2.5 py-1 text-muted hover:bg-hover hover:text-fg @max-xl:px-1.5"
       >

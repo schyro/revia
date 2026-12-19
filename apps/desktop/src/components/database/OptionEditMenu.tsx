@@ -94,7 +94,7 @@ export function OptionEditMenu({
           <button
             key={color}
             type="button"
-            title={t(`colors.${color}`)}
+            data-tooltip={t(`colors.${color}`)}
             aria-label={t("colors.named", { color: t(`colors.${color}`) })}
             aria-pressed={option.color === color}
             onClick={() => record(() => updateOption(doc, property.id, option.id, { color }))}
