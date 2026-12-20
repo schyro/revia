@@ -444,10 +444,7 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
     cursorsRef.current?.place();
   }, [displayed, images, t]);
 
-  /**
-   * Floats the formatting toolbar above what it formats (below it near the top edge). With
-   * a drawing tool it waits under the tools instead, clear of where the next element goes.
-   */
+  /** Floats the formatting toolbar above what it formats (below it near the top edge). */
   const placeToolbar = (list: WhiteboardElement[], byId: ReadonlyMap<string, WhiteboardElement>, toScreen: (b: Box) => Box, width: number, height: number) => {
     const bar = barRef.current;
     if (!bar) return;
@@ -461,11 +458,6 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
     const b = toScreen(unionBoxes(targets.map((el) => shownBounds(el, byId)))!);
     const w = bar.offsetWidth;
     const h = bar.offsetHeight;
-    if (toolRef.current !== "select" && !editingId) {
-      bar.style.transform = `translate(${Math.round(Math.max(8, (width - w) / 2))}px, 64px)`;
-      bar.style.visibility = "visible";
-      return;
-    }
     const gap = DOT_GAP + 18;
     let top = b.y - gap - h;
     if (top < 64) top = b.y + b.h + gap;
