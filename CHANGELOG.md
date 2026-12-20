@@ -1,3 +1,10 @@
+# Revia v0.15.1
+
+## Fixes
+
+- Teammates' avatars show correctly next to their pointers on a whiteboard.
+- Whiteboard tools stay on after you draw, so you can add several elements in a row. Click an element or press Esc to go back to selecting.
+
 # Revia v0.15.0
 
 ## What's new
