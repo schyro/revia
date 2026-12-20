@@ -119,6 +119,8 @@ export async function loadRelay(): Promise<void> {
 export const MIN_IMAGE_RELAY = "0.2.0";
 /** First relay that applies the teamspace's image retention setting. */
 export const MIN_IMAGE_RETENTION_RELAY = "0.3.0";
+/** First relay that counts whiteboard images as used; older ones would delete them as unused. */
+export const MIN_WHITEBOARD_IMAGE_RELAY = "0.4.0";
 
 /**
  * Whether the relay stores images and is at least `min`. Old files on disk have no feature

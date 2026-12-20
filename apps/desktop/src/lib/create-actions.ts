@@ -21,7 +21,6 @@ export function useCreateActions() {
     newPage: () => open(markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: null, kind: "page", createdBy: currentUserId() })))),
     newBoard: () => open(markCreated(undoableTree(createDatabase))),
     newTable: () => open(markCreated(undoableTree(() => createDatabase("empty")))),
-    /** Whiteboards exist only in the device workspace until their canvas can sync. */
     newWhiteboard: () =>
       open(
         markCreated(

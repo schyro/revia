@@ -80,6 +80,14 @@ function connect(entry: Entry, sync: SyncTarget) {
     // Other tabs/windows must sync through the relay, not a local channel.
     disableBc: true,
   });
+  // The provider also sends back every awareness change it receives. The relay already passes
+  // each one to everybody, and live whiteboard pointers would multiply the echoes.
+  const send = provider._awarenessUpdateHandler;
+  provider.awareness.off("change", send);
+  provider._awarenessUpdateHandler = (update, origin) => {
+    if (origin !== provider) send(update, origin);
+  };
+  provider.awareness.on("change", provider._awarenessUpdateHandler);
   return provider;
 }
 

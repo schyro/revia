@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import * as Y from "yjs";
+import type YProvider from "y-partyserver/provider";
 import {
   addElements,
   boxContains,
@@ -32,7 +33,10 @@ import { saveExport } from "../../lib/transfer/save";
 import { translate, useTranslation, type MessageKey } from "../../lib/i18n";
 import { showError, showToast } from "../../lib/toast";
 import { ArrowDownToLine, ArrowUpToLine, BoxSelect, Circle, Copy, Diamond, Frame, ImagePlus, Lock, LockOpen, Maximize, Square, StickyNote, Trash2, Type } from "lucide-react";
-import { ImageCache, renderPng, storeImage } from "./assets";
+import { syncTarget, waitForSync } from "../../lib/docs";
+import { useSession } from "../../lib/session";
+import { ImageCache, importImage, renderPng, storeImage, type ImageHome } from "./assets";
+import { LiveCursors, type LiveCursorsApi } from "./LiveCursors";
 import {
   checkboxAt,
   contentBounds,
@@ -75,6 +79,8 @@ const STICKY_SIZE = 200;
 const DEFAULT_SHAPE = { w: 160, h: 100 };
 const DEFAULT_FRAME = { w: 640, h: 400 };
 const CLIPBOARD_TYPE = "revia/whiteboard";
+/** How long an empty board waits for the relay before it presents itself as empty. */
+const OFFLINE_WAIT_MS = 4000;
 
 const DEFAULT_STYLE: BoardStyle = {
   color: "default",
@@ -147,7 +153,8 @@ type Preview = {
   bindTarget: string | null;
 };
 
-type Editing = { id: string; draft: WhiteboardElement | null };
+/** `text` is the element's text when editing began. */
+type Editing = { id: string; text: string; draft: WhiteboardElement | null };
 
 const emptyPreview = (): Preview => ({
   patches: new Map(),
@@ -222,9 +229,12 @@ function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || !!target.closest("input, textarea, select"));
 }
 
-export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; title?: ReactNode }) {
+export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc: Y.Doc; provider: YProvider | null; title?: ReactNode }) {
   const t = useTranslation();
   const pageId = page.id;
+  const activeRepoId = useSession((s) => s.activeRepoId);
+  const target = syncTarget();
+  const imageHome: ImageHome = activeRepoId === null ? "local" : target;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -262,9 +272,23 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
   const liveTextRef = useRef<string | null>(null);
   const imageAtRef = useRef<Vec | null>(null);
   const [menu, setMenu] = useState<{ at: Vec; id: string | null } | null>(null);
+  const fitContentRef = useRef(() => {});
+  const cursorsRef = useRef<LiveCursorsApi>(null);
+  /** Last mouse position over the board, so panning under a resting mouse moves its shared pointer. */
+  const clientRef = useRef<Vec | null>(null);
+  /** Whether an empty board may still turn out to have content on the relay. */
+  const [checking, setChecking] = useState(() => elements.length === 0 && !!provider && !provider.synced);
+  /** Set until the content arrives on a board opened for the first time, which then shows all of it. */
+  const fitOnArrival = useRef(checking && !hadSavedView.current);
 
   const scope = whiteboardScope(pageId);
-  const commit = useCallback(<T,>(fn: () => T) => undoable(scope, [doc], fn), [scope, doc]);
+  const commit = useCallback(
+    <T,>(fn: () => T) => {
+      fitOnArrival.current = false;
+      return undoable(scope, [doc], fn);
+    },
+    [scope, doc],
+  );
 
   const setTool = useCallback((next: Tool) => {
     toolRef.current = next;
@@ -297,7 +321,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     return list;
   }, []);
 
-  const images = useMemo(() => new ImageCache(() => requestDraw()), []);
+  const images = useMemo(() => new ImageCache(() => requestDraw(), imageHome), [imageHome]);
 
   const draw = useCallback(() => {
     frameRef.current = 0;
@@ -416,6 +440,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       ctx.strokeRect(b.x, b.y, b.w, b.h);
     }
     placeToolbar(list, byId, toScreen, width, height);
+    cursorsRef.current?.place();
   }, [displayed, images, t]);
 
   /** Floats the formatting toolbar above what it formats (below it near the top edge). */
@@ -447,6 +472,17 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
 
   useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
 
+  useEffect(() => () => images.dispose(), [images]);
+
+  useEffect(() => {
+    if (!checking || !provider) return;
+    let active = true;
+    void waitForSync(provider, OFFLINE_WAIT_MS).then(() => active && setChecking(false));
+    return () => {
+      active = false;
+    };
+  }, [checking, provider]);
+
   // Doc -> state.
   useEffect(() => {
     const sync = () => {
@@ -458,6 +494,17 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       const ids = new Set(next.map((el) => el.id));
       const kept = [...selectionRef.current].filter((id) => ids.has(id));
       if (kept.length !== selectionRef.current.size) setSelection(new Set(kept));
+      // A teammate deleted the element being written: its text area goes away with it.
+      const current = editingRef.current;
+      if (current && !current.draft && !ids.has(current.id)) {
+        editingRef.current = null;
+        liveTextRef.current = null;
+        setEditing(null);
+      }
+      if (fitOnArrival.current && next.length > 0 && sizeRef.current.width > 0) {
+        fitOnArrival.current = false;
+        fitContentRef.current();
+      }
       requestDraw();
     };
     sync();
@@ -481,15 +528,26 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
 
   // Viewport ------------------------------------------------------------------------------
 
+  /** Shares where this window's mouse is on the board. */
+  const sharePointer = useCallback(() => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const client = clientRef.current;
+    const view = viewRef.current;
+    cursorsRef.current?.move(
+      client && rect ? { x: (client.x - rect.left - view.x) / view.zoom, y: (client.y - rect.top - view.y) / view.zoom } : null,
+    );
+  }, []);
+
   const setView = useCallback(
     (next: Viewport) => {
       viewRef.current = next;
       setZoom(next.zoom);
       requestDraw();
+      sharePointer();
       window.clearTimeout(saveViewTimer.current);
       saveViewTimer.current = window.setTimeout(() => localStorage.setItem(viewKey(pageId), JSON.stringify(viewRef.current)), 300);
     },
-    [pageId, requestDraw],
+    [pageId, requestDraw, sharePointer],
   );
 
   const zoomAt = useCallback(
@@ -529,6 +587,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     const list = elementsRef.current;
     fitTo(contentBounds(list, new Map(list.map((el) => [el.id, el]))));
   }, [fitTo]);
+  fitContentRef.current = fitContent;
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -544,6 +603,8 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       if (first && width > 0) {
         first = false;
         if (hadSavedView.current) setZoom(viewRef.current.zoom);
+        // Not saved as this board's view, so the content can still be fitted when it arrives.
+        else if (fitOnArrival.current) viewRef.current = { x: width / 2, y: height / 2, zoom: 1 };
         else fitContent();
       }
       draw();
@@ -670,7 +731,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
     (el: WhiteboardElement, draft = false) => {
       if (!hasText(el) || el.locked) return;
       setSelection(draft ? new Set() : new Set([el.id]));
-      setEditing({ id: el.id, draft: draft ? el : null });
+      setEditing({ id: el.id, text: el.text, draft: draft ? el : null });
     },
     [setSelection],
   );
@@ -717,7 +778,8 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         setSelection(new Set());
         return;
       }
-      if (text !== el.text) commit(() => updateElements(doc, [{ id: el.id, text, ...(size ?? {}) }]));
+      // Untouched text is not written back: a teammate may have changed it meanwhile.
+      if (text !== current.text && text !== el.text) commit(() => updateElements(doc, [{ id: el.id, text, ...(size ?? {}) }]));
     },
     [commit, doc, setSelection],
   );
@@ -792,7 +854,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       if (selectionRef.current.size === 0 && draft) {
         const change = patch(draft);
         if (!change) return;
-        const next: Editing = { id: draft.id, draft: { ...draft, ...fitted(draft, change) } as WhiteboardElement };
+        const next: Editing = { id: draft.id, text: draft.text, draft: { ...draft, ...fitted(draft, change) } as WhiteboardElement };
         editingRef.current = next;
         setEditing(next);
         return;
@@ -878,7 +940,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       const added: NewWhiteboardElement[] = [];
       for (const file of files) {
         try {
-          const image = await storeImage(file);
+          const image = await storeImage(file, imageHome);
           added.push({
             type: "image",
             src: image.src,
@@ -897,7 +959,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
         setTool("select");
       }
     },
-    [insertElements, setTool, t],
+    [imageHome, insertElements, setTool, t],
   );
 
   const exportPng = useCallback(async () => {
@@ -1585,7 +1647,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
             }
           : el,
       );
-      event.clipboardData.setData("text/plain", JSON.stringify({ type: CLIPBOARD_TYPE, elements: portable }));
+      event.clipboardData.setData("text/plain", JSON.stringify({ type: CLIPBOARD_TYPE, space: activeRepoId, elements: portable }));
       if (cut) deleteSelection();
     };
     const onCopy = (event: ClipboardEvent) => copy(event, false);
@@ -1609,7 +1671,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       };
       const parsed = parseClipboard(text);
       if (parsed) {
-        const source = parsed.flatMap((raw) => {
+        const source = parsed.elements.flatMap((raw) => {
           const el = draftElement(raw);
           return typeof el.id === "string" && typeof el.x === "number" && typeof el.y === "number" ? [el] : [];
         });
@@ -1620,7 +1682,28 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           x: center.x - (bounds.x + bounds.w / 2),
           y: center.y - (bounds.y + bounds.h / 2),
         };
-        insertElements(cloneElements(source, offset, source));
+        const insert = (items: WhiteboardElement[]) => items.length > 0 && insertElements(cloneElements(items, offset, items));
+        if (!source.some((el) => el.type === "image")) {
+          insert(source);
+          return;
+        }
+        // Images copied on another workspace's board are stored again for this one.
+        void Promise.all(
+          source.map((el) =>
+            el.type !== "image"
+              ? el
+              : importImage(el.src, parsed.space, imageHome).then(
+                  (src) => ({ ...el, src }),
+                  (error: unknown) => {
+                    console.error("Could not paste an image", error);
+                    setNotice(error instanceof Error ? error.message : t("whiteboard.imageFailed"));
+                    return null;
+                  },
+                ),
+          ),
+        ).then((items) => {
+          if (canvasRef.current) insert(items.filter((el) => el !== null));
+        });
         return;
       }
       const s = styleRef.current;
@@ -1648,7 +1731,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       document.removeEventListener("cut", onCut);
       document.removeEventListener("paste", onPaste);
     };
-  }, [addImageFiles, cloneElements, deleteSelection, insertElements]);
+  }, [activeRepoId, addImageFiles, cloneElements, deleteSelection, imageHome, insertElements, t]);
 
   // Leaving the board drops what was in progress.
   useEffect(() => () => window.clearTimeout(saveViewTimer.current), []);
@@ -1709,6 +1792,19 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
       tabIndex={0}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
+      onPointerDownCapture={() => {
+        fitOnArrival.current = false;
+      }}
+      onPointerMove={(event) => {
+        // Touches have no resting position to show.
+        if (event.pointerType === "touch") return;
+        clientRef.current = { x: event.clientX, y: event.clientY };
+        sharePointer();
+      }}
+      onPointerLeave={() => {
+        clientRef.current = null;
+        sharePointer();
+      }}
       onBlur={() => {
         spaceRef.current = false;
       }}
@@ -1753,6 +1849,8 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
           placeholder={t("whiteboard.typeHere")}
         />
       )}
+
+      {provider && <LiveCursors provider={provider} viewRef={viewRef} apiRef={cursorsRef} />}
 
       <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start gap-2 *:pointer-events-auto">
         {title}
@@ -1867,7 +1965,7 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
 
       {elements.length === 0 && !editing && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <p className="max-w-xs text-center text-[13px] text-faint">{t("whiteboard.emptyHint")}</p>
+          <p className="max-w-xs text-center text-[13px] text-faint">{t(checking ? "common.loading" : "whiteboard.emptyHint")}</p>
         </div>
       )}
 
@@ -1883,14 +1981,19 @@ export function Whiteboard({ page, doc, title }: { page: PageMeta; doc: Y.Doc; t
   );
 }
 
-/** Elements copied from a board, or null when `text` is something else. */
-function parseClipboard(text: string): NewWhiteboardElement[] | null {
+/**
+ * Elements copied from a board and the teamspace they were copied in (null: the device
+ * workspace), or null when `text` is something else.
+ */
+function parseClipboard(text: string): { space: number | null; elements: NewWhiteboardElement[] } | null {
   try {
     const parsed = JSON.parse(text) as {
       type?: unknown;
+      space?: unknown;
       elements?: unknown;
     } | null;
-    return parsed?.type === CLIPBOARD_TYPE && Array.isArray(parsed.elements) ? (parsed.elements as NewWhiteboardElement[]) : null;
+    if (parsed?.type !== CLIPBOARD_TYPE || !Array.isArray(parsed.elements)) return null;
+    return { space: typeof parsed.space === "number" ? parsed.space : null, elements: parsed.elements as NewWhiteboardElement[] };
   } catch {
     return null;
   }

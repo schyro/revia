@@ -9,7 +9,7 @@ import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { actionHint } from "../lib/actions";
 import { MenuItem, MenuLabel, MenuSeparator, openContextMenu, Popover, Submenu, type PopoverHandle } from "./ui/Popover";
 import { updatePage, type PageMeta } from "@revia/core";
-import { isLocalWorkspace, usePages, workspaceDoc } from "../lib/workspace";
+import { usePages, workspaceDoc } from "../lib/workspace";
 import { undoableTree } from "../lib/undo";
 import { createPageTemplate, pageTemplatesOf } from "../lib/templates";
 import { signOut, userColor, useSession } from "../lib/session";
@@ -40,12 +40,11 @@ export function Sidebar() {
 
   const templates = pageTemplatesOf(usePages());
   const { newPage, newBoard, newTable, newWhiteboard, newFolder, newFromTemplate } = useCreateActions();
-  const local = isLocalWorkspace();
   const createItems = [
     { label: t("pages.page"), Icon: FileText, create: newPage, shortcut: actionHint("page.new") },
     { label: t("database.board.title"), Icon: SquareKanban, create: newBoard },
     { label: t("database.table.title"), Icon: Table2, create: newTable },
-    ...(local ? [{ label: t("whiteboard.title"), Icon: Presentation, create: newWhiteboard }] : []),
+    { label: t("whiteboard.title"), Icon: Presentation, create: newWhiteboard },
     { label: t("pages.folder"), Icon: Folder, create: newFolder },
   ];
   const creationMenu = (close: () => void) => createItems.map(({ label, Icon, create, shortcut }) => (

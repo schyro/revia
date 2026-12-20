@@ -124,7 +124,7 @@ function WhiteboardBody({ page }: { page: PageMeta }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <ErrorBoundary resetKey={page.id} fallback={(error, reset) => <div className="grid flex-1 place-items-center px-8"><ErrorCard error={error} onRetry={reset} /></div>}>
-        {doc ? <Whiteboard key={page.id} page={page} doc={doc.doc} title={<WhiteboardTitle page={page} />} /> : <div className="flex-1 bg-bg"><PageSkeleton /></div>}
+        {doc ? <Whiteboard key={page.id} page={page} doc={doc.doc} provider={doc.provider} title={<WhiteboardTitle page={page} />} /> : <div className="flex-1 bg-bg"><PageSkeleton /></div>}
       </ErrorBoundary>
     </div>
   );

@@ -60,7 +60,7 @@ export const WhiteboardElement = z.looseObject({
   endSide: z.enum(["n", "e", "s", "w"]).optional().catch(undefined),
   startHead: z.enum(["none", "arrow"]).optional().catch(undefined),
   endHead: z.enum(["none", "arrow"]).optional().catch(undefined),
-  /** Image reference (`revia-local-image:<id>` on this device); never the bytes. */
+  /** Image reference (`revia-local-image:<id>` on this device, `revia-asset:<hash>` in a teamspace); never the bytes. */
   src: z.string().catch(""),
   // Text style, applied to the element's whole text.
   fontFamily: z.enum(whiteboardFonts).catch("sans"),

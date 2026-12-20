@@ -36,6 +36,24 @@ test("only live, nested image blocks count as references", () => {
   expect(imageReferences(doc)).toEqual([]);
 });
 
+test("images on a whiteboard count as references until they are deleted", () => {
+  const doc = new Y.Doc();
+  const board = doc.getMap<Y.Map<unknown>>("whiteboard");
+  const hash = "d".repeat(64);
+  const add = (id: string, type: string, src: string) => {
+    const element = new Y.Map<unknown>();
+    board.set(id, element);
+    element.set("type", type);
+    element.set("src", src);
+  };
+  add("a", "image", "revia-asset:" + hash);
+  add("b", "image", "revia-local-image:x");
+  add("c", "rect", "revia-asset:" + "e".repeat(64));
+  expect(imageReferences(doc)).toEqual([hash]);
+  board.delete("a");
+  expect(imageReferences(doc)).toEqual([]);
+});
+
 test("image retention accepts only the offered choices", () => {
   const doc = new Y.Doc();
   expect(imageRetentionDays(doc)).toBe(DEFAULT_RETENTION_DAYS);

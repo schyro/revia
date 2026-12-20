@@ -17,10 +17,11 @@ export function cachePrefix(target: AssetTarget) {
   return [new URL(target.relayUrl).origin, target.user.id, target.repoId, ""].join("|");
 }
 
-function requireImageSupport(target: AssetTarget) {
+/** Throws unless the relay stores images and is at least `min` (default: the first one that does). */
+export function requireImageSupport(target: AssetTarget, min?: string) {
   const { relay, user } = useSession.getState();
   if (relay?.url !== target.relayUrl || user?.id !== target.user.id) throw new Error(translate("editor.image.unavailable"));
-  const supported = supportsImages(relay);
+  const supported = supportsImages(relay, min);
   if (!supported) throw new Error(translate(supported === false ? "relay.updateRequired" : "editor.image.unavailable"));
 }
 
