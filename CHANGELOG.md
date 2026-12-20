@@ -1,3 +1,24 @@
+# Revia v0.15.0
+
+## What's new
+
+- **Whiteboards in teamspaces.** Create whiteboards in a teamspace and work on them together: notes, shapes, drawings and images sync to everyone.
+- **Live pointers.** While teammates have the same whiteboard open, you see their pointers move on it with their avatars.
+
+## Changes
+
+- Moving local notes to a teamspace now moves whiteboards and their images too.
+- Elements with images can be copied between whiteboards of different workspaces.
+
+## Fixes
+
+- Closing a note on a whiteboard without changing its text no longer overwrites what a teammate wrote in the meantime.
+
+## Notes
+
+- Images on whiteboards in a teamspace need relay 0.4.0 or later. Everything else works with older relays.
+- Teammates need this version to see images on whiteboards in a teamspace.
+
 # Revia v0.14.0
 
 ## What's new
