@@ -103,7 +103,7 @@ export function useCommandRunners(): CommandRunners {
       },
       "board.new": { run: () => current.current.create.newBoard() },
       "table.new": { run: () => current.current.create.newTable() },
-      "whiteboard.new": { available: isLocalWorkspace, run: () => current.current.create.newWhiteboard() },
+      "whiteboard.new": { run: () => current.current.create.newWhiteboard() },
       "folder.new": { run: () => current.current.create.newFolder() },
       "nav.back": { available: () => history.canGoBack(), run: () => history.back() },
       "nav.forward": { run: () => history.forward() },

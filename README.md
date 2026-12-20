@@ -111,7 +111,7 @@ Agents can list, search and read pages (as Markdown), read databases, query rows
 
 Existing installations need the updated relay (Wrangler migration `v4`) and desktop client. Deploy the relay first. The new Durable Object uses the same Cloudflare account and GitHub access checks. No separate bucket or service account is needed.
 
-Revia checks the saved relay on startup, on reconnect and when settings open. **Settings → Account and sync** shows its version and an upgrade guide for older installations. Shared uploads and storage controls require relay 0.2.0 or later with `features.imageStorage` enabled. Older relays continue to sync notes. After upgrading the existing Worker, select **Check again** to enable images without signing in again.
+Revia checks the saved relay on startup, on reconnect and when settings open. **Settings → Account and sync** shows its version and an upgrade guide for older installations. Shared uploads and storage controls require relay 0.2.0 or later with `features.imageStorage` enabled. Older relays continue to sync notes. Images on whiteboards in a teamspace require relay 0.4.0 or later. After upgrading the existing Worker, select **Check again** to enable images without signing in again.
 
 **Settings → Teamspace** shows the synced sizes of images, page content, databases and workspace metadata. Older documents are counted when they next sync. These are payload sizes, excluding SQLite overhead and other projects on your Cloudflare account.
 
@@ -119,7 +119,7 @@ The shared image budget defaults to **3,000 MB across all repositories on one re
 
 The client accepts up to 50 MB per source image and stores up to 2 MB per shared file. Large still images may be resized and converted to WebP. Keep the originals if needed. Images are deduplicated within a repository and downloaded when a page is opened. To finish pending uploads, open the same teamspace on the originating device while connected.
 
-**Backup scope.** GitHub snapshots contain image references only. The relay holds the shared files. Exports include uploaded images that can be read at export time, so export important pages before replacing a relay. Images without a page reference become eligible for cleanup after the period chosen under **Settings → Teamspace**: 1, 7 or 30 days (30 by default, and always 30 on relays before 0.3.0). A page in Trash retains its references until it is permanently deleted.
+**Backup scope.** GitHub snapshots contain image references only. The relay holds the shared files. Exports include uploaded images that can be read at export time, so export important pages before replacing a relay. Images that no page or whiteboard uses become eligible for cleanup after the period chosen under **Settings → Teamspace**: 1, 7 or 30 days (30 by default, and always 30 on relays before 0.3.0). A page in Trash retains its references until it is permanently deleted.
 
 ## 🛠️ Development
 

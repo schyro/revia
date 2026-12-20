@@ -1,8 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { createPage, docName, readPages } from "@revia/core";
+import { addElements, createPage, docName, readElements, readPages } from "@revia/core";
 import { moveLocalNotes } from "./local-notes";
-import { saveTeamImage } from "./team-images";
+import { requireImageSupport, saveTeamImage } from "./team-images";
 
 const docs = new Map<string, Y.Doc>();
 const space = { repoId: 77, fullName: "team/notes" };
@@ -14,7 +14,8 @@ vi.mock("./docs", () => ({
 }));
 vi.mock("./workspace", () => ({ LOCAL_WORKSPACE: "local" }));
 vi.mock("./local-images", () => ({ readLocalImage: async () => new Blob(["test"]) }));
-vi.mock("./team-images", () => ({ assetTarget: (target: unknown) => target, saveTeamImage: vi.fn() }));
+vi.mock("./team-images", () => ({ assetTarget: (target: unknown) => target, saveTeamImage: vi.fn(), requireImageSupport: vi.fn() }));
+vi.mock("./session", () => ({ MIN_WHITEBOARD_IMAGE_RELAY: "0.4.0" }));
 vi.mock("./persistence/attach", () => ({ compactLocal: vi.fn() }));
 vi.mock("./i18n", () => ({ translate: (key: string) => key }));
 
@@ -61,12 +62,38 @@ test("uploads to the chosen teamspace once per image and patches all nested bloc
   for (const image of images) expect(image.getAttribute("url")).toBe("revia-asset:1");
 });
 
-test("whiteboards stay on this device and become top-level when their parent moves", async () => {
+function addBoard(local: Y.Doc, parentId: string) {
+  const id = createPage(local, { kind: "page", parentId, title: "Board", whiteboard: true, createdBy: "local" });
+  const doc = new Y.Doc();
+  docs.set(docName.page(id), doc);
+  addElements(doc, [
+    { type: "image", x: 0, y: 0, src: "revia-local-image:a" },
+    { type: "sticky", x: 10, y: 10, text: "Note" },
+  ]);
+  return { id, doc };
+}
+
+test("whiteboards move with their parent and their images are uploaded", async () => {
   const { local, target, page } = fixture();
   vi.mocked(saveTeamImage).mockResolvedValue({ url: "revia-asset:1", name: "test.webp" });
-  const board = createPage(local, { kind: "page", parentId: page, title: "Board", whiteboard: true, createdBy: "local" });
-  docs.set(docName.page(board), new Y.Doc());
+  const board = addBoard(local, page);
   await moveLocalNotes(target, space);
-  expect(readPages(target).map((p) => p.id)).toEqual([page]);
-  expect(readPages(local)).toMatchObject([{ id: board, parentId: null, whiteboard: true }]);
+  expect(readPages(local)).toHaveLength(0);
+  expect(readPages(target).find((p) => p.id === board.id)).toMatchObject({ parentId: page, whiteboard: true });
+  expect(readElements(board.doc)).toMatchObject([{ src: "revia-asset:1" }, { text: "Note" }]);
+  // "a" is also on the page: uploaded once.
+  expect(saveTeamImage).toHaveBeenCalledTimes(2);
+});
+
+test("a relay that would delete whiteboard images leaves everything on this device", async () => {
+  const { local, target, page } = fixture();
+  vi.mocked(saveTeamImage).mockResolvedValue({ url: "revia-asset:1", name: "test.webp" });
+  const board = addBoard(local, page);
+  vi.mocked(requireImageSupport).mockImplementation(() => {
+    throw new Error("old relay");
+  });
+  await expect(moveLocalNotes(target, space)).rejects.toThrow("old relay");
+  expect(readPages(target)).toHaveLength(0);
+  expect(readPages(local)).toHaveLength(2);
+  expect(readElements(board.doc)[0]).toMatchObject({ src: "revia-local-image:a" });
 });

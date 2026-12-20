@@ -19,7 +19,7 @@ import { loadRecentVisits } from "../lib/recent-pages";
 import { indexScope } from "../lib/search-index";
 import { currentUserId, useSession } from "../lib/session";
 import { pageTemplatesOf } from "../lib/templates";
-import { isLocalWorkspace, usePages } from "../lib/workspace";
+import { usePages } from "../lib/workspace";
 import { useLocale, useTranslation, type MessageKey } from "../lib/i18n";
 import { useWindowTitle } from "../lib/window-title";
 
@@ -123,11 +123,9 @@ export function HomePage() {
               <ActionButton icon={<SquareKanban className="size-3.5" />} onClick={newBoard}>
                 {t("database.board.new")}
               </ActionButton>
-              {isLocalWorkspace() && (
-                <ActionButton icon={<Presentation className="size-3.5" />} onClick={newWhiteboard}>
-                  {t("whiteboard.new")}
-                </ActionButton>
-              )}
+              <ActionButton icon={<Presentation className="size-3.5" />} onClick={newWhiteboard}>
+                {t("whiteboard.new")}
+              </ActionButton>
               <ActionButton icon={<Folder className="size-3.5" />} onClick={newFolder}>
                 {t("pages.newFolder")}
               </ActionButton>

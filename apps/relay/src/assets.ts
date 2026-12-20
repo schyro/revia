@@ -47,14 +47,26 @@ function ftypBrands(bytes: Uint8Array): string[] {
   return brands;
 }
 
-/** Only live BlockNote image nodes pin files. Trash retains its content until purged. */
+const ASSET_URL = /^revia-asset:([a-f0-9]{64})$/;
+
+/**
+ * Only live BlockNote image nodes and whiteboard images pin files. Trash retains its content
+ * until purged.
+ */
 export function imageReferences(doc: Y.Doc): string[] {
   const hashes = new Set<string>();
+  // One map per whiteboard element, keyed by id (`packages/core/src/whiteboard.ts`).
+  for (const element of doc.getMap("whiteboard").values()) {
+    if (!(element instanceof Y.Map) || element.get("type") !== "image") continue;
+    const src: unknown = element.get("src");
+    const match = typeof src === "string" && ASSET_URL.exec(src);
+    if (match) hashes.add(match[1]!);
+  }
   const nodes = doc.getXmlFragment("content").createTreeWalker(() => true);
   for (const node of nodes) {
     if (!(node instanceof Y.XmlElement) || node.nodeName !== "image") continue;
     const url = node.getAttribute("url");
-    const match = typeof url === "string" && /^revia-asset:([a-f0-9]{64})$/.exec(url);
+    const match = typeof url === "string" && ASSET_URL.exec(url);
     if (match) hashes.add(match[1]!);
   }
   return [...hashes].sort();
