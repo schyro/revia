@@ -378,9 +378,10 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
     ctx.strokeStyle = theme.accent;
     ctx.fillStyle = theme.panel;
     ctx.lineWidth = 1;
-    if (selected.length === 1 && !gestureRef.current && !selected[0]!.locked) {
+    // Handles only work with the select tool; with another one a press there draws.
+    if (selected.length === 1 && toolRef.current === "select" && !gestureRef.current && !selected[0]!.locked) {
       const el = selected[0]!;
-      if (toolRef.current === "select" && !editingRef.current && canConnectFrom(el)) {
+      if (!editingRef.current && canConnectFrom(el)) {
         const b = toScreen(elementBounds(el, byId));
         ctx.save();
         ctx.fillStyle = theme.accent;
@@ -443,7 +444,10 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
     cursorsRef.current?.place();
   }, [displayed, images, t]);
 
-  /** Floats the formatting toolbar above what it formats (below it near the top edge). */
+  /**
+   * Floats the formatting toolbar above what it formats (below it near the top edge). With
+   * a drawing tool it waits under the tools instead, clear of where the next element goes.
+   */
   const placeToolbar = (list: WhiteboardElement[], byId: ReadonlyMap<string, WhiteboardElement>, toScreen: (b: Box) => Box, width: number, height: number) => {
     const bar = barRef.current;
     if (!bar) return;
@@ -457,6 +461,11 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
     const b = toScreen(unionBoxes(targets.map((el) => shownBounds(el, byId)))!);
     const w = bar.offsetWidth;
     const h = bar.offsetHeight;
+    if (toolRef.current !== "select" && !editingId) {
+      bar.style.transform = `translate(${Math.round(Math.max(8, (width - w) / 2))}px, 64px)`;
+      bar.style.visibility = "visible";
+      return;
+    }
     const gap = DOT_GAP + 18;
     let top = b.y - gap - h;
     if (top < 64) top = b.y + b.h + gap;
@@ -511,7 +520,7 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
     return observeElements(doc, sync);
   }, [doc, images, requestDraw, setSelection]);
 
-  useEffect(() => requestDraw(), [selection, editing, requestDraw]);
+  useEffect(() => requestDraw(), [selection, editing, tool, requestDraw]);
 
   // Theme changes repaint with the new colors.
   useEffect(() => {
@@ -997,7 +1006,7 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
     containerRef.current?.focus({ preventScroll: true });
     const p = toWorld(event.clientX, event.clientY);
     pointerRef.current = p;
-    const current = toolRef.current;
+    let current = toolRef.current;
     const client = { x: event.clientX, y: event.clientY };
     // The middle button pans; so does the right one, which opens the menu when it does not move.
     if (event.button === 1 || event.button === 2 || (event.button === 0 && (current === "hand" || spaceRef.current))) {
@@ -1009,6 +1018,13 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const s = styleRef.current;
+
+    // Tools stay on until an element is pressed. These two place on press, also on top of
+    // other elements, so only one of their own kind counts.
+    if ((current === "sticky" || current === "text") && elementAt(p)?.type === current) {
+      setTool("select");
+      current = "select";
+    }
 
     if (current === "select") {
       const linked = linkAt(event.clientX, event.clientY);
@@ -1089,7 +1105,6 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
           fontSize: s.fontSize,
           fontFamily: s.fontFamily,
         });
-        setTool("select");
         startEditing(el, true);
         return;
       }
@@ -1103,7 +1118,6 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
           fontSize: s.fontSize,
           fontFamily: s.fontFamily,
         });
-        setTool("select");
         startEditing(el, true);
         return;
       }
@@ -1315,6 +1329,20 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
     }
   };
 
+  /** Ends drawing when a click landed on an element: selects it and returns to the select tool. */
+  const selectClicked = (at: Vec): boolean => {
+    // The middle of an unfilled shape counts too, or repeated clicks would pile up shapes.
+    const inside = (el: WhiteboardElement) => {
+      const b = normalizeBox(el);
+      return (el.type === "rect" || el.type === "ellipse" || el.type === "diamond") && at.x >= b.x && at.x <= b.x + b.w && at.y >= b.y && at.y <= b.y + b.h;
+    };
+    const hit = elementAt(at) ?? displayed().filter(inside).pop();
+    if (!hit) return false;
+    setSelection(new Set([hit.id]));
+    setTool("select");
+    return true;
+  };
+
   const onPointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const gesture = gestureRef.current;
     gestureRef.current = null;
@@ -1345,7 +1373,8 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
       case "create": {
         let fields = preview.draft;
         if (!fields || fields.w * viewRef.current.zoom < 4 || fields.h * viewRef.current.zoom < 4) {
-          // A click places an element of the default size.
+          if (selectClicked(gesture.origin)) break;
+          // A click on an empty spot places an element of the default size.
           const size = gesture.type === "frame" ? DEFAULT_FRAME : DEFAULT_SHAPE;
           fields = draftElement({
             type: gesture.type,
@@ -1365,17 +1394,17 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
         }
         const { id: _id, rank: _rank, ...rest } = fields;
         insertElements([rest]);
-        setTool("select");
         break;
       }
       case "connect": {
         const draft = preview.draft;
-        if (!draft) break;
-        const [dx, dy] = draft.points[1] ?? [0, 0];
-        if (Math.hypot(dx, dy) * viewRef.current.zoom < 6) break;
+        const [dx, dy] = draft?.points[1] ?? [0, 0];
+        if (!draft || Math.hypot(dx, dy) * viewRef.current.zoom < 6) {
+          selectClicked(gesture.origin);
+          break;
+        }
         const { id: _id, rank: _rank, ...rest } = draft;
         insertElements([rest]);
-        setTool("select");
         break;
       }
       case "draw": {
