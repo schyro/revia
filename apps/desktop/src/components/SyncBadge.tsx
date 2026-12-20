@@ -61,7 +61,7 @@ export function Avatar({ user, size = 24, ring = true }: { user: Pick<PresenceUs
       data-tooltip={user.login}
       onError={() => setFailedSrc(user.avatar)}
       style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px var(--bg), 0 0 0 3.5px ${user.color}` : undefined }}
-      className="block shrink-0 rounded-full object-cover object-center"
+      className="block max-w-none shrink-0 rounded-full object-cover object-center"
     />
   ) : (
     <span
