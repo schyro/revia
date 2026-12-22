@@ -32,10 +32,10 @@ import { undoable, undoIn, whiteboardScope } from "../../lib/undo";
 import { saveExport } from "../../lib/transfer/save";
 import { translate, useTranslation, type MessageKey } from "../../lib/i18n";
 import { showError, showToast } from "../../lib/toast";
-import { ArrowDownToLine, ArrowUpToLine, BoxSelect, Circle, Copy, Diamond, Frame, ImagePlus, Lock, LockOpen, Maximize, Square, StickyNote, Trash2, Type } from "lucide-react";
+import { ArrowDownToLine, ArrowUpToLine, BoxSelect, Circle, Copy, Diamond, Frame, Image as ImageIcon, ImagePlus, Lock, LockOpen, Maximize, Square, StickyNote, Trash2, Type } from "lucide-react";
 import { syncTarget, waitForSync } from "../../lib/docs";
 import { useSession } from "../../lib/session";
-import { ImageCache, importImage, renderPng, storeImage, type ImageHome } from "./assets";
+import { copyImage, ImageCache, importImage, renderPng, storeImage, type ImageHome } from "./assets";
 import { LiveCursors, type LiveCursorsApi } from "./LiveCursors";
 import {
   checkboxAt,
@@ -1764,6 +1764,8 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
   const editingElement = editing ? (editing.draft ?? elements.find((el) => el.id === editing.id) ?? null) : null;
   const toolbarTargets = selectedElements.length > 0 ? selectedElements : editing?.draft ? [editing.draft] : [];
   const menuElement = menu?.id ? (elements.find((el) => el.id === menu.id) ?? null) : null;
+  /** The loaded picture of a right-clicked image element. */
+  const menuImage = menuElement?.type === "image" ? images.images.get(menuElement.src) : null;
 
   /** Adds an element of `type` centered on `at`, from the right-click menu. */
   const addFromMenu = (type: Tool, at: Vec) => {
@@ -1925,6 +1927,21 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
               {hasText(menuElement) && !menuElement.locked && (
                 <MenuItem onClick={menuAction(close, () => startEditing(menuElement))}>
                   <Type className="size-4 text-muted" /> {t("whiteboard.editText")}
+                </MenuItem>
+              )}
+              {menuImage && (
+                <MenuItem
+                  onClick={menuAction(close, () => {
+                    copyImage(menuImage).then(
+                      () => showToast({ message: t("toast.imageCopied") }),
+                      (error: unknown) => {
+                        console.error("Could not copy the image to the clipboard", error);
+                        showError(t("toast.copyFailed"));
+                      },
+                    );
+                  })}
+                >
+                  <ImageIcon className="size-4 text-muted" /> {t("whiteboard.copyImage")}
                 </MenuItem>
               )}
               <MenuItem onClick={menuAction(close, duplicateSelection)}>

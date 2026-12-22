@@ -106,6 +106,21 @@ export async function storeImage(file: File, home: ImageHome): Promise<{ src: st
   return { src, w: size.width, h: size.height };
 }
 
+/** Puts an image on the system clipboard at its full size, as PNG: the only image type clipboards take. */
+export async function copyImage(image: HTMLImageElement): Promise<void> {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("No 2D canvas context");
+  ctx.drawImage(image, 0, 0);
+  const png = new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Could not encode the image"))), "image/png"),
+  );
+  // Pass the promise, so the write starts while the click still counts as a user action.
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+}
+
 const EXPORT_PADDING = 32;
 const EXPORT_SCALE = 2;
 const MAX_EXPORT_EDGE = 8192;
