@@ -1,3 +1,10 @@
+# Revia v0.15.2
+
+## Fixes
+
+- Page and invite links you copy are now clickable in chats and emails. Clicking one opens Revia; links copied earlier still work.
+- Images on a whiteboard can be copied: right-click one and choose **Copy image**.
+
 # Revia v0.15.1
 
 ## Fixes
