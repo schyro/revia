@@ -35,7 +35,7 @@ export const es = {
   "invite.join.noAccess": "Tu cuenta de GitHub {account} todavía no puede abrir {name}. Pide a quien te invitó que añada tu cuenta al repositorio en GitHub y vuelve a intentarlo.",
   "invite.join.open": "Abrir espacio",
   "invite.join.otherRelay": "Esta invitación usa un relay distinto del tuyo ({current}). Al unirte se cerrará tu sesión allí; las notas de este dispositivo se conservan.",
-  "invite.join.pasteHint": "Pega el enlace de invitación que te envió alguien de tu equipo. Empieza por revia://join.",
+  "invite.join.pasteHint": "Pega el enlace de invitación que te envió alguien de tu equipo.",
   "invite.join.pasteTitle": "Unirse con un enlace de invitación",
   "invite.join.retry": "Reintentar",
   "invite.join.summary": "Te invitaron a {name} en el relay {relay}.",

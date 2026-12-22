@@ -35,7 +35,7 @@ export const de = {
   "invite.join.noAccess": "Dein GitHub-Konto {account} kann {name} noch nicht öffnen. Bitte die Person, die dich eingeladen hat, dein Konto auf GitHub zum Repository hinzuzufügen, und versuche es dann erneut.",
   "invite.join.open": "Teamspace öffnen",
   "invite.join.otherRelay": "Diese Einladung nutzt ein anderes Relay als deins ({current}). Beim Beitreten wirst du dort abgemeldet; die Notizen auf diesem Gerät bleiben erhalten.",
-  "invite.join.pasteHint": "Füge den Einladungslink ein, den dir jemand aus deinem Team geschickt hat. Er beginnt mit revia://join.",
+  "invite.join.pasteHint": "Füge den Einladungslink ein, den dir jemand aus deinem Team geschickt hat.",
   "invite.join.pasteTitle": "Mit Einladungslink beitreten",
   "invite.join.retry": "Erneut versuchen",
   "invite.join.summary": "Du wurdest zu {name} auf dem Relay {relay} eingeladen.",

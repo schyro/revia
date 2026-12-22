@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { parsePageLink, type PageLink } from "./page-link";
+import { toAppLink } from "./web-link";
 
 /**
  * A team invite: where the team's relay is and which teamspace to open. It holds no
@@ -9,7 +10,8 @@ import { parsePageLink, type PageLink } from "./page-link";
  * data repo), so a forwarded invite gives nobody access, and the app always asks
  * before acting on one.
  *
- * Link form: `revia://join?relay=<https url>&repo=<numeric repo id>&name=<owner/repo>`.
+ * Link form: `revia://join?relay=<https url>&repo=<numeric repo id>&name=<owner/repo>`,
+ * shared as an https link (`web-link.ts`).
  */
 export type Invite = {
   /** The relay's base URL, normalized without a trailing slash. */
@@ -46,9 +48,9 @@ export function buildInvite(invite: Invite): string {
   return `revia://join?${params.toString()}`;
 }
 
-/** Reads an invite link, or returns null for anything that is not a valid one. */
+/** Reads an invite link in its app or web form, or returns null for anything that is not a valid one. */
 export function parseInvite(text: string): Invite | null {
-  const raw = text.trim();
+  const raw = toAppLink(text);
   if (raw.length > 2048) return null;
   let url: URL;
   try {

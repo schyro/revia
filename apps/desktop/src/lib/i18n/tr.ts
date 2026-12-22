@@ -35,7 +35,7 @@ export const tr = {
   "invite.join.noAccess": "{account} GitHub hesabınız henüz {name} ekip alanını açamıyor. Sizi davet eden kişiden hesabınızı GitHub'daki depoya eklemesini isteyin, sonra tekrar deneyin.",
   "invite.join.open": "Ekip alanını aç",
   "invite.join.otherRelay": "Bu davet sizinkinden farklı bir sunucu kullanıyor ({current}). Katılırsanız oradaki oturumunuz kapanır; bu cihazdaki notlarınız kalır.",
-  "invite.join.pasteHint": "Ekip arkadaşınızın gönderdiği davet bağlantısını yapıştırın. revia://join ile başlar.",
+  "invite.join.pasteHint": "Ekip arkadaşınızın gönderdiği davet bağlantısını yapıştırın.",
   "invite.join.pasteTitle": "Davet bağlantısıyla katıl",
   "invite.join.retry": "Tekrar dene",
   "invite.join.summary": "{relay} sunucusundaki {name} ekip alanına davet edildiniz.",

@@ -33,7 +33,7 @@ export const en = {
   "invite.join.noAccess": "Your GitHub account {account} can't open {name} yet. Ask the person who invited you to add your account to the repository on GitHub, then try again.",
   "invite.join.open": "Open teamspace",
   "invite.join.otherRelay": "This invite uses a different relay than yours ({current}). Joining signs you out there; the notes already on this device stay.",
-  "invite.join.pasteHint": "Paste the invite link a teammate sent you. It starts with revia://join.",
+  "invite.join.pasteHint": "Paste the invite link a teammate sent you.",
   "invite.join.pasteTitle": "Join with invite link",
   "invite.join.retry": "Try again",
   "invite.join.summary": "You were invited to {name} on the relay {relay}.",

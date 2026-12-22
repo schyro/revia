@@ -2,12 +2,14 @@ import type { useNavigate } from "@tanstack/react-router";
 import { translate } from "./i18n";
 import { activeTeamspace, useSession, type Teamspace } from "./session";
 import { showError, showToast } from "./toast";
+import { toAppLink, toWebLink } from "./web-link";
 
 /**
  * A link to a page of a teamspace. Like an invite it gives no access, and it never joins
  * anything: it only opens pages of teamspaces that are already on this device.
  *
- * Link form: `revia://page?repo=<numeric repo id>&name=<owner/repo>&id=<page id>`.
+ * Link form: `revia://page?repo=<numeric repo id>&name=<owner/repo>&id=<page id>`,
+ * copied as an https link (`web-link.ts`).
  */
 export type PageLink = { repoId: number; fullName: string; pageId: string };
 
@@ -19,9 +21,9 @@ export function buildPageLink(teamspace: Teamspace, pageId: string): string {
   return `revia://page?${params.toString()}`;
 }
 
-/** Reads a page link, or returns null for anything that is not a valid one. */
+/** Reads a page link in its app or web form, or returns null for anything that is not a valid one. */
 export function parsePageLink(text: string): PageLink | null {
-  const raw = text.trim();
+  const raw = toAppLink(text);
   if (raw.length > 2048) return null;
   let url: URL;
   try {
@@ -48,7 +50,7 @@ export function pageLinkOf(pageId: string): string | null {
 export function copyPageLink(pageId: string): void {
   const link = pageLinkOf(pageId);
   if (!link) return;
-  navigator.clipboard.writeText(link).then(
+  navigator.clipboard.writeText(toWebLink(link)).then(
     () => showToast({ message: translate("toast.linkCopied") }),
     (error: unknown) => {
       console.error("Could not copy to the clipboard", error);

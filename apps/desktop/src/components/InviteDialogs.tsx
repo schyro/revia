@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Check, Copy, ExternalLink, Loader2, ShieldCheck, TriangleAlert } from "lucide-react";
 import { authErrorText, listAppRepos, relayConnect, type RelayConfig } from "../lib/auth-api";
 import { buildInvite, useInvites, type Invite } from "../lib/invite";
+import { toWebLink, WEB_LINK_BASE } from "../lib/web-link";
 import { activeTeamspace, loadUser, useSession } from "../lib/session";
 import { useTranslation } from "../lib/i18n";
 import { showError, showToast } from "../lib/toast";
@@ -58,7 +59,7 @@ export function InvitePeopleDialog({ open, onClose }: { open: boolean; onClose: 
   const relay = useSession((s) => s.relay);
   const teamspace = activeTeamspace();
   if (!teamspace || !relay) return null;
-  const link = buildInvite({ relay: relay.url, repoId: teamspace.repoId, fullName: teamspace.fullName });
+  const link = toWebLink(buildInvite({ relay: relay.url, repoId: teamspace.repoId, fullName: teamspace.fullName }));
   const [owner, repo] = teamspace.fullName.split("/");
   const accessUrl = `https://github.com/${encodeURIComponent(owner ?? "")}/${encodeURIComponent(repo ?? "")}/settings/access`;
 
@@ -123,7 +124,7 @@ export function JoinWithLinkDialog({ open, onClose }: { open: boolean; onClose: 
         autoComplete="off"
         spellCheck={false}
         value={text}
-        placeholder="revia://join?…"
+        placeholder={`${WEB_LINK_BASE}#join?…`}
         aria-label={t("invite.join.pasteTitle")}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
