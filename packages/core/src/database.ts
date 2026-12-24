@@ -255,9 +255,9 @@ function rankedOptions(property: EntryMap): (SelectOption & { rank: string })[] 
 export function addOption(
   doc: Y.Doc,
   propertyId: string,
-  input: { name: string; color?: string },
+  input: { id?: string; name: string; color?: string },
 ): string {
-  const id = crypto.randomUUID();
+  const id = input.id ?? crypto.randomUUID();
   doc.transact(() => {
     const property = requireEntry(propertiesMap(doc), propertyId, "Property");
     const options = rankedOptions(property);

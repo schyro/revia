@@ -26,8 +26,8 @@ pub(crate) const IDENTIFIER: &str = "io.github.schyro.revia.dev";
 #[cfg(debug_assertions)]
 const DEV_NAME: &str = "Revia Dev";
 
-/// Launch argument the autostart entry passes, so a login start stays in the tray.
-const HIDDEN_ARG: &str = "--hidden";
+/// Launch argument the autostart entry and the MCP bridge pass, so the app starts in the tray.
+pub(crate) const HIDDEN_ARG: &str = "--hidden";
 
 /// How long startup waits for `app_ready` before showing the window anyway, so a
 /// frontend that fails to load still leaves the user a window to look at.
@@ -324,7 +324,17 @@ pub fn run() {
     tauri::Builder::default()
         // Must be registered first. Two processes sharing revia.db could lose data
         // when one compacts, so a second launch focuses the running window instead.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        // A hidden start (an MCP bridge, or login) must not bring the window up.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|arg| arg == HIDDEN_ARG) {
+                show_main(app);
+            }
+        }))
+        .on_page_load(|webview, payload| {
+            if webview.label() == "main" && payload.event() == tauri::webview::PageLoadEvent::Started {
+                mcp::frontend_gone(webview.app_handle());
+            }
+        })
         // After single-instance, so only the instance that stays writes the log file.
         .plugin(logging::plugin())
         // After single-instance: a second launch with a `revia://` link reaches this one.
@@ -404,6 +414,8 @@ pub fn run() {
             mcp::mcp_update,
             mcp::mcp_frontend_ready,
             mcp::mcp_respond,
+            mcp::mcp_hold,
+            mcp::mcp_read_image,
             logging::diagnostics,
             logging::open_log_folder
         ])

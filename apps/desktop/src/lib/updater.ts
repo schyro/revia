@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { create } from "zustand";
 import { flushLocal } from "./persistence/attach";
@@ -124,6 +124,11 @@ export async function checkForUpdate(): Promise<boolean> {
   return true;
 }
 
+/** An AI agent's tool call starts the app when it is closed; that must not happen while files are replaced. */
+async function holdMcpBridge(): Promise<void> {
+  await invoke("mcp_hold").catch((error: unknown) => console.warn("Could not hold the MCP bridge", error));
+}
+
 /** Installs the update and restarts the app, downloading it first when needed. */
 export async function installAndRestart(): Promise<void> {
   const progress = startTaskbarProgress();
@@ -134,6 +139,7 @@ export async function installAndRestart(): Promise<void> {
     patch({ phase: "installing" });
     // On Windows the installer ends this process, so pending writes must be saved before.
     if (!(await flushLocal(FLUSH_TIMEOUT_MS))) console.error("Updating with local writes still pending");
+    await holdMcpBridge();
     await handle!.install({ restartAfterInstall: true });
     const { relaunch } = await import("@tauri-apps/plugin-process");
     await relaunch();
@@ -155,6 +161,7 @@ export async function installOnQuit(): Promise<void> {
   const { auto, update } = useUpdater.getState();
   if (!auto || update?.phase !== "ready" || !handle) return;
   try {
+    await holdMcpBridge();
     await handle.install({ restartAfterInstall: false });
   } catch (error) {
     console.error("Could not install the update on quit", error);

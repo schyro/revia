@@ -3,10 +3,12 @@
  * tools/call over whatever transport hands it a message body. Pure: no Tauri, no DOM.
  */
 
-/** Newest first. A client asking for another version gets the newest. */
-export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+import { checkArgs, ToolError, type JsonSchema } from "./args";
 
-export type JsonSchema = { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties?: boolean };
+export { ToolError, type JsonSchema };
+
+/** Newest first. A client asking for another version gets the newest. Keep in step with `mcp.rs`. */
+export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
 
 export type ToolAnnotations = {
   title?: string;
@@ -21,12 +23,11 @@ export type Tool = {
   description: string;
   inputSchema: JsonSchema;
   annotations: ToolAnnotations;
-  /** Returns the result as JSON-serializable data. Throw `ToolError` for a failure the agent should see. */
+  /** Set when the settings turn this tool off: it is not listed, and calling it answers this. */
+  disabled?: string;
+  /** Gets arguments that fit `inputSchema`. Returns the result as JSON-serializable data. Throw `ToolError` for a failure the agent should see. */
   run: (args: Record<string, unknown>) => Promise<unknown>;
 };
-
-/** A failure reported to the agent as a tool result (`isError`), not as a protocol error. */
-export class ToolError extends Error {}
 
 export type ServerInfo = { name: string; version: string; instructions?: string };
 
@@ -58,11 +59,35 @@ async function callTool(tools: readonly Tool[], params: unknown) {
   const args = params.arguments === undefined ? {} : params.arguments;
   if (!isObject(args)) throw new ParamsError("Tool arguments must be an object.");
   try {
-    const value = await tool.run(args);
+    if (tool.disabled) throw new ToolError(tool.disabled);
+    const value = await tool.run(checkArgs(tool.name, tool.inputSchema, args));
     return { content: [{ type: "text", text: JSON.stringify(value) }], isError: false };
   } catch (e) {
-    if (e instanceof ToolError) return { content: [{ type: "text", text: e.message }], isError: true };
-    throw e;
+    // Agents read tool results; many clients show a protocol error as a broken server.
+    if (e instanceof ToolError) return toolFailure(e.message);
+    console.error(`MCP tool ${tool.name} failed`, e);
+    return toolFailure(`${tool.name} failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+function toolFailure(message: string) {
+  return { content: [{ type: "text", text: message }], isError: true };
+}
+
+/** The answer to a message that could not be handled at all, with the ids its sender waits for. */
+export function failureAnswer(body: string, message: string): string {
+  const one = (request: unknown) => {
+    if (!isObject(request) || request.id === undefined) return null;
+    const id = request.id as JsonRpcId;
+    return request.method === "tools/call" ? result(id, toolFailure(message)) : error(id, INTERNAL_ERROR, message);
+  };
+  try {
+    const parsed: unknown = JSON.parse(body);
+    const answers = (Array.isArray(parsed) ? parsed : [parsed]).map(one).filter((a) => a !== null);
+    if (answers.length === 0) return "";
+    return JSON.stringify(Array.isArray(parsed) ? answers : answers[0]);
+  } catch {
+    return JSON.stringify(error(null, PARSE_ERROR, "Parse error"));
   }
 }
 
@@ -94,7 +119,7 @@ async function handleOne(message: unknown, tools: readonly Tool[], info: ServerI
         return result(id, {});
       case "tools/list":
         return result(id, {
-          tools: tools.map(({ name, description, inputSchema, annotations }) => ({
+          tools: tools.filter((tool) => !tool.disabled).map(({ name, description, inputSchema, annotations }) => ({
             name,
             ...(annotations.title ? { title: annotations.title } : {}),
             description,

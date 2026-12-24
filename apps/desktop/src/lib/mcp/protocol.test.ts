@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { handleMessage, PROTOCOL_VERSIONS, ToolError, type Tool } from "./protocol";
+import { failureAnswer, handleMessage, PROTOCOL_VERSIONS, ToolError, type Tool } from "./protocol";
 
 const info = { name: "revia", version: "1.0.0" };
 const tools: Tool[] = [
@@ -42,15 +42,31 @@ describe("MCP protocol", () => {
     expect(result.result).toEqual({ content: [{ type: "text", text: '{"text":"hi"}' }], isError: false });
   });
 
-  test("tool errors are results, other failures protocol errors", async () => {
+  test("failures inside a tool are results, bad requests protocol errors", async () => {
     const failed = await call({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "echo", arguments: { text: "fail" } } });
     expect(failed.result).toEqual({ content: [{ type: "text", text: "Asked to fail." }], isError: true });
     const crashed = await call({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "echo", arguments: { text: "crash" } } });
-    expect(crashed.error.code).toBe(-32603);
+    expect(crashed.result).toEqual({ content: [{ type: "text", text: "echo failed: boom" }], isError: true });
     const missing = await call({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "nope" } });
     expect(missing.error.code).toBe(-32602);
     const method = await call({ jsonrpc: "2.0", id: 8, method: "resources/list" });
     expect(method.error.code).toBe(-32601);
+  });
+
+  test("turned-off tools are not listed but say why they do not work", async () => {
+    const off = [{ ...tools[0]!, disabled: "Turned off." }];
+    const ask = async (message: object) => JSON.parse(await handleMessage(JSON.stringify({ jsonrpc: "2.0", id: 1, ...message }), off, info));
+    expect((await ask({ method: "tools/list" })).result.tools).toEqual([]);
+    const called = await ask({ method: "tools/call", params: { name: "echo", arguments: {} } });
+    expect(called.result).toEqual({ content: [{ type: "text", text: "Turned off." }], isError: true });
+  });
+
+  test("a request that could not be handled is answered under its own id", () => {
+    const call = { jsonrpc: "2.0", id: 5, method: "tools/call" };
+    expect(JSON.parse(failureAnswer(JSON.stringify(call), "down"))).toMatchObject({ id: 5, result: { isError: true } });
+    expect(JSON.parse(failureAnswer(JSON.stringify([call, { method: "note" }]), "down"))).toHaveLength(1);
+    expect(JSON.parse(failureAnswer('{"id":"a","method":"ping"}', "down"))).toMatchObject({ id: "a", error: { message: "down" } });
+    expect(failureAnswer('{"method":"note"}', "down")).toBe("");
   });
 
   test("parse errors and batches", async () => {

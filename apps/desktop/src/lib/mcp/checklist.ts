@@ -6,18 +6,18 @@
  * the content node (`checkListItem`, attribute `checked`), optionally followed by a
  * `blockGroup` of nested blocks. The document root is one `blockGroup`.
  */
-import { blocksToYXmlFragment } from "@blocknote/core/yjs";
 import * as Y from "yjs";
-import { headlessEditor, type HeadlessBlock } from "../transfer/headless";
-import { ToolError } from "./protocol";
+import type { HeadlessBlock } from "../transfer/headless";
+import { ToolError } from "./args";
+import { insertBlocks, removeContainers } from "./content";
 
-const CONTAINER = "blockContainer";
-const GROUP = "blockGroup";
+export const CONTAINER = "blockContainer";
+export const GROUP = "blockGroup";
 const CHECK = "checkListItem";
 
 export type ChecklistItem = { id: string; text: string; checked: boolean; depth: number };
 
-function text(node: Y.XmlElement | Y.XmlText | Y.XmlHook): string {
+export function text(node: Y.XmlElement | Y.XmlText | Y.XmlHook): string {
   if (node instanceof Y.XmlText) {
     return (node.toDelta() as { insert: unknown }[]).map((op) => (typeof op.insert === "string" ? op.insert : "")).join("");
   }
@@ -34,7 +34,7 @@ function isChecked(value: unknown): boolean {
   return value === true || value === "true";
 }
 
-function containers(group: Y.XmlElement | Y.XmlFragment, depth: number, visit: (el: Y.XmlElement, depth: number) => void) {
+export function containers(group: Y.XmlElement | Y.XmlFragment, depth: number, visit: (el: Y.XmlElement, depth: number) => void) {
   for (const child of group.toArray()) {
     if (!(child instanceof Y.XmlElement)) continue;
     if (child.nodeName === GROUP) {
@@ -49,7 +49,7 @@ function containers(group: Y.XmlElement | Y.XmlFragment, depth: number, visit: (
   }
 }
 
-function contentNode(container: Y.XmlElement): Y.XmlElement | null {
+export function contentNode(container: Y.XmlElement): Y.XmlElement | null {
   const first = container.get(0);
   return first instanceof Y.XmlElement ? first : null;
 }
@@ -66,8 +66,14 @@ export function readChecklist(fragment: Y.XmlFragment): ChecklistItem[] {
   return items;
 }
 
-/** Checks or unchecks one item. Returns the item as it is afterwards. */
-export function setChecklistItem(fragment: Y.XmlFragment, itemId: string, checked: boolean, origin: unknown): ChecklistItem {
+/** Checks or unchecks one item and/or changes its text. Returns the item as it is afterwards. */
+export function setChecklistItem(
+  fragment: Y.XmlFragment,
+  itemId: string,
+  checked: boolean | null,
+  origin: unknown,
+  newText: string | null = null,
+): ChecklistItem {
   let found: { content: Y.XmlElement; depth: number } | null = null;
   containers(fragment, 0, (container, depth) => {
     if (!found && container.getAttribute("id") === itemId) {
@@ -77,66 +83,29 @@ export function setChecklistItem(fragment: Y.XmlFragment, itemId: string, checke
   });
   if (!found) throw new ToolError(`No checklist item with id "${itemId}" on this page. Read the page again for current ids.`);
   const { content, depth } = found as { content: Y.XmlElement; depth: number };
-  if (isChecked(content.getAttribute("checked")) !== checked) {
-    // Attribute values are stored as written; BlockNote writes booleans.
-    fragment.doc!.transact(() => content.setAttribute("checked", checked as unknown as string), origin);
-  }
-  return { id: itemId, text: text(content).trim(), checked, depth };
-}
-
-function isEmptyParagraph(container: Y.XmlElement): boolean {
-  const content = contentNode(container);
-  return container.length === 1 && content?.nodeName === "paragraph" && text(content) === "";
+  fragment.doc!.transact(() => {
+    if (checked !== null && isChecked(content.getAttribute("checked")) !== checked) {
+      // Attribute values are stored as written; BlockNote writes booleans.
+      content.setAttribute("checked", checked as unknown as string);
+    }
+    if (newText !== null && newText !== text(content)) {
+      content.delete(0, content.length);
+      content.insert(0, [new Y.XmlText(newText)]);
+    }
+  }, origin);
+  return { id: itemId, text: text(content).trim(), checked: isChecked(content.getAttribute("checked")), depth };
 }
 
 /**
- * Adds unchecked items at the end of the page, or right after item `afterId`. A trailing
- * empty paragraph (BlockNote keeps one at the end) stays last. Returns the new items.
+ * Adds unchecked items at the end of the page, or right after block `afterId`. Returns the
+ * new items.
  */
 export function addChecklistItems(fragment: Y.XmlFragment, texts: readonly string[], afterId: string | null, origin: unknown): ChecklistItem[] {
   // Partial blocks: BlockNote fills in ids and default props, as for imported Markdown.
   const blocks = texts.map((t) => ({ type: "checkListItem", props: { checked: false }, content: t, children: [] })) as unknown as HeadlessBlock[];
-  const editor = headlessEditor();
-  // Built in a scratch doc first: BlockNote assigns ids and the exact node layout.
-  const scratch = new Y.Doc().getXmlFragment("content");
-  blocksToYXmlFragment(editor, blocks, scratch);
-  const scratchRoot = scratch.get(0);
-  if (!(scratchRoot instanceof Y.XmlElement)) throw new Error("Could not build checklist blocks");
-  const built = scratchRoot.toArray().filter((n): n is Y.XmlElement => n instanceof Y.XmlElement);
-  const ids = built.map((el) => el.getAttribute("id") as string);
-
-  const before = new Set(readChecklist(fragment).map((item) => item.id));
-  let filledEmptyPage = false;
-  fragment.doc!.transact(() => {
-    const root = fragment.get(0);
-    if (!(root instanceof Y.XmlElement) || root.nodeName !== GROUP) {
-      if (fragment.length > 0) throw new ToolError("This page's content has an unexpected layout; cannot add items.");
-      blocksToYXmlFragment(editor, blocks, fragment);
-      filledEmptyPage = true;
-      return;
-    }
-    let parent: Y.XmlElement = root;
-    let index = root.length;
-    if (afterId) {
-      let target: Y.XmlElement | null = null;
-      containers(fragment, 0, (container) => {
-        if (!target && container.getAttribute("id") === afterId) target = container;
-      });
-      if (!target) throw new ToolError(`No block with id "${afterId}" on this page.`);
-      const container = target as Y.XmlElement;
-      parent = container.parent as Y.XmlElement;
-      index = parent.toArray().indexOf(container) + 1;
-    } else {
-      const last = root.get(root.length - 1);
-      if (last instanceof Y.XmlElement && isEmptyParagraph(last)) index -= 1;
-    }
-    parent.insert(index, built.map((el) => el.clone()));
-  }, origin);
-
-  // Read back, so the ids returned are what the page now holds.
-  const after = readChecklist(fragment);
-  if (filledEmptyPage) return after.filter((item) => !before.has(item.id));
-  const current = new Map(after.map((item) => [item.id, item]));
+  const ids = fragment.doc!.transact(() => insertBlocks(fragment, blocks, { afterId }), origin);
+  // Read back, so the items returned are what the page now holds.
+  const current = new Map(readChecklist(fragment).map((item) => [item.id, item]));
   return ids.map((id) => current.get(id)).filter((item): item is ChecklistItem => item !== undefined);
 }
 
@@ -150,7 +119,6 @@ export function deleteChecklistItem(fragment: Y.XmlFragment, itemId: string, ori
   const { container, depth } = found as { container: Y.XmlElement; depth: number };
   const content = contentNode(container)!;
   const item = { id: itemId, text: text(content).trim(), checked: isChecked(content.getAttribute("checked")), depth };
-  const parent = container.parent as Y.XmlElement;
-  fragment.doc!.transact(() => parent.delete(parent.toArray().indexOf(container), 1), origin);
+  fragment.doc!.transact(() => removeContainers([container]), origin);
   return item;
 }

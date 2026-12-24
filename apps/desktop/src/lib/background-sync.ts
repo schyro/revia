@@ -5,7 +5,7 @@ import { acquireDoc, isOpen, syncTarget, waitForSync } from "./docs";
 const CONCURRENCY = 3;
 const SYNC_TIMEOUT_MS = 20_000;
 
-type Restartable = { restart(pages: PageMeta[]): void };
+type Restartable = { restart(pages: PageMeta[]): void; isSynced(name: string): boolean };
 
 /** The running instance of the active teamspace, so other code can ask it to resync. */
 let active: Restartable | null = null;
@@ -13,6 +13,11 @@ let active: Restartable | null = null;
 /** Re-uploads every doc of the active teamspace, e.g. after a restore from backup. No-op without a running instance. */
 export function restartBackgroundSync(pages: PageMeta[]) {
   active?.restart(pages);
+}
+
+/** Whether the local copy of a closed doc is known to hold everything its page's `updatedAt` announces. */
+export function isSyncedLocally(name: string): boolean {
+  return active?.isSynced(name) ?? false;
 }
 
 /**
@@ -84,6 +89,9 @@ export function createBackgroundSync() {
     restart(pages: PageMeta[]) {
       done.clear();
       this.schedule(pages);
+    },
+    isSynced(name: string) {
+      return done.has(name) && (syncedAt.get(name) ?? 0) >= (latest.get(name) ?? 0);
     },
     stop() {
       stopped = true;

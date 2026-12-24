@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { version } from "../../../src-tauri/tauri.conf.json";
-import { handleMessage, type ServerInfo } from "./protocol";
+import { failureAnswer, handleMessage, type ServerInfo } from "./protocol";
 import { mcpTools } from "./tools";
 
 const info: ServerInfo = {
@@ -9,7 +9,11 @@ const info: ServerInfo = {
   version,
   instructions:
     "Revia is a notes app with nested pages and databases (boards and tables). Tools act on the teamspace open in the app. " +
-    "Tasks are database rows (with properties such as Status) and checklist items inside pages.",
+    "Tasks are database rows (with properties such as Status) and checklist items inside pages. " +
+    "Find things with search_pages, list_pages or list_databases; read with get_page and query_rows. " +
+    "A row is also a page: its text is read and edited with the page tools. " +
+    "Add text with insert_content, fix a passage with replace_text, and rewrite blocks with get_page (includeBlocks) and replace_blocks. " +
+    "Use create_rows and update_rows for several rows at once. Give the user the url of what you made.",
 };
 
 /**
@@ -25,7 +29,7 @@ export function installMcpServer(): void {
       body = await handleMessage(payload.body, mcpTools({ allowWrites, allowRemoval }), info);
     } catch (error) {
       console.error("MCP request failed", error);
-      body = JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error" } });
+      body = failureAnswer(payload.body, `Revia could not handle the request: ${String(error)}`);
     }
     await invoke("mcp_respond", { id: payload.id, body });
   })
