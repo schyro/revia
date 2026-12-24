@@ -3318,7 +3318,7 @@ dependencies = [
 
 [[package]]
 name = "revia"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "keyring",
  "log",

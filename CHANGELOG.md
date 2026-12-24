@@ -1,3 +1,21 @@
+# Revia v0.15.3
+
+## Changes
+
+- AI agents connected over MCP can do much more: edit the text of existing pages, add images, add or change many cards at once, move and reorder pages and cards, filter and sort by date and other values, and create databases, properties and views.
+- Tags that do not exist yet are created when an agent uses them.
+- Agents get a clickable link for the pages and cards they read or create.
+
+## Fixes
+
+- Agents that connect through the Revia command no longer fail when Revia is closed: their first tool call starts it in the tray.
+- Long pages with non-English letters no longer break the connection to an agent.
+- Tool calls made while Revia is starting wait for your notes to load.
+
+## Notes
+
+- Reconnect agents that are already running after the update, so they see the new tools.
+
 # Revia v0.15.2
 
 ## Fixes
