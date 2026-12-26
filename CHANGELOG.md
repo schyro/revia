@@ -1,3 +1,19 @@
+# Revia v0.15.4
+
+## Changes
+
+- AI agents connected over MCP can see the images on a page, card or whiteboard, such as a screenshot in a task.
+
+## Fixes
+
+- "Could not save your latest changes on this device" no longer keeps coming back until a restart after a brief connection problem inside the app.
+- Exports and images added by an agent no longer fail or get damaged after the same problem.
+- Agents get pages in the same order as the sidebar.
+
+## Notes
+
+- Reconnect agents that are already running after the update, so they see the new tool.
+
 # Revia v0.15.3
 
 ## Changes
