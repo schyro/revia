@@ -11,6 +11,7 @@ import {
   readPages,
   restoreFromArchive,
   restoreFromTrash,
+  sortByRank,
   trashPage,
   trashedTreeIds,
   updatePage,
@@ -39,6 +40,7 @@ import {
   schema,
   SET,
   str,
+  treeOrder,
   urlOf,
   urlPattern,
   visible,
@@ -118,7 +120,7 @@ function readTools(): Tool[] {
       name: "list_pages",
       description:
         "Lists pages, folders and databases in the teamspace (not database rows; use query_rows for those). " +
-        "Each entry has id, title, kind, parentId and path. Optionally only the children of one page.",
+        "In sidebar order, each page followed by the pages inside it. Each entry has id, title, kind, parentId and path. Optionally only the children of one page.",
       inputSchema: schema({
         parentId: { type: "string", description: "Only list direct children of this page or folder." },
         includeArchived: { type: "boolean", description: "Include archived pages. Default false." },
@@ -131,7 +133,7 @@ function readTools(): Tool[] {
           return { trash: all.filter(isTrashed).map((page) => ({ ...pageSummary(all, page), deletedAt: new Date(page.deletedAt!).toISOString() })) };
         }
         const parentId = optStr(args, "parentId");
-        const list = visible(all, optBool(args, "includeArchived") ?? false).filter(
+        const list = treeOrder(visible(all, optBool(args, "includeArchived") ?? false)).filter(
           (page) => !page.meeting && !isRow(all, page) && (parentId === null || page.parentId === parentId),
         );
         return { pages: list.map((page) => pageSummary(all, page)), ...urlPattern() };
@@ -170,7 +172,7 @@ function readTools(): Tool[] {
         const all = await pages();
         const page = requirePage(all, str(args, "pageId"));
         if (page.kind === "database") throw new ToolError(`"${page.title}" is a database. Use get_database and query_rows.`);
-        const children = visible(all, false)
+        const children = sortByRank(visible(all, false))
           .filter((p) => p.parentId === page.id && !p.meeting)
           .map((p) => pageSummary(all, p));
         const [row, content] = await Promise.all([readRow(all, page), readContent(all, page, optBool(args, "includeBlocks") ?? false)]);

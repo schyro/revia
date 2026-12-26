@@ -5,6 +5,7 @@ import {
   inactiveTreeIds,
   readPages,
   readProperties,
+  sortByRank,
   type PageMeta,
   type PropertyDefinition,
 } from "@revia/core";
@@ -93,6 +94,30 @@ export async function pages(): Promise<PageMeta[]> {
 export function visible(all: PageMeta[], includeArchived: boolean): PageMeta[] {
   const hidden = includeArchived ? hiddenTreeIds(all) : new Set([...hiddenTreeIds(all), ...inactiveTreeIds(all)]);
   return all.filter((page) => !hidden.has(page.id));
+}
+
+/**
+ * Pages in sidebar order: siblings by rank, each followed by the pages inside it. A page
+ * whose parent is not in the list counts as a top-level one.
+ */
+export function treeOrder(list: PageMeta[]): PageMeta[] {
+  const ids = new Set(list.map((page) => page.id));
+  const children = new Map<string | null, PageMeta[]>();
+  for (const page of sortByRank(list)) {
+    const parentId = page.parentId !== null && ids.has(page.parentId) ? page.parentId : null;
+    const siblings = children.get(parentId);
+    if (siblings) siblings.push(page);
+    else children.set(parentId, [page]);
+  }
+  const result: PageMeta[] = [];
+  const visit = (parentId: string | null) => {
+    for (const page of children.get(parentId) ?? []) {
+      result.push(page);
+      visit(page.id);
+    }
+  };
+  visit(null);
+  return result;
 }
 
 export function requirePage(all: PageMeta[], id: string): PageMeta {

@@ -147,6 +147,23 @@ describe("MCP tools", () => {
     expect((await raw("insert_content", { pageId: folder.id, markdown: "x" })).text).toMatch(/is a folder/);
   });
 
+  test("lists pages in sidebar order, also after a move", async () => {
+    const folder = await call("create_page", { title: "Ordered", folder: true });
+    const [a, b, c] = [
+      await call("create_page", { title: "A", parentId: folder.id }),
+      await call("create_page", { title: "B", parentId: folder.id }),
+      await call("create_page", { title: "C", parentId: folder.id }),
+    ];
+    const inner = await call("create_page", { title: "Inner", parentId: a.id });
+    await call("move_page", { pageId: c.id, beforeId: a.id });
+    const ids = (list: { id: string }[]) => list.map((page) => page.id);
+    expect(ids((await call("list_pages", { parentId: folder.id })).pages)).toEqual([c.id, a.id, b.id]);
+    expect(ids((await call("get_page", { pageId: folder.id })).children)).toEqual([c.id, a.id, b.id]);
+    const all = ids((await call("list_pages")).pages);
+    const at = all.indexOf(folder.id);
+    expect(all.slice(at, at + 5)).toEqual([folder.id, c.id, a.id, inner.id, b.id]);
+  });
+
   test("trash and restore", async () => {
     const page = await call("create_page", { title: "Old" });
     await call("move_to_trash", { pageId: page.id });
