@@ -18,6 +18,16 @@ export type ToolAnnotations = {
   openWorldHint?: boolean;
 };
 
+/** A tool result that is an image: agents get it as image content next to `info` as text. */
+export class ToolImage {
+  constructor(
+    /** Base64, without a `data:` prefix. */
+    readonly data: string,
+    readonly mimeType: string,
+    readonly info: Record<string, unknown>,
+  ) {}
+}
+
 export type Tool = {
   name: string;
   description: string;
@@ -25,7 +35,7 @@ export type Tool = {
   annotations: ToolAnnotations;
   /** Set when the settings turn this tool off: it is not listed, and calling it answers this. */
   disabled?: string;
-  /** Gets arguments that fit `inputSchema`. Returns the result as JSON-serializable data. Throw `ToolError` for a failure the agent should see. */
+  /** Gets arguments that fit `inputSchema`. Returns the result as JSON-serializable data, or a `ToolImage`. Throw `ToolError` for a failure the agent should see. */
   run: (args: Record<string, unknown>) => Promise<unknown>;
 };
 
@@ -61,7 +71,9 @@ async function callTool(tools: readonly Tool[], params: unknown) {
   try {
     if (tool.disabled) throw new ToolError(tool.disabled);
     const value = await tool.run(checkArgs(tool.name, tool.inputSchema, args));
-    return { content: [{ type: "text", text: JSON.stringify(value) }], isError: false };
+    const text = { type: "text", text: JSON.stringify(value instanceof ToolImage ? value.info : value) };
+    const image = value instanceof ToolImage ? [{ type: "image", data: value.data, mimeType: value.mimeType }] : [];
+    return { content: [text, ...image], isError: false };
   } catch (e) {
     // Agents read tool results; many clients show a protocol error as a broken server.
     if (e instanceof ToolError) return toolFailure(e.message);

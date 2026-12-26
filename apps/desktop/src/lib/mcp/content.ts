@@ -12,7 +12,7 @@ import { ToolError } from "./args";
 import { CONTAINER, containers, contentNode, GROUP, text } from "./checklist";
 
 /** Images stored by Revia; Markdown shows and accepts them as they are. */
-const STORED_IMAGE = /^revia-(?:asset:[0-9a-f]{64}|local-image:[0-9a-f-]{36})$/i;
+export const STORED_IMAGE = /^revia-(?:asset:[0-9a-f]{64}|local-image:[0-9a-f-]{36})$/i;
 
 export type BlockEntry = { id: string; type: string; depth: number; markdown: string };
 

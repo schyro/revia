@@ -27,6 +27,7 @@ import {
   type MarkdownLinks,
 } from "./content";
 import { ADD, MCP_ORIGIN, optBool, optStr, pages, people, REMOVE, requireContentPage, schema, SET, str, urlOf, withDoc, type Args } from "./context";
+import { whiteboardImages } from "./images";
 import type { Tool } from "./protocol";
 
 const MAX_MARKDOWN = 200_000;
@@ -85,7 +86,8 @@ export async function readContent(all: PageMeta[], page: PageMeta, includeBlocks
   return withDoc(docName.page(page.id), "read", (doc) => {
     if (page.whiteboard) {
       const texts = readElements(doc).filter((el) => el.text.trim());
-      return { texts: texts.map((el) => ({ type: el.type, text: el.text })) };
+      const images = whiteboardImages(doc);
+      return { texts: texts.map((el) => ({ type: el.type, text: el.text })), ...(images.length ? { images } : {}) };
     }
     const fragment = doc.getXmlFragment("content");
     const ctx = serializer(all);

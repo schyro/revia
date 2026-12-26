@@ -15,7 +15,7 @@ function openImageStore(): Promise<IDBDatabase> {
   });
 }
 
-function imageDataUrl(file: Blob): Promise<string> {
+export function imageDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);

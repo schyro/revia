@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { failureAnswer, handleMessage, PROTOCOL_VERSIONS, ToolError, type Tool } from "./protocol";
+import { failureAnswer, handleMessage, PROTOCOL_VERSIONS, ToolError, ToolImage, type Tool } from "./protocol";
 
 const info = { name: "revia", version: "1.0.0" };
 const tools: Tool[] = [
@@ -11,6 +11,7 @@ const tools: Tool[] = [
     run: async (args) => {
       if (args.text === "fail") throw new ToolError("Asked to fail.");
       if (args.text === "crash") throw new Error("boom");
+      if (args.text === "image") return new ToolImage("AAEC", "image/png", { id: 1 });
       return { text: args.text };
     },
   },
@@ -40,6 +41,14 @@ describe("MCP protocol", () => {
     expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual(["echo"]);
     const result = await call({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "echo", arguments: { text: "hi" } } });
     expect(result.result).toEqual({ content: [{ type: "text", text: '{"text":"hi"}' }], isError: false });
+  });
+
+  test("an image result carries its bytes next to the text", async () => {
+    const shown = await call({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "echo", arguments: { text: "image" } } });
+    expect(shown.result).toEqual({
+      content: [{ type: "text", text: '{"id":1}' }, { type: "image", data: "AAEC", mimeType: "image/png" }],
+      isError: false,
+    });
   });
 
   test("failures inside a tool are results, bad requests protocol errors", async () => {

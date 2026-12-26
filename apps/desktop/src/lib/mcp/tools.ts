@@ -46,6 +46,7 @@ import {
   visible,
 } from "./context";
 import { databaseReadTools, databaseWriteTools, placeRow, readRow } from "./database-tools";
+import { readPageImage } from "./images";
 import type { Tool } from "./protocol";
 
 const LOCAL_NAME = "Local notes (this device only)";
@@ -162,7 +163,8 @@ function readTools(): Tool[] {
       name: "get_page",
       description:
         "Reads a page or database row as Markdown, with its checklist items and their ids, its child pages, and for a row its property values. " +
-        "Set includeBlocks to also get every block with its id, for editing with replace_blocks or insert_content.",
+        "Set includeBlocks to also get every block with its id, for editing with replace_blocks or insert_content. " +
+        "Images show as references such as revia-asset:...; see one with get_image.",
       inputSchema: schema(
         { pageId: { type: "string" }, includeBlocks: { type: "boolean", description: "Default false." } },
         ["pageId"],
@@ -184,6 +186,19 @@ function readTools(): Tool[] {
           children,
         };
       },
+    },
+    {
+      name: "get_image",
+      description: "Shows an image that is on a page, row or whiteboard, such as a screenshot in a task. Large images are scaled down.",
+      inputSchema: schema(
+        {
+          pageId: { type: "string" },
+          image: { type: "string", description: "The reference get_page shows: revia-asset:... or revia-local-image:..." },
+        },
+        ["pageId", "image"],
+      ),
+      annotations: { title: "View image", ...READ },
+      run: async (args) => readPageImage(requirePage(await pages(), str(args, "pageId")), str(args, "image")),
     },
     ...databaseReadTools(),
   ];

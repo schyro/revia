@@ -3,14 +3,27 @@ import { beforeAll, describe, expect, test, vi } from "vitest";
 import { isLocalWorkspace, openWorkspace } from "../workspace";
 import { handleMessage } from "./protocol";
 import { mcpTools } from "./tools";
+import { readLocalImage } from "../local-images";
 
 vi.mock("../../router", () => ({ router: { navigate: vi.fn() } }));
+// Stands in for the file on disk and for IndexedDB, which jsdom lacks.
+const PNG = [137, 80, 78, 71, 255];
+const LOCAL_IMAGE = "revia-local-image:00000000-0000-4000-8000-000000000001";
+vi.mock("@tauri-apps/api/core", async (original) => ({ ...(await original<object>()), invoke: vi.fn(async () => PNG) }));
+vi.mock("../local-images", async (original) => {
+  let stored: Blob | undefined;
+  return {
+    ...(await original<object>()),
+    saveLocalImage: async (file: Blob) => ((stored = file), LOCAL_IMAGE),
+    readLocalImage: vi.fn(async () => stored),
+  };
+});
 
 /** Calls a tool the way an agent does, over the protocol, in the in-memory local workspace. */
 async function raw(name: string, args: object, tools = mcpTools({ allowWrites: true, allowRemoval: true })) {
   const message = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } };
   const { result } = JSON.parse(await handleMessage(JSON.stringify(message), tools, { name: "revia", version: "0" }));
-  return { failed: result.isError as boolean, text: result.content[0].text as string };
+  return { failed: result.isError as boolean, text: result.content[0].text as string, image: result.content[1] };
 }
 async function call(name: string, args: object = {}) {
   const { failed, text } = await raw(name, args);
@@ -162,6 +175,19 @@ describe("MCP tools", () => {
     const all = ids((await call("list_pages")).pages);
     const at = all.indexOf(folder.id);
     expect(all.slice(at, at + 5)).toEqual([folder.id, c.id, a.id, inner.id, b.id]);
+  });
+
+  test("shows the images on a page, and only those", async () => {
+    const page = await call("create_page", { title: "Bug" });
+    await call("add_image", { pageId: page.id, path: "C:\\shots\\bug.png" });
+    expect((await call("get_page", { pageId: page.id })).markdown).toContain(LOCAL_IMAGE);
+    const shown = await raw("get_image", { pageId: page.id, image: LOCAL_IMAGE });
+    expect(shown).toMatchObject({ failed: false, image: { type: "image", mimeType: "image/png", data: btoa(String.fromCharCode(...PNG)) } });
+
+    const other = await call("create_page", { title: "Other" });
+    expect(await raw("get_image", { pageId: other.id, image: LOCAL_IMAGE })).toMatchObject({ failed: true, text: expect.stringMatching(/not on this page/) });
+    vi.mocked(readLocalImage).mockResolvedValueOnce(undefined);
+    expect(await raw("get_image", { pageId: page.id, image: LOCAL_IMAGE })).toMatchObject({ failed: true, text: expect.stringMatching(/not on this device/) });
   });
 
   test("trash and restore", async () => {
