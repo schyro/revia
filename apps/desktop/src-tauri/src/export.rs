@@ -1,5 +1,7 @@
-use tauri::ipc::{InvokeBody, Request};
+use tauri::ipc::Request;
 use tauri_plugin_dialog::DialogExt;
+
+use crate::raw_body::raw_body;
 
 fn header<'a>(request: &'a Request<'_>, name: &str) -> Result<&'a str, String> {
     request
@@ -16,10 +18,7 @@ fn header<'a>(request: &'a Request<'_>, name: &str) -> Result<&'a str, String> {
 /// when cancelled.
 #[tauri::command]
 pub async fn save_file(app: tauri::AppHandle, request: Request<'_>) -> Result<bool, String> {
-    let bytes = match request.body() {
-        InvokeBody::Raw(bytes) => bytes,
-        InvokeBody::Json(_) => return Err("expected a raw binary body".into()),
-    };
+    let bytes = raw_body(request.body())?;
     let file_name = percent_decode(header(&request, "x-file-name")?);
     let filter_name = percent_decode(header(&request, "x-filter-name")?);
     let filter_ext = header(&request, "x-filter-ext")?.to_string();

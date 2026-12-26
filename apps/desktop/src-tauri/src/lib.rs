@@ -3,6 +3,7 @@ mod github;
 mod invite;
 mod logging;
 mod mcp;
+mod raw_body;
 mod search;
 mod snap;
 mod store;

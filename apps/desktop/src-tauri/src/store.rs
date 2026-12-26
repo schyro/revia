@@ -1,11 +1,13 @@
 //! Local SQLite persistence for Yjs document updates.
 
+use std::borrow::Cow;
 use std::sync::Mutex;
 
+use crate::raw_body::raw_body;
 use rusqlite::{Connection, params};
 use tauri::{
     Manager,
-    ipc::{InvokeBody, Request, Response},
+    ipc::{Request, Response},
 };
 
 const SCHEMA: &str = "
@@ -78,18 +80,15 @@ pub fn frame(blobs: &[Vec<u8>]) -> Vec<u8> {
     out
 }
 
-/// Extracts the doc name (header `x-doc`) and the raw body of a request.
-fn doc_and_body<'a>(request: &'a Request<'_>) -> Result<(&'a str, &'a [u8]), String> {
+/// Extracts the doc name (header `x-doc`) and the binary body of a request.
+fn doc_and_body<'a>(request: &'a Request<'_>) -> Result<(&'a str, Cow<'a, [u8]>), String> {
     let doc = request
         .headers()
         .get("x-doc")
         .ok_or("missing x-doc header")?
         .to_str()
         .map_err(|e| e.to_string())?;
-    match request.body() {
-        InvokeBody::Raw(bytes) => Ok((doc, bytes)),
-        InvokeBody::Json(_) => Err("expected a raw binary body".into()),
-    }
+    Ok((doc, raw_body(request.body())?))
 }
 
 #[tauri::command]
@@ -103,7 +102,7 @@ pub fn store_load(state: tauri::State<'_, Mutex<Connection>>, doc: String) -> Re
 pub fn store_append(state: tauri::State<'_, Mutex<Connection>>, request: Request<'_>) -> Result<usize, String> {
     let (doc, data) = doc_and_body(&request)?;
     let conn = state.lock().map_err(|e| e.to_string())?;
-    append_update(&conn, doc, data).map_err(|e| e.to_string())?;
+    append_update(&conn, doc, &data).map_err(|e| e.to_string())?;
     count_updates(&conn, doc).map_err(|e| e.to_string())
 }
 
@@ -111,7 +110,7 @@ pub fn store_append(state: tauri::State<'_, Mutex<Connection>>, request: Request
 pub fn store_replace(state: tauri::State<'_, Mutex<Connection>>, request: Request<'_>) -> Result<(), String> {
     let (doc, data) = doc_and_body(&request)?;
     let mut conn = state.lock().map_err(|e| e.to_string())?;
-    replace_updates(&mut conn, doc, data).map_err(|e| e.to_string())
+    replace_updates(&mut conn, doc, &data).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

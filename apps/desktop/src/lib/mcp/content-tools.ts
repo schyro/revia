@@ -139,9 +139,10 @@ async function storeImage(path: string): Promise<{ url: string; name: string }> 
   if (!type) throw new ToolError(`"${name}" is not a supported image. Use PNG, JPEG, GIF, WebP, AVIF or BMP.`);
   const target = syncTarget();
   if (!target && !isLocalWorkspace()) throw new ToolError("Images need a signed-in teamspace. Ask the user to sign in to Revia.");
-  let bytes: ArrayBuffer;
+  let bytes: Uint8Array<ArrayBuffer>;
   try {
-    bytes = await invoke<ArrayBuffer>("mcp_read_image", { path });
+    // Tauri's postMessage fallback answers with a plain number array, which File would store as text.
+    bytes = new Uint8Array(await invoke<ArrayBuffer>("mcp_read_image", { path }));
   } catch (error) {
     throw new ToolError(String(error));
   }
