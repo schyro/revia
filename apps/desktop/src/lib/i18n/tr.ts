@@ -331,6 +331,9 @@ export const tr = {
   "dates.weekdayShort.wednesday": "Çar",
   "dates.yesterday": "Dün",
 
+  "editor.agentEdit.kept": "Geri alındı. O zamandan beri değiştirdiğiniz bloklar korundu.",
+  "editor.agentEdit.message": "Bu sayfayı bir yapay zeka aracısı düzenledi.",
+  "editor.agentEdit.undo": "Son düzenlemeyi geri al",
   "editor.format.bold": "Kalın",
   "editor.format.bulletedList": "Madde işaretli liste",
   "editor.format.checklist": "Kontrol listesi",

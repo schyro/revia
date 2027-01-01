@@ -9,12 +9,14 @@ import { isLocalWorkspace, workspaceProvider } from "../workspace";
 import { ToolError } from "./args";
 import { STORED_IMAGE, storedImages } from "./content";
 import { withDoc } from "./context";
-import { ToolImage } from "./protocol";
+import { ToolImages } from "./protocol";
 
 /** Formats AI models read. Others (AVIF, BMP) are converted. */
 const READABLE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 /** The relay's own limit; base64 makes it a third larger. Bigger device images are scaled down. */
 const MAX_BYTES = 2_000_000;
+/** All images of one answer together. */
+const MAX_TOTAL_BYTES = 8_000_000;
 /** Below the 90 seconds Rust waits for an answer. */
 const READ_TIMEOUT_MS = 30_000;
 
@@ -61,16 +63,47 @@ async function readStored(reference: string): Promise<Blob> {
   );
 }
 
-/** Reads one image of a page. Only references that are on that page work. */
-export async function readPageImage(page: PageMeta, reference: string): Promise<ToolImage> {
+/**
+ * Reads images of a page. Only references that are on that page work. One that fails does not
+ * hold back the others; it fails the call only when there is nothing else to show.
+ */
+export async function readPageImages(page: PageMeta, references: readonly string[]): Promise<ToolImages> {
   if (page.folder || page.kind === "database") throw new ToolError(`"${page.title || page.id}" has no images of its own.`);
-  const images = await withDoc(docName.page(page.id), "read", (doc) =>
+  const onPage = await withDoc(docName.page(page.id), "read", (doc) =>
     page.whiteboard ? whiteboardImages(doc) : [...storedImages(doc.getXmlFragment("content"))],
   );
-  if (!images.includes(reference)) {
-    throw new ToolError(`That image is not on this page. ${images.length ? `Images on it: ${images.join(", ")}.` : "The page has no stored images."}`);
+  const read = await Promise.allSettled(
+    references.map(async (reference) => {
+      if (!onPage.includes(reference)) {
+        throw new ToolError(`That image is not on this page. ${onPage.length ? `Images on it: ${onPage.join(", ")}.` : "The page has no stored images."}`);
+      }
+      return forAgent(await readStored(reference));
+    }),
+  );
+  const shown: { reference: string; blob: Blob }[] = [];
+  const notShown: { image: string; reason: string }[] = [];
+  let total = 0;
+  read.forEach((result, index) => {
+    const reference = references[index]!;
+    if (result.status === "rejected") {
+      const { reason } = result as { reason: unknown };
+      notShown.push({ image: reference, reason: reason instanceof Error ? reason.message : String(reason) });
+    } else if (total + result.value.size > MAX_TOTAL_BYTES) {
+      notShown.push({ image: reference, reason: "It did not fit in this answer. Ask for it in another call." });
+    } else {
+      total += result.value.size;
+      shown.push({ reference, blob: result.value });
+    }
+  });
+  if (shown.length === 0) {
+    throw new ToolError(notShown.length === 1 ? notShown[0]!.reason : notShown.map(({ image, reason }) => `${image}: ${reason}`).join("\n"));
   }
-  const blob = await forAgent(await readStored(reference));
-  const url = await imageDataUrl(blob);
-  return new ToolImage(url.slice(url.indexOf(",") + 1), blob.type, { pageId: page.id, image: reference });
+  const images = await Promise.all(
+    shown.map(async ({ blob }) => {
+      const url = await imageDataUrl(blob);
+      return { data: url.slice(url.indexOf(",") + 1), mimeType: blob.type };
+    }),
+  );
+  // The references in the order of the images that follow.
+  return new ToolImages(images, { pageId: page.id, images: shown.map(({ reference }) => reference), ...(notShown.length ? { notShown } : {}) });
 }

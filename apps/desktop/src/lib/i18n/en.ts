@@ -329,6 +329,9 @@ export const en = {
   "dates.weekdayShort.wednesday": "We",
   "dates.yesterday": "Yesterday",
 
+  "editor.agentEdit.kept": "Undone. Blocks you have changed since were kept.",
+  "editor.agentEdit.message": "An AI agent edited this page.",
+  "editor.agentEdit.undo": "Undo last edit",
   "editor.format.bold": "Bold",
   "editor.format.bulletedList": "Bulleted list",
   "editor.format.checklist": "Checklist",

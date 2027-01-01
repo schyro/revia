@@ -108,10 +108,10 @@ Revia can run a local [MCP](https://modelcontextprotocol.io) server, so AI agent
 What agents can do:
 
 - **Read** (always): list, search and read pages as Markdown, describe databases, and query rows by property, date range or saved view, sorted and in pages. They can also switch the app to another teamspace.
-- **Allow changes** (on by default): create pages, folders, databases, properties and views; add, find and replace text or rewrite single blocks; create and update up to 100 rows at once; check and edit checklist items; move and reorder pages and rows; add images from this computer. New tags are created as needed.
+- **Allow changes** (on by default): create pages, folders, databases, properties and views; add, find and replace text, rewrite or move blocks, or make many edits of a page in one step; create and update up to 100 rows at once; check and edit checklist items; move and reorder pages and rows; add images from this computer. New tags are created as needed.
 - **Allow archiving and Trash** (off by default): archive, move to the Trash, restore, and delete blocks inside a page. Pages are never deleted permanently.
 
-Batches are checked before anything is written, and an edit can be refused if the page changed since the agent read it. Changes are recorded as yours. The server only listens on this computer and refuses requests from web pages.
+Batches are checked before anything is written, and an edit can be refused if the page changed since the agent read it. Changes are recorded as yours. A page an agent edited shows a notice with an undo button, and agents can undo their own edits too; what you changed in the meantime stays. This works for the pages edited last, until Revia closes. The server only listens on this computer and refuses requests from web pages.
 
 ## Teamspace images and storage
 

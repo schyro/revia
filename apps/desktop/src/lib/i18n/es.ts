@@ -339,6 +339,9 @@ export const es = {
   "dates.weekdayShort.wednesday": "Mi",
   "dates.yesterday": "Ayer",
 
+  "editor.agentEdit.kept": "Deshecho. Se conservaron los bloques que cambiaste desde entonces.",
+  "editor.agentEdit.message": "Un agente de IA editó esta página.",
+  "editor.agentEdit.undo": "Deshacer la última edición",
   "editor.format.bold": "Negrita",
   "editor.format.bulletedList": "Lista con viñetas",
   "editor.format.checklist": "Lista de tareas",

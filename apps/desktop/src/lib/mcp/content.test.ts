@@ -9,6 +9,7 @@ import {
   deleteBlocks,
   insertBlocks,
   markdownBlocks,
+  moveBlocks,
   readBlocks,
   readMarkdown,
   replaceBlocks,
@@ -95,6 +96,24 @@ describe("MCP content", () => {
     expect(fragment.toString().match(/<blockgroup/gi)).toHaveLength(1);
     deleteBlocks(fragment, [idOf(fragment, "one")]);
     expect(yXmlFragmentToBlocks(headlessEditor(), fragment)).toMatchObject([{ type: "paragraph" }]);
+  });
+
+  test("moves blocks with what is nested in them, their ids and their settings", () => {
+    const url = `revia-asset:${"b".repeat(64)}`;
+    const fragment = page("intro\n\n- one\n  - nested\n- two\n");
+    insertBlocks(fragment, [{ type: "image", props: { url, name: "shot.png", previewWidth: 321 } } as unknown as HeadlessBlock], {});
+    const image = idOf(fragment, "shot.png");
+    const [one, nested, two, intro] = ["one", "nested", "two", "intro"].map((text) => idOf(fragment, text));
+    expect(moveBlocks(fragment, [image], { beforeId: intro })).toEqual([image]);
+    expect(yXmlFragmentToBlocks(headlessEditor(), fragment)[0]).toMatchObject({ id: image, props: { url, previewWidth: 321 } });
+    // The nested one goes along, also when it is listed.
+    expect(moveBlocks(fragment, [nested!, one!], { afterId: two })).toEqual([one]);
+    expect(readBlocks(fragment, ctx).map((b) => [b.id, b.depth])).toEqual([[image, 0], [intro, 0], [two, 0], [one, 0], [nested, 1]]);
+    expect(() => moveBlocks(fragment, [one!], { afterId: nested })).toThrow(/into themselves/);
+    expect(() => moveBlocks(fragment, [one!], { afterId: one })).toThrow(/into themselves/);
+    moveBlocks(fragment, [nested!], { atStart: true });
+    expect(readBlocks(fragment, ctx).map((b) => [b.id, b.depth])).toEqual([[nested, 0], [image, 0], [intro, 0], [two, 0], [one, 0]]);
+    expect(fragment.toString().match(/<blockgroup/gi)).toHaveLength(1);
   });
 
   test("page links and logins survive reading and writing as mentions", () => {

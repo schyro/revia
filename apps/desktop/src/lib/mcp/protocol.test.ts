@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { failureAnswer, handleMessage, PROTOCOL_VERSIONS, ToolError, ToolImage, type Tool } from "./protocol";
+import { failureAnswer, handleMessage, PROTOCOL_VERSIONS, ToolError, ToolImages, type Tool } from "./protocol";
 
 const info = { name: "revia", version: "1.0.0" };
 const tools: Tool[] = [
@@ -11,7 +11,7 @@ const tools: Tool[] = [
     run: async (args) => {
       if (args.text === "fail") throw new ToolError("Asked to fail.");
       if (args.text === "crash") throw new Error("boom");
-      if (args.text === "image") return new ToolImage("AAEC", "image/png", { id: 1 });
+      if (args.text === "image") return new ToolImages([{ data: "AAEC", mimeType: "image/png" }], { id: 1 });
       return { text: args.text };
     },
   },

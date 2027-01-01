@@ -187,22 +187,27 @@ export type InsertPlace = { afterId?: string | null; beforeId?: string | null; a
  */
 export function insertBlocks(fragment: Y.XmlFragment, blocks: readonly HeadlessBlock[], place: InsertPlace): string[] {
   const built = build(blocks);
+  insertNodes(fragment, built.map((el) => el.clone()), place);
+  return built.map((el) => el.getAttribute("id") as string);
+}
+
+/** Puts block nodes that are not in a doc yet where `place` says. */
+function insertNodes(fragment: Y.XmlFragment, nodes: Y.XmlElement[], place: InsertPlace): void {
   const root = fragment.get(0);
   if (!(root instanceof Y.XmlElement) || root.nodeName !== GROUP) {
     if (fragment.length > 0) throw new ToolError("This page's content has an unexpected layout; cannot edit it.");
     if (place.afterId || place.beforeId) findContainers(fragment, [(place.afterId ?? place.beforeId)!]);
     const group = new Y.XmlElement(GROUP);
     fragment.insert(0, [group]);
-    group.insert(0, built.map((el) => el.clone()));
+    group.insert(0, nodes);
   } else if (place.afterId || place.beforeId) {
     const [target] = findContainers(fragment, [(place.afterId ?? place.beforeId)!]);
-    parentOf(target!).insert(indexIn(target!) + (place.afterId ? 1 : 0), built.map((el) => el.clone()));
+    parentOf(target!).insert(indexIn(target!) + (place.afterId ? 1 : 0), nodes);
   } else {
     const last = root.get(root.length - 1);
     const end = last instanceof Y.XmlElement && isEmptyParagraph(last) ? root.length - 1 : root.length;
-    root.insert(place.atStart ? 0 : end, built.map((el) => el.clone()));
+    root.insert(place.atStart ? 0 : end, nodes);
   }
-  return built.map((el) => el.getAttribute("id") as string);
 }
 
 /**
@@ -240,6 +245,64 @@ export function replaceBlocks(fragment: Y.XmlFragment, ids: readonly string[], b
   if (nested && !built.some(nestedOf)) last.insert(last.length, [nested]);
   removeContainers(targets);
   return built.map((el) => el.getAttribute("id") as string);
+}
+
+/**
+ * Moves blocks, with everything nested in them, next to a block or to the start or end of the
+ * page. They keep their order on the page, their ids and their settings, such as an image's
+ * width. Returns the ids of the moved top blocks.
+ */
+export function moveBlocks(fragment: Y.XmlFragment, ids: readonly string[], place: InsertPlace): string[] {
+  const listed = new Set(findContainers(fragment, ids));
+  const inListed = (container: Y.XmlElement) => {
+    for (let node = container.parent; node instanceof Y.XmlElement; node = node.parent) if (listed.has(node)) return true;
+    return false;
+  };
+  // A block nested in another listed one goes along with it.
+  const targets = [...listed].filter((container) => !inListed(container));
+  const anchorId = place.afterId ?? place.beforeId;
+  if (anchorId) {
+    const [anchor] = findContainers(fragment, [anchorId]);
+    if (listed.has(anchor!) || inListed(anchor!)) throw new ToolError("Blocks cannot be moved next to or into themselves.");
+  }
+  const moved = targets.map((container) => container.getAttribute("id") as string);
+  // Yjs cannot move nodes, so copies take their place.
+  insertNodes(fragment, targets.map((container) => container.clone()), place);
+  removeContainers(targets);
+  return moved;
+}
+
+/**
+ * Repairs what undoing an edit can leave behind when the page was changed in between: two
+ * groups in one block, an empty group, an id used twice, or a page without blocks. The editor
+ * would drop content it cannot place.
+ */
+export function tidy(fragment: Y.XmlFragment): void {
+  const groupsOf = (node: Y.XmlFragment) => node.toArray().filter((n): n is Y.XmlElement => n instanceof Y.XmlElement && n.nodeName === GROUP);
+  const drop = (node: Y.XmlElement) => {
+    const parent = node.parent as Y.XmlFragment;
+    parent.delete(parent.toArray().indexOf(node), 1);
+  };
+  const all: Y.XmlElement[] = [];
+  containers(fragment, 0, (container) => all.push(container));
+  // From the innermost out, so a group emptied here is seen by the block around it.
+  for (const holder of [...all.reverse(), fragment]) {
+    const [first, ...others] = groupsOf(holder);
+    if (!first) continue;
+    for (const other of others) {
+      first.insert(first.length, other.toArray().map((n) => (n as Y.XmlElement).clone()));
+      drop(other);
+    }
+    if (first.length > 0) continue;
+    if (holder === fragment) first.insert(0, build([{ type: "paragraph" } as HeadlessBlock]).map((el) => el.clone()));
+    else drop(first);
+  }
+  const seen = new Set<unknown>();
+  containers(fragment, 0, (container) => {
+    const id = container.getAttribute("id");
+    if (seen.has(id)) container.setAttribute("id", crypto.randomUUID());
+    else seen.add(id);
+  });
 }
 
 /** Removes blocks and what is nested in them. */

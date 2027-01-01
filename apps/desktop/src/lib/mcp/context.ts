@@ -21,7 +21,7 @@ import { ToolError, type JsonSchema, type ValueSchema } from "./args";
 import type { ToolAnnotations } from "./protocol";
 import type { Person } from "./values";
 
-/** Transaction origin of agent edits: app-level undo does not track it (ADR 0015). */
+/** Transaction origin of agent edits: the user's undo does not track it (ADR 0015, 0021). */
 export const MCP_ORIGIN = "mcp";
 
 /** How long a tool waits for a closed doc to sync before using the local copy. */
@@ -44,6 +44,10 @@ export const ADD: ToolAnnotations = { readOnlyHint: false, destructiveHint: fals
 /** Calling it twice leaves the same state. */
 export const SET: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 export const REMOVE: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
+
+/** Why a removal does not work while the settings forbid it. */
+export const REMOVAL_OFF =
+  'Archiving and deleting by agents are turned off. Ask the user to turn on "Allow archiving and Trash" in Revia: Settings > AI agents.';
 
 export type Args = Record<string, unknown>;
 

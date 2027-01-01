@@ -11,6 +11,7 @@ import { resolveImageUrl, saveLocalImage } from "../lib/local-images";
 import { cachePrefix, flushImages, imageResolver, saveTeamImage, useUploads } from "../lib/team-images";
 import { supportsImages, useSession } from "../lib/session";
 import { useThemeMode } from "../lib/appearance";
+import { AgentEditNotice } from "./editor/AgentEditNotice";
 import { capitalizeListItems } from "./editor/capitalizeListItems";
 import { createFindController, findInPage, type FindController } from "./editor/findInPage";
 import { EditorCaret } from "./editor/EditorCaret";
@@ -64,7 +65,12 @@ export function Editor({ doc, provider, ref }: Props) {
     );
   }
   if (!ready) return <p className="py-1 text-[15px] text-faint">{t("common.loading")}</p>;
-  return <BoundEditor doc={doc} provider={provider ?? null} local={!inTeamspace} ref={ref} />;
+  return (
+    <>
+      <AgentEditNotice doc={doc} />
+      <BoundEditor doc={doc} provider={provider ?? null} local={!inTeamspace} ref={ref} />
+    </>
+  );
 }
 
 function useSafeToMount(doc: Y.Doc, provider: YProvider | null): boolean {

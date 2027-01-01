@@ -1,7 +1,7 @@
 /** MCP tools that read and edit page content. */
 import { invoke } from "@tauri-apps/api/core";
 import { docName, readElements, type PageMeta } from "@revia/core";
-import type * as Y from "yjs";
+import * as Y from "yjs";
 import { acquireDoc, syncTarget } from "../docs";
 import { saveLocalImage } from "../local-images";
 import { parsePageLink } from "../page-link";
@@ -10,6 +10,7 @@ import { saveTeamImage } from "../team-images";
 import { writePageContent } from "../transfer/import";
 import type { HeadlessBlock } from "../transfer/headless";
 import { isLocalWorkspace } from "../workspace";
+import { agentContentEdit, undoAgentEdit } from "./agent-history";
 import { ToolError } from "./args";
 import { addChecklistItems, deleteChecklistItem, readChecklist, setChecklistItem } from "./checklist";
 import {
@@ -18,25 +19,35 @@ import {
   deleteBlocks,
   insertBlocks,
   markdownBlocks,
+  moveBlocks,
   readBlocks,
   readMarkdown,
   replaceBlocks,
   replaceText,
   requireVersion,
   storedImages,
+  type BlockEntry,
+  type InsertPlace,
   type MarkdownLinks,
 } from "./content";
-import { ADD, MCP_ORIGIN, optBool, optStr, pages, people, REMOVE, requireContentPage, schema, SET, str, urlOf, withDoc, type Args } from "./context";
+import { ADD, MCP_ORIGIN, optBool, optStr, pages, people, REMOVAL_OFF, REMOVE, requireContentPage, schema, SET, str, urlOf, withDoc, type Args } from "./context";
 import { whiteboardImages } from "./images";
 import type { Tool } from "./protocol";
 
 const MAX_MARKDOWN = 200_000;
+const MAX_EDITS = 100;
 
 const VERSION = {
   type: "string",
   description: "Optional: the version get_page returned. The edit is refused if the page changed since.",
 } as const;
 const PAGE_ID = { type: "string", description: "Id of a page or database row." } as const;
+const BLOCK_IDS = { type: "array", items: { type: "string" } } as const;
+const PLACE = {
+  position: { type: "string", enum: ["end", "start"], description: "Of the page. Ignored with afterId or beforeId." },
+  afterId: { type: "string", description: "Put it after this block (ids: get_page with includeBlocks)." },
+  beforeId: { type: "string", description: "Put it before this block." },
+} as const;
 
 function links(all: PageMeta[]): MarkdownLinks {
   const who = people();
@@ -80,7 +91,10 @@ export async function fillNewPage(pageId: string, blocks: HeadlessBlock[]): Prom
   }
 }
 
-/** What get_page returns about the content. */
+/**
+ * What get_page returns about the content: as Markdown with the checklist items, or as blocks,
+ * which hold the same text and ids (a checklist item's id is its block's).
+ */
 export async function readContent(all: PageMeta[], page: PageMeta, includeBlocks: boolean) {
   if (page.folder) return { markdown: "", checklist: [] };
   return withDoc(docName.page(page.id), "read", (doc) => {
@@ -93,35 +107,160 @@ export async function readContent(all: PageMeta[], page: PageMeta, includeBlocks
     const ctx = serializer(all);
     return {
       version: contentVersion(fragment),
-      markdown: readMarkdown(fragment, ctx),
-      checklist: readChecklist(fragment),
-      ...(includeBlocks ? { blocks: readBlocks(fragment, ctx) } : {}),
+      ...(includeBlocks ? { blocks: readBlocks(fragment, ctx) } : { markdown: readMarkdown(fragment, ctx), checklist: readChecklist(fragment) }),
     };
   });
 }
 
-/** Runs one edit of a page's content and reports the page's new version. */
+/** Runs one edit of a page's content, as one step to undo, and reports the page's new version. */
 async function edit<T extends object>(args: Args, run: (fragment: Y.XmlFragment, all: PageMeta[]) => T) {
   const all = await pages();
   const page = requireContentPage(all, str(args, "pageId"));
-  return withDoc(docName.page(page.id), "write", (doc) => {
+  const name = docName.page(page.id);
+  return withDoc(name, "write", (doc) => {
     const fragment = doc.getXmlFragment("content");
     requireVersion(fragment, optStr(args, "version"));
-    const result = doc.transact(() => run(fragment, all), MCP_ORIGIN);
+    const result = agentContentEdit(name, doc, () => run(fragment, all));
     return { pageId: page.id, ...result, version: contentVersion(fragment) };
   });
 }
 
-function place(args: Args) {
+function place(args: Args): InsertPlace {
   const afterId = optStr(args, "afterId");
   const beforeId = optStr(args, "beforeId");
   if (afterId && beforeId) throw new ToolError(`Use either "afterId" or "beforeId", not both.`);
-  return { afterId, beforeId };
+  return { afterId, beforeId, atStart: args.position === "start" };
 }
 
-function added(fragment: Y.XmlFragment, all: PageMeta[], ids: string[]) {
+// ---------------------------------------------------------------------------
+// Edits of blocks: the single tools run one, edit_page runs several
+
+type ContentEdit =
+  | { action: "insert"; blocks: HeadlessBlock[]; place: InsertPlace }
+  | { action: "replace"; ids: string[]; blocks: HeadlessBlock[] }
+  | { action: "replace_text"; find: string; replace: string; all: boolean }
+  | { action: "move"; ids: string[]; place: InsertPlace }
+  | { action: "delete"; ids: string[] };
+type Action = ContentEdit["action"];
+
+/** What each action takes besides the optional fields. */
+const FIELDS: Record<Action, { required: string[]; optional: string[] }> = {
+  insert: { required: ["markdown"], optional: ["position", "afterId", "beforeId"] },
+  replace: { required: ["blockIds", "markdown"], optional: [] },
+  replace_text: { required: ["find", "replace"], optional: ["all"] },
+  move: { required: ["blockIds"], optional: ["position", "afterId", "beforeId"] },
+  delete: { required: ["blockIds"], optional: [] },
+};
+
+function parseEdit(action: Action, args: Args, all: PageMeta[], images: ReadonlySet<string>): ContentEdit {
+  const ids = (args.blockIds as string[] | undefined) ?? [];
+  if (FIELDS[action].required.includes("blockIds") && ids.length === 0) throw new ToolError(`"blockIds" needs at least one id.`);
+  switch (action) {
+    case "insert":
+      return { action, blocks: parseMarkdown(str(args, "markdown"), all, images), place: place(args) };
+    case "replace":
+      return { action, ids, blocks: parseMarkdown(str(args, "markdown"), all, images) };
+    case "replace_text":
+      return { action, find: args.find as string, replace: args.replace as string, all: optBool(args, "all") ?? false };
+    case "move":
+      if (!args.afterId && !args.beforeId && !args.position) throw new ToolError(`Give "afterId", "beforeId" or "position".`);
+      return { action, ids, place: place(args) };
+    case "delete":
+      return { action, ids };
+  }
+}
+
+/** Applies an edit. Returns the ids of the blocks it wrote or moved, or how many passages it replaced. */
+function applyEdit(fragment: Y.XmlFragment, edit: ContentEdit): string[] | number {
+  switch (edit.action) {
+    case "insert":
+      return insertBlocks(fragment, edit.blocks, edit.place);
+    case "replace":
+      return replaceBlocks(fragment, edit.ids, edit.blocks);
+    case "replace_text":
+      return replaceText(fragment, edit.find, edit.replace, edit.all);
+    case "move":
+      return moveBlocks(fragment, edit.ids, edit.place);
+    case "delete":
+      deleteBlocks(fragment, edit.ids);
+      return [];
+  }
+}
+
+/** Entries of the blocks with these ids. */
+function pick(entries: BlockEntry[], ids: readonly string[]): BlockEntry[] {
   const wanted = new Set(ids);
-  return readBlocks(fragment, serializer(all)).filter((block) => wanted.has(block.id));
+  return entries.filter((block) => wanted.has(block.id));
+}
+
+/** Entries of the blocks with these ids and of everything nested in them. */
+function pickNested(entries: BlockEntry[], ids: readonly string[]): BlockEntry[] {
+  const wanted = new Set(ids);
+  let inside: number | null = null;
+  return entries.filter((block) => {
+    if (inside !== null && block.depth > inside) return true;
+    inside = wanted.has(block.id) ? block.depth : null;
+    return inside !== null;
+  });
+}
+
+/** Applies edits in order and tells what each one did. */
+function applyEdits(fragment: Y.XmlFragment, all: PageMeta[], edits: readonly ContentEdit[]): object[] {
+  const needs = (...actions: Action[]) => edits.some((edit) => actions.includes(edit.action));
+  const before = needs("replace", "delete") ? readBlocks(fragment, serializer(all)) : [];
+  const results = edits.map((edit) => applyEdit(fragment, edit));
+  const after = needs("insert", "replace", "delete") ? readBlocks(fragment, serializer(all)) : [];
+  const left = new Set(after.map((block) => block.id));
+  return edits.map((edit, index) => {
+    const result = results[index]!;
+    if (typeof result === "number") return { replaced: result };
+    switch (edit.action) {
+      case "insert":
+        return { added: pick(after, result) };
+      case "replace":
+        return { blocks: pick(after, result), previous: pick(before, edit.ids) };
+      case "delete":
+        return { deleted: pickNested(before, edit.ids).filter((block) => !left.has(block.id)) };
+      default:
+        return { moved: result };
+    }
+  });
+}
+
+/** Runs one edit as a tool of its own. */
+const editOnce = (action: Action) => (args: Args) =>
+  edit(args, (fragment, all) => applyEdits(fragment, all, [parseEdit(action, args, all, storedImages(fragment))])[0]!);
+
+/** Checks the edits of edit_page one after the other on a copy, so a bad one is found before the page changes. */
+function parseEdits(fragment: Y.XmlFragment, all: PageMeta[], list: readonly Args[], allowRemoval: boolean): ContentEdit[] {
+  if (list.length === 0) throw new ToolError(`"edits" needs at least one edit.`);
+  if (list.length > MAX_EDITS) throw new ToolError(`"edits" takes at most ${MAX_EDITS} edits.`);
+  const images = storedImages(fragment);
+  const copy = new Y.Doc();
+  try {
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(fragment.doc!));
+    const target = copy.getXmlFragment("content");
+    return list.map((args, index) => {
+      const action = args.action as Action;
+      try {
+        const { required, optional } = FIELDS[action];
+        const takes = `It takes: ${[...required.map((name) => `${name} (required)`), ...optional].join(", ")}.`;
+        const missing = required.filter((name) => args[name] === undefined);
+        if (missing.length) throw new ToolError(`${missing.map((name) => `"${name}"`).join(", ")} missing. ${takes}`);
+        const extra = Object.keys(args).filter((name) => name !== "action" && !required.includes(name) && !optional.includes(name));
+        if (extra.length) throw new ToolError(`${extra.map((name) => `"${name}"`).join(", ")} does not belong to this action. ${takes}`);
+        if (action === "delete" && !allowRemoval) throw new ToolError(REMOVAL_OFF);
+        const parsed = parseEdit(action, args, all, images);
+        copy.transact(() => applyEdit(target, parsed));
+        return parsed;
+      } catch (error) {
+        if (!(error instanceof ToolError)) throw error;
+        throw new ToolError(`Edit ${index + 1} (${action}): ${error.message} Nothing on the page was changed.`);
+      }
+    });
+  } finally {
+    copy.destroy();
+  }
 }
 
 const IMAGE_TYPES: Record<string, string> = {
@@ -156,31 +295,24 @@ async function storeImage(path: string): Promise<{ url: string; name: string }> 
   }
 }
 
-export function contentTools(): Tool[] {
+export function contentTools(allowRemoval: boolean): Tool[] {
   return [
     {
       name: "insert_content",
       description:
-        "Adds Markdown to an existing page or row: at the end, at the start, or next to a block. " +
+        "Adds Markdown to an existing page or row: at the end (default), at the start, or next to a block. " +
         'Headings, lists, "- [ ] item" checklists, tables, code and quotes work; "@login" mentions a person and a link to a page\'s url mentions the page.',
       inputSchema: schema(
         {
           pageId: PAGE_ID,
           markdown: { type: "string" },
-          position: { type: "string", enum: ["end", "start"], description: "Default end. Ignored with afterId or beforeId." },
-          afterId: { type: "string", description: "Insert after this block (ids: get_page with includeBlocks)." },
-          beforeId: { type: "string", description: "Insert before this block." },
+          ...PLACE,
           version: VERSION,
         },
         ["pageId", "markdown"],
       ),
       annotations: { title: "Add content", ...ADD },
-      run: (args) =>
-        edit(args, (fragment, all) => {
-          const blocks = parseMarkdown(str(args, "markdown"), all, storedImages(fragment));
-          const ids = insertBlocks(fragment, blocks, { ...place(args), atStart: args.position === "start" });
-          return { added: added(fragment, all, ids) };
-        }),
+      run: editOnce("insert"),
     },
     {
       name: "replace_text",
@@ -198,28 +330,83 @@ export function contentTools(): Tool[] {
         ["pageId", "find", "replace"],
       ),
       annotations: { title: "Replace text", ...SET, idempotentHint: false },
-      run: (args) =>
-        edit(args, (fragment) => ({
-          replaced: replaceText(fragment, args.find as string, args.replace as string, optBool(args, "all") ?? false),
-        })),
+      run: editOnce("replace_text"),
     },
     {
       name: "replace_blocks",
       description:
         "Replaces one or more blocks of a page with Markdown, for example to rewrite a paragraph or a whole section. " +
-        "Block ids come from get_page with includeBlocks. Blocks you do not list stay as they are.",
+        "Block ids come from get_page with includeBlocks. Blocks you do not list stay as they are. The result has the old blocks as previous.",
       inputSchema: schema(
-        { pageId: PAGE_ID, blockIds: { type: "array", items: { type: "string" } }, markdown: { type: "string" }, version: VERSION },
+        { pageId: PAGE_ID, blockIds: BLOCK_IDS, markdown: { type: "string" }, version: VERSION },
         ["pageId", "blockIds", "markdown"],
       ),
       annotations: { title: "Replace blocks", ...SET, destructiveHint: true, idempotentHint: false },
+      run: editOnce("replace"),
+    },
+    {
+      name: "move_blocks",
+      description:
+        "Moves blocks within a page, with everything nested in them, next to another block or to the start or end. " +
+        "They keep their order, ids and settings (an image keeps its width), so use this instead of deleting and adding again. Ids come from get_page with includeBlocks.",
+      inputSchema: schema({ pageId: PAGE_ID, blockIds: BLOCK_IDS, ...PLACE, version: VERSION }, ["pageId", "blockIds"]),
+      annotations: { title: "Move blocks", ...SET },
+      run: editOnce("move"),
+    },
+    {
+      name: "edit_page",
+      description:
+        "Makes several edits of one page at once: all of them or, when one is not possible, none. Best for reworking a page. " +
+        "They run in order, each on the result of the one before, and use the block ids get_page gave. Each edit has an action and its fields: " +
+        "insert (markdown; afterId, beforeId or position), replace (blockIds, markdown), replace_text (find, replace; all), " +
+        "move (blockIds; afterId, beforeId or position)" + (allowRemoval ? ", delete (blockIds)" : "") + ". They work like the tools of their own. undo_edit takes back all of them together.",
+      inputSchema: schema(
+        {
+          pageId: PAGE_ID,
+          edits: {
+            type: "array",
+            items: schema(
+              {
+                action: { type: "string", enum: Object.keys(FIELDS) },
+                markdown: { type: "string" },
+                blockIds: BLOCK_IDS,
+                ...PLACE,
+                find: { type: "string" },
+                replace: { type: "string" },
+                all: { type: "boolean" },
+              },
+              ["action"],
+            ),
+          },
+          version: VERSION,
+        },
+        ["pageId", "edits"],
+      ),
+      annotations: { title: "Edit page", ...SET, destructiveHint: true, idempotentHint: false },
       run: (args) =>
-        edit(args, (fragment, all) => {
-          const ids = args.blockIds as string[];
-          if (ids.length === 0) throw new ToolError(`"blockIds" needs at least one id.`);
-          const blocks = parseMarkdown(str(args, "markdown"), all, storedImages(fragment));
-          return { blocks: added(fragment, all, replaceBlocks(fragment, ids, blocks)) };
-        }),
+        edit(args, (fragment, all) => ({ results: applyEdits(fragment, all, parseEdits(fragment, all, args.edits as Args[], allowRemoval)) })),
+    },
+    {
+      name: "undo_edit",
+      description:
+        "Takes back the last edit an agent made to a page's text with these tools; call it again for the one before. What the user changed since stays. " +
+        "Only works for the pages edited most recently, until Revia closes. Titles, properties and new pages are not covered.",
+      inputSchema: schema({ pageId: PAGE_ID }, ["pageId"]),
+      annotations: { title: "Undo edit", ...SET, destructiveHint: true, idempotentHint: false },
+      run: async (args) => {
+        const page = requireContentPage(await pages(), str(args, "pageId"));
+        return withDoc(docName.page(page.id), "write", (doc) => {
+          const undone = undoAgentEdit(doc);
+          if (!undone) throw new ToolError("There is no agent edit of this page left to undo.");
+          return {
+            pageId: page.id,
+            undone: true,
+            editsLeft: undone.left,
+            ...(undone.kept ? { note: "Some blocks the edit had added were kept, because the page was changed inside them since." } : {}),
+            version: contentVersion(doc.getXmlFragment("content")),
+          };
+        });
+      },
     },
     {
       name: "add_image",
@@ -244,7 +431,7 @@ export function contentTools(): Tool[] {
           // The bytes went to the teamspace that was open then.
           if (syncTarget() !== target) throw new ToolError("The open teamspace changed during the call, so the image was not added. Try again.");
           const block = { type: "image", props: { ...image, caption: optStr(args, "caption") ?? "" } } as unknown as HeadlessBlock;
-          return { added: added(fragment, all, insertBlocks(fragment, [block], at)) };
+          return applyEdits(fragment, all, [{ action: "insert", blocks: [block], place: at }])[0]!;
         });
       },
     },
@@ -303,19 +490,11 @@ export function contentRemovalTools(): Tool[] {
     {
       name: "delete_blocks",
       description:
-        "Deletes blocks of a page, with everything nested in them. This cannot be restored from the Trash; the result has the deleted Markdown. " +
+        "Deletes blocks of a page, with everything nested in them. The Trash does not hold them; undo_edit brings them back, and the result has the deleted Markdown. " +
         "Block ids come from get_page with includeBlocks.",
-      inputSchema: schema({ pageId: PAGE_ID, blockIds: { type: "array", items: { type: "string" } }, version: VERSION }, ["pageId", "blockIds"]),
+      inputSchema: schema({ pageId: PAGE_ID, blockIds: BLOCK_IDS, version: VERSION }, ["pageId", "blockIds"]),
       annotations: { title: "Delete blocks", ...REMOVE },
-      run: (args) =>
-        edit(args, (fragment, all) => {
-          const ids = args.blockIds as string[];
-          if (ids.length === 0) throw new ToolError(`"blockIds" needs at least one id.`);
-          const before = readBlocks(fragment, serializer(all));
-          deleteBlocks(fragment, ids);
-          const left = new Set(readBlocks(fragment, serializer(all)).map((block) => block.id));
-          return { deleted: before.filter((block) => !left.has(block.id)) };
-        }),
+      run: editOnce("delete"),
     },
     {
       name: "delete_checklist_item",

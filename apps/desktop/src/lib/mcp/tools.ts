@@ -34,6 +34,7 @@ import {
   pageSummary,
   people,
   READ,
+  REMOVAL_OFF,
   REMOVE,
   requirePage,
   requireParent,
@@ -46,7 +47,7 @@ import {
   visible,
 } from "./context";
 import { databaseReadTools, databaseWriteTools, placeRow, readRow } from "./database-tools";
-import { readPageImage } from "./images";
+import { readPageImages } from "./images";
 import type { Tool } from "./protocol";
 
 const LOCAL_NAME = "Local notes (this device only)";
@@ -163,8 +164,8 @@ function readTools(): Tool[] {
       name: "get_page",
       description:
         "Reads a page or database row as Markdown, with its checklist items and their ids, its child pages, and for a row its property values. " +
-        "Set includeBlocks to also get every block with its id, for editing with replace_blocks or insert_content. " +
-        "Images show as references such as revia-asset:...; see one with get_image.",
+        "Set includeBlocks to get the content as blocks with their ids instead, for editing with edit_page, replace_blocks or move_blocks; a checklist item's id is its block's. " +
+        "Images show as references such as revia-asset:...; see them with get_image.",
       inputSchema: schema(
         { pageId: { type: "string" }, includeBlocks: { type: "boolean", description: "Default false." } },
         ["pageId"],
@@ -189,22 +190,28 @@ function readTools(): Tool[] {
     },
     {
       name: "get_image",
-      description: "Shows an image that is on a page, row or whiteboard, such as a screenshot in a task. Large images are scaled down.",
+      description: "Shows images that are on a page, row or whiteboard, such as the screenshots in a task. Give image for one or images for several. Large images are scaled down.",
       inputSchema: schema(
         {
           pageId: { type: "string" },
           image: { type: "string", description: "The reference get_page shows: revia-asset:... or revia-local-image:..." },
+          images: { type: "array", items: { type: "string" }, description: "Several references at once. Ones that do not fit in one answer are listed, to ask for again." },
         },
-        ["pageId", "image"],
+        ["pageId"],
       ),
       annotations: { title: "View image", ...READ },
-      run: async (args) => readPageImage(requirePage(await pages(), str(args, "pageId")), str(args, "image")),
+      run: async (args) => {
+        const one = optStr(args, "image");
+        const references = [...new Set([...(one ? [one] : []), ...((args.images as string[] | undefined) ?? [])])];
+        if (references.length === 0) throw new ToolError(`Give "image" or "images".`);
+        return readPageImages(requirePage(await pages(), str(args, "pageId")), references);
+      },
     },
     ...databaseReadTools(),
   ];
 }
 
-function writeTools(): Tool[] {
+function writeTools(allowRemoval: boolean): Tool[] {
   return [
     ...databaseWriteTools(),
     {
@@ -243,7 +250,7 @@ function writeTools(): Tool[] {
     },
     {
       name: "update_page",
-      description: "Renames a page, folder, database or row, or changes its icon. To change the text use replace_text, insert_content or replace_blocks.",
+      description: "Renames a page, folder, database or row, or changes its icon. To change the text use replace_text, insert_content, replace_blocks or edit_page.",
       inputSchema: schema(
         { pageId: { type: "string" }, title: { type: "string" }, icon: { type: ["string", "null"], description: "An emoji; null removes the icon." } },
         ["pageId"],
@@ -307,7 +314,7 @@ function writeTools(): Tool[] {
         return pageSummary(now, requirePage(now, page.id));
       },
     },
-    ...contentTools(),
+    ...contentTools(allowRemoval),
   ];
 }
 
@@ -362,8 +369,6 @@ function removeTools(): Tool[] {
 }
 
 const WRITES_OFF = 'Changes by agents are turned off. Ask the user to turn on "Allow changes" in Revia: Settings > AI agents.';
-const REMOVAL_OFF =
-  'Archiving and deleting by agents are turned off. Ask the user to turn on "Allow archiving and Trash" in Revia: Settings > AI agents.';
 
 /**
  * All tools: reading always; creating and changing with `allowWrites`; archiving, trashing,
@@ -374,7 +379,7 @@ export function mcpTools(opts: { allowWrites: boolean; allowRemoval: boolean }):
   const off = (tools: Tool[], reason: string | false) => (reason ? tools.map((tool) => ({ ...tool, disabled: reason })) : tools);
   return [
     ...readTools(),
-    ...off(writeTools(), !opts.allowWrites && WRITES_OFF),
+    ...off(writeTools(opts.allowRemoval), !opts.allowWrites && WRITES_OFF),
     ...off(removeTools(), !opts.allowWrites ? WRITES_OFF : !opts.allowRemoval && REMOVAL_OFF),
   ];
 }

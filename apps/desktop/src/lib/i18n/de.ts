@@ -331,6 +331,9 @@ export const de = {
   "dates.weekdayShort.wednesday": "Mi",
   "dates.yesterday": "Gestern",
 
+  "editor.agentEdit.kept": "Rückgängig gemacht. Blöcke, die du seitdem geändert hast, wurden behalten.",
+  "editor.agentEdit.message": "Ein KI-Agent hat diese Seite bearbeitet.",
+  "editor.agentEdit.undo": "Letzte Bearbeitung rückgängig machen",
   "editor.format.bold": "Fett",
   "editor.format.bulletedList": "Aufzählung",
   "editor.format.checklist": "Checkliste",
