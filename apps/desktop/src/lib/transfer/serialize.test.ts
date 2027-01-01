@@ -57,6 +57,18 @@ describe("markdown blocks", () => {
     expect(md(para(t("a\nb")))).toBe("a\\\nb\n");
   });
 
+  test("line breaks at the end of a block are left out, those inside it stay", () => {
+    expect(md(para(t("a\nb\n")))).toBe("a\\\nb\n");
+    expect(md(para(t("a", { bold: true }), t("\n", { bold: true }), t(" \n")), para(t("b")))).toBe("**a**\n\nb\n");
+    expect(md(block("checkListItem", {}, [t("a\n")], [block("checkListItem", {}, [t("b\n\n")])]))).toBe("- [ ] a\n  - [ ] b\n");
+    expect(md(block("quote", {}, [t("a\n")]), block("table", {}, cells([[[t("x\n")]]])))).toBe("> a\n\n| x |\n| --- |\n");
+    expect(md(para(mention("person", "u1"), t("\n")))).toBe("@octocat\n");
+    expect(md(para(t("\n")))).toBe("");
+    // Code keeps its own line breaks, and a plain space at the end is no break.
+    expect(md(block("codeBlock", { language: "" }, [t("a\n")]))).toBe("```\na\n\n```\n");
+    expect(md(para(t("a "), link("https://x.test", t("b")), t(" ")))).toBe("a [b](https://x.test) \n");
+  });
+
   test("bullet, numbered, check and toggle items", () => {
     expect(
       md(

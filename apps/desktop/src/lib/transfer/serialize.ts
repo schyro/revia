@@ -157,8 +157,27 @@ function runsToMd(runs: Run[], from = 0): string {
   return out;
 }
 
+/**
+ * Drops line breaks at the end of a block: Markdown has no break there, so the backslash
+ * of one would show as text.
+ */
+function withoutTrailingBreaks(items: Inline[]): Inline[] {
+  let end = items.length;
+  while (end > 0) {
+    const item = items[end - 1]!;
+    if (item.type !== "text" || item.text.trim()) break;
+    end -= 1;
+  }
+  const last = items[end - 1];
+  const tail = (last?.type === "text" ? /\s*$/.exec(last.text)![0] : "") + plainText(items.slice(end));
+  if (!tail.includes("\n")) return items;
+  const kept = items.slice(0, end);
+  if (last?.type === "text") kept[end - 1] = { ...last, text: last.text.trimEnd() };
+  return kept;
+}
+
 function inlineToMd(content: unknown, ctx: SerializeContext): string {
-  const items = inlineOf(content);
+  const items = withoutTrailingBreaks(inlineOf(content));
   let out = "";
   let i = 0;
   while (i < items.length) {
