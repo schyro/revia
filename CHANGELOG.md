@@ -1,3 +1,20 @@
+# Revia v0.15.5
+
+## Changes
+
+- A page an AI agent edited shows a notice with an undo button. It takes back the agent's last edit and keeps what you changed in the meantime. Your own Ctrl+Z is not affected. This works for the five pages edited last, until Revia closes or you switch the teamspace.
+- Agents connected over MCP can undo their own edits, rework a page in one step where either every edit is made or none, and move blocks without losing settings such as an image's width.
+- Agents can look at several images in one call.
+- Agents get a page's blocks without the same text repeated, so long pages take less of their context.
+
+## Fixes
+
+- An empty line at the end of a block no longer shows up as a stray `\` in Markdown exports and for agents.
+
+## Notes
+
+- Reconnect agents that are already running after the update, so they see the new tools.
+
 # Revia v0.15.4
 
 ## Changes
