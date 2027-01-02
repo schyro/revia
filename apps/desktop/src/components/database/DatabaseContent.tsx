@@ -8,6 +8,7 @@ import {
   type PageMeta,
 } from "@revia/core";
 import { createRowInView, deleteView, filterPrefill, initializeDatabase, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
+import { loadLastView, recordLastView } from "../../lib/last-view";
 import { markCreated, MOTION, useLingering } from "../../lib/motion";
 import { usePages } from "../../lib/workspace";
 import { createRowTemplate, instantiate, rowTemplatesOf } from "../../lib/templates";
@@ -32,7 +33,11 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
   const doc = useDatabaseDoc(page.id);
   const state = useDatabaseState(doc);
   const allRows = useRows(page.id, state);
-  const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  const [activeViewId, setActiveViewId] = useState(() => loadLastView(page.id));
+  const selectView = (id: string) => {
+    setActiveViewId(id);
+    recordLastView(page.id, id);
+  };
   // The row peek and the view settings share the right edge; opening one closes the other.
   const [panel, setPanel] = useState<{ kind: "peek"; rowId: string } | { kind: "settings" } | null>(null);
   const peekId = panel?.kind === "peek" ? panel.rowId : null;
@@ -98,7 +103,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
     <>
       <div className="mb-4 flex items-center gap-1 border-b border-line">
         {state.views.map((v) => (
-          <ViewTab key={v.id} view={v} active={v.id === view.id} onSelect={() => setActiveViewId(v.id)} databaseId={page.id} doc={doc} properties={state.properties} canDelete={state.views.length > 1} onDuplicated={setActiveViewId} />
+          <ViewTab key={v.id} view={v} active={v.id === view.id} onSelect={() => selectView(v.id)} databaseId={page.id} doc={doc} properties={state.properties} canDelete={state.views.length > 1} onDuplicated={selectView} />
         ))}
         <Popover
           trigger={(props) => (
@@ -118,7 +123,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
                     onClick={() => {
                       const groupBy = state.properties.find((p) => p.type === "status" || p.type === "select")?.id ?? null;
                       const name = type === "board" ? t("database.board.title") : t("database.table.title");
-                      setActiveViewId(undoableRows(page.id, doc, () => addView(doc, { name, type, groupBy: type === "board" ? groupBy : null })));
+                      selectView(undoableRows(page.id, doc, () => addView(doc, { name, type, groupBy: type === "board" ? groupBy : null })));
                       close();
                     }}
                   >
