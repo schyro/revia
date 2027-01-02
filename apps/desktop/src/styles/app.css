@@ -649,6 +649,8 @@ html:active-view-transition-type(theme)::view-transition-new(root) {
   padding-inline: 0;
   font-size: var(--page-text);
   line-height: 1.65;
+  /* BlockNote's .bn-default-styles names its own font; code keeps its monospace rules. */
+  font-family: var(--font-sans);
   /* The native caret sits flush against the previous glyph and cannot be offset;
      EditorCaret draws it with a small gap instead. */
   caret-color: transparent;
