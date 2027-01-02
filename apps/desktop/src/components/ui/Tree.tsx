@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { setExpanded } from "../../lib/tree-expanded";
+import { isTypeaheadKey, typeaheadMatch, type Typeahead } from "./typeahead";
 
 /*
  * Keyboard support for the sidebar's trees (WAI-ARIA tree view pattern). Rows are plain
@@ -42,13 +43,12 @@ export const TREE_RENAME_EVENT = "tree-rename";
 export const TREE_DELETE_EVENT = "tree-delete";
 export const TREE_MENU_EVENT = "tree-menu";
 
-const TYPEAHEAD_RESET_MS = 500;
 
 function labelOf(item: HTMLElement): string {
-  return (item.getAttribute("aria-label") ?? item.textContent ?? "").trim().toLowerCase();
+  return item.getAttribute("aria-label") ?? item.textContent ?? "";
 }
 
-function onKeyDown(event: KeyboardEvent<HTMLUListElement>, typeahead: { text: string; at: number }) {
+function onKeyDown(event: KeyboardEvent<HTMLUListElement>, typeahead: Typeahead) {
   const item = event.target as HTMLElement;
   // Keys typed in a rename input or pressed on a button inside a row keep their own meaning.
   if (item.getAttribute("role") !== "treeitem" || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -123,28 +123,13 @@ function onKeyDown(event: KeyboardEvent<HTMLUListElement>, typeahead: { text: st
 }
 
 /** Jumps to the next visible row whose label starts with the typed prefix, wrapping around. */
-function typeaheadKey(event: KeyboardEvent<HTMLUListElement>, state: { text: string; at: number }) {
-  const key = event.key;
-  if (key.length !== 1 || (key === " " && state.text === "")) return;
-  const root = event.currentTarget;
-  const items = visibleItems(root);
+function typeaheadKey(event: KeyboardEvent<HTMLUListElement>, state: Typeahead) {
+  if (!isTypeaheadKey(state, event.key)) return;
+  const items = visibleItems(event.currentTarget);
   const current = items.indexOf(event.target as HTMLElement);
   if (current < 0) return;
-  const now = Date.now();
-  if (now - state.at > TYPEAHEAD_RESET_MS) state.text = "";
-  state.at = now;
-  state.text += key.toLowerCase();
   event.preventDefault();
-  // A repeated single letter cycles through rows; a longer prefix may keep the current row.
-  const start = state.text.length === 1 || [...state.text].every((c) => c === state.text[0]) ? current + 1 : current;
-  const prefix = state.text.length > 1 && [...state.text].every((c) => c === state.text[0]) ? state.text[0]! : state.text;
-  for (let step = 0; step < items.length; step++) {
-    const candidate = items[(start + step) % items.length]!;
-    if (labelOf(candidate).startsWith(prefix)) {
-      candidate.focus();
-      return;
-    }
-  }
+  items[typeaheadMatch(state, event.key, items.map(labelOf), current)]?.focus();
 }
 
 /** The root of a tree of `role="treeitem"` rows; nested lists are `role="group"` lists. */

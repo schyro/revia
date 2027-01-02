@@ -4,10 +4,13 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -30,6 +33,7 @@ import {
 } from "@floating-ui/react";
 import { ChevronRight } from "lucide-react";
 import { MOTION, usePresence } from "../../lib/motion";
+import { menuRows, onMenuKeyDown, onMenuPointerMove } from "./menu-keys";
 
 /**
  * Entry animation variables for a floating panel at `placement`: it starts 4px towards its
@@ -144,8 +148,17 @@ export function Popover({
   ]);
 
   // A menu opened at a point (right-click, Shift+F10) gives focus back to what had it, since
-  // its trigger may be hidden and unable to take focus.
+  // its trigger may be hidden and unable to take focus. floating-ui would also take it from a
+  // field the chosen action has just opened (a rename), so this runs after that field has it.
   const focusBefore = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!open || !atPoint || returnFocus === false) return;
+    return () => {
+      const active = document.activeElement;
+      if (active && active !== document.body && !refs.floating.current?.contains(active)) return;
+      focusBefore.current?.focus({ preventScroll: true });
+    };
+  }, [open, atPoint, returnFocus, refs]);
   const openAt = (x: number, y: number) => {
     const active = document.activeElement;
     focusBefore.current = active instanceof HTMLElement && active !== document.body ? active : null;
@@ -156,6 +169,15 @@ export function Popover({
     setOpen(true);
   };
   useImperativeHandle(handleRef, () => ({ openAt }));
+
+  const typeahead = useRef({ text: "", at: 0 });
+  const pointer = useRef({});
+  const menuProps = {
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (open) onMenuKeyDown(event, typeahead.current);
+    },
+    onPointerMove: (event: PointerEvent<HTMLElement>) => onMenuPointerMove(event, pointer.current),
+  };
 
   const contextProps = contextMenu ? { onContextMenu: openContextMenu({ current: { openAt } }) } : {};
 
@@ -168,10 +190,10 @@ export function Popover({
             context={context}
             modal={false}
             initialFocus={initialFocus}
-            returnFocus={returnFocus !== false && atPoint && focusBefore.current ? focusBefore : returnFocus}
+            returnFocus={atPoint ? false : returnFocus}
           >
             {/* floating-ui positions the outer element with a transform; the inner one animates. */}
-            <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-50">
+            <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps(menuProps)} className="z-50">
               <div
                 data-menu
                 data-state={state}
@@ -187,6 +209,15 @@ export function Popover({
     </>
   );
 }
+
+/**
+ * Shared look of menu rows. Keyboard focus looks like hover; while the keyboard moves through the
+ * menu (`data-menu-keys`, see menu-keys.ts) the row under the resting pointer is not highlighted too.
+ */
+const rowClass =
+  "flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-[13px] [&:not([data-menu-keys]_*)]:hover:bg-hover focus-visible:bg-hover";
+/** A row that is highlighted anyway shows the focus with a ring. */
+const focusRing = (highlighted: boolean) => (highlighted ? "bg-hover -outline-offset-2" : "outline-none");
 
 /** A full-width row button for menus inside a Popover. */
 export function MenuItem({
@@ -208,9 +239,7 @@ export function MenuItem({
       type="button"
       data-menu-row
       onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-[13px] hover:bg-hover ${
-        danger ? "text-danger" : active ? "text-fg" : "text-fg/90"
-      } ${active ? "bg-hover" : ""}`}
+      className={`${rowClass} ${danger ? "text-danger" : active ? "text-fg" : "text-fg/90"} ${focusRing(active === true)}`}
     >
       {children}
       {shortcut && (
@@ -221,7 +250,7 @@ export function MenuItem({
 }
 
 /**
- * A menu row that opens a panel to its side on hover or click. The panel is not portalled:
+ * A menu row that opens a panel to its side on hover, click, Right or Enter. The panel is not portalled:
  * it stays a DOM child of the parent popover, so using it is not an outside press.
  */
 export function Submenu({ label, children }: { label: ReactNode; children: ReactNode }) {
@@ -244,6 +273,48 @@ export function Submenu({ label, children }: { label: ReactNode; children: React
   });
   const { getReferenceProps, getFloatingProps } = useInteractions([useHover(context, { handleClose: safePolygon() })]);
 
+  const focusFirst = useRef(false);
+  useLayoutEffect(() => {
+    const trigger = refs.domReference.current as HTMLElement | null;
+    const panel = refs.floating.current;
+    if (!open) {
+      // The focus must not disappear with the panel.
+      if (panel?.contains(document.activeElement)) trigger?.focus({ preventScroll: true });
+      return;
+    }
+    if (focusFirst.current) focusFirstRow(panel);
+    focusFirst.current = false;
+    // Moving on to another row of the parent menu closes the submenu.
+    const menu = trigger?.closest("[data-menu]");
+    const onFocusIn = (event: Event) => {
+      const target = event.target as Node;
+      if (!trigger?.contains(target) && !refs.floating.current?.contains(target)) context.onOpenChange(false, event);
+    };
+    menu?.addEventListener("focusin", onFocusIn);
+    return () => menu?.removeEventListener("focusin", onFocusIn);
+    // `context` changes with every position; the listener only needs its latest setter.
+  }, [open]);
+
+  const onTriggerKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (event.key !== "ArrowRight" && event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    if (open) return focusFirstRow(refs.floating.current);
+    focusFirst.current = true;
+    setOpen(true);
+  };
+  const onPanelKey = (event: KeyboardEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (!open || event.defaultPrevented || event.nativeEvent.isComposing || !event.currentTarget.contains(target)) return;
+    if (event.key !== "Escape" && !(event.key === "ArrowLeft" && target.matches("[data-menu-row]"))) return;
+    event.preventDefault();
+    // Escape would also close the whole menu.
+    event.stopPropagation();
+    context.onOpenChange(false, event.nativeEvent);
+  };
+
   return (
     <>
       <button
@@ -252,16 +323,14 @@ export function Submenu({ label, children }: { label: ReactNode; children: React
         ref={refs.setReference}
         aria-haspopup="true"
         aria-expanded={open}
-        {...getReferenceProps({ onClick: () => setOpen(true) })}
-        className={`flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-[13px] text-fg/90 hover:bg-hover ${
-          open ? "bg-hover" : ""
-        }`}
+        {...getReferenceProps({ onClick: () => setOpen(true), onKeyDown: onTriggerKey })}
+        className={`${rowClass} text-fg/90 ${open ? "bg-hover" : ""} outline-none`}
       >
         {label}
         <ChevronRight className="size-3.5 text-faint" />
       </button>
       {state && (
-        <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-50">
+        <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps({ onKeyDown: onPanelKey })} className="z-50">
           <div
             data-menu
             data-state={state}
@@ -275,6 +344,12 @@ export function Submenu({ label, children }: { label: ReactNode; children: React
       )}
     </>
   );
+}
+
+/** Focuses a submenu's first row; the panel is not in place yet, so nothing may scroll to it. */
+function focusFirstRow(panel: HTMLElement | null) {
+  const menu = panel?.querySelector("[data-menu]");
+  if (menu) menuRows(menu)[0]?.focus({ preventScroll: true });
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
