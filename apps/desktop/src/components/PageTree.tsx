@@ -292,10 +292,11 @@ function RowAction({ label, onClick, children }: { label: string; onClick: () =>
 export function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone: (title: string) => void; onCancel: () => void }) {
   const t = useTranslation();
   const [value, setValue] = useState(initial);
-  const [done, setDone] = useState(false);
+  // A ref: saving moves the focus, and that blur comes before a re-render and must not save again.
+  const done = useRef(false);
   const finish = (save: boolean) => {
-    if (done) return;
-    setDone(true);
+    if (done.current) return;
+    done.current = true;
     if (save) onDone(value);
     else onCancel();
   };
