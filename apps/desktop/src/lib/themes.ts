@@ -35,10 +35,13 @@ export function modeOf(theme: ThemeId): ThemeMode {
   return themes.find((t) => t.id === theme)?.mode ?? "light";
 }
 
-/** `remembered` after `preference` was chosen; "system" keeps what was there. */
-export function rememberTheme(remembered: RememberedThemes, preference: ThemePreference): RememberedThemes {
-  if (preference === "system") return remembered;
-  return modeOf(preference) === "dark" ? { ...remembered, lastDark: preference } : { ...remembered, lastLight: preference };
+/**
+ * The remembered themes after `preference` was chosen; "system" keeps what was there. Returns
+ * these two fields only: callers pass the whole appearance state and spread the result over it.
+ */
+export function rememberTheme({ lastLight, lastDark }: RememberedThemes, preference: ThemePreference): RememberedThemes {
+  if (preference === "system") return { lastLight, lastDark };
+  return modeOf(preference) === "dark" ? { lastLight, lastDark: preference } : { lastLight: preference, lastDark };
 }
 
 /** The remembered themes from stored values; one that is unknown or of the other mode is dropped. */
