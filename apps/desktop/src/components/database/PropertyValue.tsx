@@ -133,6 +133,7 @@ export function ValueEditor({
               doc={doc}
               property={property}
               selected={selected}
+              {...(multi ? {} : { onKeep: close })}
               onToggle={(id) => {
                 if (multi) {
                   const next = selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];

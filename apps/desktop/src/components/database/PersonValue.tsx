@@ -4,6 +4,7 @@ import { memberAvatar, publishMember, useMembers } from "../../lib/members";
 import { Avatar } from "../SyncBadge";
 import { Popover } from "../ui/Popover";
 import { useTranslation } from "../../lib/i18n";
+import { pickerInputClass, usePickerList } from "./usePickerList";
 
 /** Avatars (and logins when roomy) for a Person value. */
 export function PersonView({ ids, compact }: { ids: string[]; compact?: boolean }) {
@@ -36,41 +37,40 @@ export function PersonList({ ids, onToggle }: { ids: string[]; onToggle: (id: st
     onToggle(id);
   };
 
+  const { inputProps, listProps, rowProps, home } = usePickerList({
+    rows: filtered.map((m) => String(m.id)),
+    selected: ids,
+    onPick: toggle,
+    onRemoveLast: toggle,
+  });
+
   return (
     <div className="w-60">
       <input
         autoFocus
+        {...inputProps}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && filtered[0]) {
-            e.preventDefault();
-            toggle(String(filtered[0].id));
-          }
+        onChange={(e) => {
+          setQuery(e.target.value);
+          home(e.target.value.trim() !== "");
         }}
         placeholder={t("people.searchPlaceholder")}
-        className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none placeholder:text-faint focus:border-accent"
+        aria-label={t("people.searchPlaceholder")}
+        className={pickerInputClass}
       />
-      <div className="max-h-64 overflow-y-auto">
+      <div {...listProps} aria-multiselectable aria-label={t("database.propertyType.person")} className="relative max-h-64 overflow-y-auto">
         {filtered.map((m) => {
           const id = String(m.id);
           return (
-            <button
-              key={id}
-              type="button"
-              role="option"
-              aria-selected={ids.includes(id)}
-              onClick={() => toggle(id)}
-              className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-[13px] hover:bg-hover"
-            >
+            <div key={id} {...rowProps(id)}>
               <Avatar user={memberAvatar(members, id)} size={20} />
               <span className="min-w-0 flex-1 truncate">{m.login}</span>
               {ids.includes(id) && <Check className="size-3.5 text-accent" />}
-            </button>
+            </div>
           );
         })}
-        {filtered.length === 0 && <p className="px-2 py-2 text-[12.5px] text-faint">{t("people.noResults")}</p>}
       </div>
+      {filtered.length === 0 && <p className="px-2 py-2 text-[12.5px] text-faint">{t("people.noResults")}</p>}
     </div>
   );
 }

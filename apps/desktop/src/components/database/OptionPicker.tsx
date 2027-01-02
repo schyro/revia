@@ -4,10 +4,14 @@ import { Check, Plus, Trash } from "lucide-react";
 import { addOption, type PropertyDefinition } from "@revia/core";
 import { deleteOption } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
-import { nextOptionColor } from "./meta";
+import { nextOptionColor, propertyTypeMeta } from "./meta";
 import { OptionChip } from "./OptionChip";
+import { pickerInputClass, usePickerList } from "./usePickerList";
 import { useTranslation } from "../../lib/i18n";
 import { Trans } from "../ui/Trans";
+
+/** Key of the "create" row; option ids are never empty. */
+const CREATE = "";
 
 /** Search, pick, create and delete options of a select-like property. */
 export function OptionPicker({
@@ -16,54 +20,67 @@ export function OptionPicker({
   property,
   selected,
   onToggle,
+  onKeep,
 }: {
   databaseId: string;
   doc: Y.Doc;
   property: PropertyDefinition;
   selected: string[];
   onToggle: (optionId: string) => void;
+  /** Enter on the option that is already selected; without it Enter toggles like a click. */
+  onKeep?: () => void;
 }) {
   const t = useTranslation();
   const [query, setQuery] = useState("");
   const options = property.options ?? [];
+  const multi = property.type === "multiSelect";
+  const exactMatch = (text: string) => options.find((o) => o.name.toLowerCase() === text.trim().toLowerCase());
   const trimmed = query.trim();
   const filtered = options.filter((o) => o.name.toLowerCase().includes(trimmed.toLowerCase()));
-  const exact = options.some((o) => o.name.toLowerCase() === trimmed.toLowerCase());
+  const canCreate = trimmed !== "" && !exactMatch(trimmed);
 
   const create = () => {
-    if (!trimmed || exact) return;
     // Picking the new option joins this history entry, so one undo takes back both.
-    undoableRows(databaseId, doc, () => {
+    const id = undoableRows(databaseId, doc, () => {
       const created = addOption(doc, property.id, { name: trimmed, color: nextOptionColor(options.length) });
       onToggle(created);
+      return created;
     });
     setQuery("");
+    setActive(id);
   };
+
+  const { inputProps, listProps, rowProps, home, setActive } = usePickerList({
+    rows: [...filtered.map((o) => o.id), ...(canCreate ? [CREATE] : [])],
+    selected,
+    onPick: (key) => (key === CREATE ? create() : onToggle(key)),
+    onKeep,
+    onRemoveLast: multi ? onToggle : undefined,
+  });
+  const hint = options.length ? t("database.option.searchOrCreate") : t("database.option.createHint");
 
   return (
     <div className="w-60">
       <input
         autoFocus
+        {...inputProps}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter") return;
-          e.preventDefault();
-          if (filtered[0] && trimmed) onToggle(filtered[0].id);
-          else create();
+        onChange={(e) => {
+          setQuery(e.target.value);
+          home(e.target.value.trim() !== "", exactMatch(e.target.value)?.id);
         }}
-        placeholder={options.length ? t("database.option.searchOrCreate") : t("database.option.createHint")}
-        className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none placeholder:text-faint focus:border-accent"
+        placeholder={hint}
+        aria-label={hint}
+        className={pickerInputClass}
       />
-      <div className="max-h-64 overflow-y-auto">
+      <div
+        {...listProps}
+        aria-multiselectable={multi}
+        aria-label={property.name || t(propertyTypeMeta[property.type].labelKey)}
+        className="relative max-h-64 overflow-y-auto"
+      >
         {filtered.map((option) => (
-          <div
-            key={option.id}
-            role="option"
-            aria-selected={selected.includes(option.id)}
-            onClick={() => onToggle(option.id)}
-            className="group flex cursor-pointer items-center gap-2 rounded-[8px] px-2 py-1.5 hover:bg-hover"
-          >
+          <div key={option.id} {...rowProps(option.id)}>
             <span className="min-w-0 flex-1">
               <OptionChip color={option.color} dot={property.type === "status"}>
                 {option.name}
@@ -84,17 +101,13 @@ export function OptionPicker({
             </button>
           </div>
         ))}
-        {trimmed && !exact && (
-          <button
-            type="button"
-            onClick={create}
-            className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-[13px] text-muted hover:bg-hover"
-          >
-            <Plus className="size-3.5" />
-            <span className="min-w-0 truncate">
+        {canCreate && (
+          <div {...rowProps(CREATE)}>
+            <Plus className="size-3.5 shrink-0 text-muted" />
+            <span className="min-w-0 truncate text-muted">
               <Trans messageKey="database.option.createNamed" values={{ name: <OptionChip color="gray">{trimmed}</OptionChip> }} />
             </span>
-          </button>
+          </div>
         )}
       </div>
     </div>
