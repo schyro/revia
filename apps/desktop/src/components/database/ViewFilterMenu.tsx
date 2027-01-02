@@ -66,6 +66,9 @@ export function MiniSelect({
   );
 }
 
+/** Hides a toolbar label when the database is narrow. Screen readers and tooltips still get it. */
+export const toolbarLabel = "@max-3xl:sr-only";
+
 /** Toolbar button that shows a count in the accent color when active. */
 export function ToolbarCount({
   label,
@@ -82,11 +85,12 @@ export function ToolbarCount({
     <button
       type="button"
       {...props}
-      className={`mb-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] hover:bg-hover ${
+      data-tooltip={label}
+      className={`relative mb-1 flex min-h-[27px] shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] whitespace-nowrap hover:bg-hover ${
         count > 0 ? "text-accent" : "text-muted hover:text-fg"
       }`}
     >
-      {icon} {label}
+      {icon} <span className={toolbarLabel}>{label}</span>
       {count > 0 && <span className="font-semibold">{count}</span>}
     </button>
   );
