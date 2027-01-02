@@ -3,6 +3,7 @@ import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { readPages, trashedTreeIds } from "@revia/core";
 import { databaseScope, TREE_SCOPE, useUndoShortcuts, whiteboardScope } from "../lib/undo";
 import { createPageAndOpen, useAppShortcuts } from "../lib/app-shortcuts";
+import { useLaunchPage } from "../lib/launch-page";
 import { useScrollRestore } from "../lib/scroll-restore";
 import { createBackgroundSync } from "../lib/background-sync";
 import { startImageSync } from "../lib/team-images";
@@ -169,6 +170,7 @@ function Workspace() {
   const pageArea = useRef<HTMLDivElement>(null);
   usePageEnter(pageArea);
   useScrollRestore(pageArea);
+  const launched = useLaunchPage(ready);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!isSidebarToggleKey(event)) return;
@@ -203,7 +205,7 @@ function Workspace() {
             </button>
           )}
           <div ref={pageArea} data-page-area className="flex min-h-0 flex-1 flex-col">
-            {ready && <PeekedCardContext value={setPeekedCardId}><Outlet /></PeekedCardContext>}
+            {ready && launched && <PeekedCardContext value={setPeekedCardId}><Outlet /></PeekedCardContext>}
           </div>
           <WindowControls />
         </main>

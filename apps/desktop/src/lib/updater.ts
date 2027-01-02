@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { create } from "zustand";
+import { resumeAfterUpdate } from "./launch-page";
 import { flushLocal } from "./persistence/attach";
 import { startTaskbarProgress } from "./taskbar";
 
@@ -137,6 +138,7 @@ export async function installAndRestart(): Promise<void> {
     patch({ failed: false });
     await ensureDownloaded();
     patch({ phase: "installing" });
+    resumeAfterUpdate(true);
     // On Windows the installer ends this process, so pending writes must be saved before.
     if (!(await flushLocal(FLUSH_TIMEOUT_MS))) console.error("Updating with local writes still pending");
     await holdMcpBridge();
@@ -145,6 +147,7 @@ export async function installAndRestart(): Promise<void> {
     await relaunch();
   } catch (error) {
     console.error("Update failed", error);
+    resumeAfterUpdate(false);
     if (useUpdater.getState().update?.phase === "installing") patch({ phase: "ready" });
     patch({ failed: true });
   } finally {
