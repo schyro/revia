@@ -3,6 +3,7 @@ import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { readPages, trashedTreeIds } from "@revia/core";
 import { databaseScope, TREE_SCOPE, useUndoShortcuts, whiteboardScope } from "../lib/undo";
 import { createPageAndOpen, useAppShortcuts } from "../lib/app-shortcuts";
+import { useScrollRestore } from "../lib/scroll-restore";
 import { createBackgroundSync } from "../lib/background-sync";
 import { startImageSync } from "../lib/team-images";
 import { publishMember } from "../lib/members";
@@ -167,6 +168,7 @@ function Workspace() {
   useSidebarSlide(sidebarSlot, sidebarHidden);
   const pageArea = useRef<HTMLDivElement>(null);
   usePageEnter(pageArea);
+  useScrollRestore(pageArea);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!isSidebarToggleKey(event)) return;

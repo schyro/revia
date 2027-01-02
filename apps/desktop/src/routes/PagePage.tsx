@@ -99,7 +99,7 @@ export function PagePage() {
       {page.whiteboard ? (
         <WhiteboardBody page={page} />
       ) : (
-      <div className="flex-1 overflow-y-auto">
+      <div data-page-scroll className="flex-1 overflow-y-auto">
         {page.folder ? (
           <FolderBody page={page} pages={pages} />
         ) : isDatabase ? (

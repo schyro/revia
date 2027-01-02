@@ -37,7 +37,7 @@ export function MyTasksPage() {
         <span data-tauri-drag-region className="flex-1 self-stretch" />
         <OnlineAvatars />
       </header>
-      <div className="flex-1 overflow-y-auto">
+      <div data-page-scroll className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-180 px-8 py-6">
           {!signedIn ? (
             <Empty title={t("tasks.teamspaceRequiredTitle")} text={t("tasks.teamspaceRequiredDescription")} />

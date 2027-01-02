@@ -58,7 +58,7 @@ function BinLayout({ title, actions, children }: { title: string; actions?: Reac
         <OnlineAvatars />
         {actions}
       </header>
-      <div className="flex-1 overflow-y-auto">
+      <div data-page-scroll className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-180 px-8 py-6">{children}</div>
       </div>
     </div>
