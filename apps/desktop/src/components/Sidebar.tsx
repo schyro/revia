@@ -9,6 +9,7 @@ import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { actionHint } from "../lib/actions";
 import { MenuItem, MenuLabel, MenuSeparator, openContextMenu, Popover, Submenu, type PopoverHandle } from "./ui/Popover";
 import type { PageMeta } from "@revia/core";
+import { usePageLabel } from "../lib/page-previews";
 import { usePages } from "../lib/workspace";
 import { createPageTemplate, pageTemplatesOf } from "../lib/templates";
 import { signOut, userColor, useSession } from "../lib/session";
@@ -358,6 +359,7 @@ function FavoriteRow({
   const params = useParams({ strict: false });
   const [, toggleFavorite] = useFavorite(page.id);
   const { rowRef, menuHandle, menu, renaming, startRename, endRename, rename } = usePageRow(page, pages, onMove);
+  const { label, untitled } = usePageLabel(page);
   const [drop, setDrop] = useState<"before" | "after" | null>(null);
   const flashing = useFlashing(favoriteMotionId(page.id));
   const active = params.pageId === page.id;
@@ -372,7 +374,7 @@ function FavoriteRow({
       <div
         ref={rowRef}
         role="treeitem"
-        aria-label={page.title || t("common.untitled")}
+        aria-label={label}
         aria-level={1}
         aria-selected={active}
         draggable={!renaming}
@@ -416,8 +418,8 @@ function FavoriteRow({
         {renaming ? (
           <RenameInput initial={page.title} onDone={rename} onCancel={endRename} />
         ) : (
-          <span className="min-w-0 flex-1 truncate" onDoubleClick={startRename}>
-            {page.title || t("common.untitled")}
+          <span className={`min-w-0 flex-1 truncate ${untitled ? "text-faint" : ""}`} onDoubleClick={startRename}>
+            {label}
           </span>
         )}
         {!renaming && (

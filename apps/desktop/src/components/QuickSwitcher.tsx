@@ -4,13 +4,15 @@ import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useF
 import { ArrowRight, Command, FilePlus, Plus, Search, type LucideIcon } from "lucide-react";
 import { hiddenTreeIds, inactiveTreeIds, type PageMeta } from "@revia/core";
 import { loadRecentPages, recordRecentPage } from "../lib/recent-pages";
+import { prunePreviews, usePageLabel } from "../lib/page-previews";
 import { indexScope } from "../lib/search-index";
 import { searchPages, type SearchResult } from "../lib/search";
 import { ancestorsOf, usePages } from "../lib/workspace";
+import { relativeTime } from "./InboxPanel";
 import { PageIcon } from "./PageIcon";
 import { CheckBox } from "./ui/CheckBox";
 import { MOTION, usePresence, type PresenceState } from "../lib/motion";
-import { useTranslation } from "../lib/i18n";
+import { useLocale, useTranslation } from "../lib/i18n";
 import { Trans } from "./ui/Trans";
 import { ACTIONS, actionHint, matchCommands, matchesAction, type ActionDef, type ActionGroup, type ActionId } from "../lib/actions";
 import { useCommandRunners, type CommandRunner } from "../lib/commands";
@@ -61,6 +63,9 @@ export function QuickSwitcher() {
     const match = /^\/p\/([^/]+)/.exec(pathname);
     if (match) recordRecentPage(indexScope(), decodeURIComponent(match[1]));
   }, [pathname]);
+
+  // The switcher is always mounted, so it also keeps the stored first lines in step with the titles.
+  useEffect(() => prunePreviews(indexScope(), pages), [pages]);
 
   useEffect(() => {
     const show = () => {
@@ -332,7 +337,9 @@ function ResultRow({
   all: PageMeta[];
 }) {
   const t = useTranslation();
+  const locale = useLocale();
   const { page, snippet } = row;
+  const { label, untitled } = usePageLabel(page);
   const crumbs = useMemo(
     () =>
       ancestorsOf(all, page)
@@ -355,11 +362,20 @@ function ResultRow({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="truncate text-[13.5px]">{page.title || t("common.untitled")}</span>
+          <span className={`truncate text-[13.5px] ${untitled ? "text-faint" : ""}`}>{label}</span>
           {page.archived && (
             <span className="shrink-0 rounded-sm border border-line px-1 text-[10.5px] text-faint uppercase">{t("search.archived")}</span>
           )}
           {crumbs && <span className="min-w-0 truncate text-[12px] text-faint">{crumbs}</span>}
+          {/* Only synced teamspaces record changes. */}
+          {page.updatedAt !== undefined && (
+            <span
+              data-tooltip={t("pageInfo.edited", { date: new Date(page.updatedAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) })}
+              className="ml-auto shrink-0 pl-2 text-[12px] text-faint"
+            >
+              {relativeTime(page.updatedAt, undefined, locale)}
+            </span>
+          )}
         </div>
         {snippet && <div className="mt-0.5 line-clamp-2 text-[12.5px] text-muted">{renderSnippet(snippet)}</div>}
       </div>

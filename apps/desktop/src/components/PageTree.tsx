@@ -5,6 +5,7 @@ import { childrenOf, createPage, descendantIds, movePage, updatePage, type PageM
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
 import { setExpanded, useExpanded } from "../lib/tree-expanded";
+import { usePageLabel } from "../lib/page-previews";
 import { databaseScope, TREE_SCOPE, undoable, undoableTree } from "../lib/undo";
 import { IconPicker } from "./IconPicker";
 import { PageIcon } from "./PageIcon";
@@ -117,6 +118,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const expand = (value: boolean) => setExpanded(page.id, value);
   const [drop, setDrop] = useState<DropPosition | null>(null);
   const { rowRef, menuHandle, menu, renaming, startRename, endRename, rename } = usePageRow(page, pages);
+  const { label, untitled } = usePageLabel(page);
   const itemRef = useRef<HTMLLIElement>(null);
   useGrowIn(page.id, itemRef);
   const flashing = useFlashing(page.id);
@@ -171,7 +173,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         ref={rowRef}
         role="treeitem"
         data-tree-id={page.id}
-        aria-label={page.title || (isFolder ? t("pages.untitledFolder") : t("common.untitled"))}
+        aria-label={label}
         aria-level={depth + 1}
         aria-expanded={isDatabase || isWhiteboard ? undefined : expanded}
         aria-selected={active}
@@ -245,8 +247,8 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         {renaming ? (
           <RenameInput initial={page.title} onDone={rename} onCancel={endRename} />
         ) : (
-          <span className="min-w-0 flex-1 truncate" onDoubleClick={startRename}>
-            {page.title || (isFolder ? t("pages.untitledFolder") : t("common.untitled"))}
+          <span className={`min-w-0 flex-1 truncate ${untitled ? "text-faint" : ""}`} onDoubleClick={startRename}>
+            {label}
           </span>
         )}
 

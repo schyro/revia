@@ -1,5 +1,6 @@
 import type * as Y from "yjs";
 import { docName, extractPageText, foldText, hasContent, type PageMention, type PageMeta } from "@revia/core";
+import { notePageText, previewBackfill, previewsBackfilled } from "./page-previews";
 import { indexedPageIds, indexPut } from "./search-store";
 import { useSession } from "./session";
 
@@ -40,6 +41,7 @@ export function attachIndexer(name: string, doc: Y.Doc): () => void {
     timer = undefined;
     const { text, mentions } = extractPageText(doc.getXmlFragment("content"));
     for (const listener of mentionListeners) listener(pageId, mentions);
+    notePageText(scope, pageId, text);
     if (text === lastText) return;
     lastText = text;
     indexPut(scope, pageId, text, foldText(text)).catch((error) => console.error("Search index write failed", error));
@@ -61,7 +63,8 @@ export function attachIndexer(name: string, doc: Y.Doc): () => void {
 }
 
 /**
- * Loads and indexes page docs that have no index entry yet, a few at a time. Used
+ * Loads and indexes page docs that have no index entry yet, one at a time, and once the
+ * untitled ones whose first line is not known (see page-previews.ts). Used
  * where background sync does not run (local workspace, signed out). `acquire`
  * opens a doc by name; the indexer attached by the doc layer does the indexing.
  */
@@ -70,12 +73,15 @@ export async function backfillIndex(
   acquire: (name: string) => { ready: Promise<void>; release: () => void },
   isCancelled: () => boolean,
 ): Promise<void> {
-  const indexed = new Set(await indexedPageIds(indexScope()));
-  const missing = pages.filter((page) => hasContent(page) && !indexed.has(page.id));
+  const scope = indexScope();
+  const indexed = new Set(await indexedPageIds(scope));
+  const unread = new Set(previewBackfill(scope, pages));
+  const missing = pages.filter((page) => hasContent(page) && (!indexed.has(page.id) || unread.has(page)));
   for (const page of missing) {
     if (isCancelled()) return;
     const acquired = acquire(docName.page(page.id));
     await acquired.ready;
     acquired.release();
   }
+  previewsBackfilled(scope);
 }
