@@ -3,12 +3,11 @@ import { ChevronDown, Copy, Eye, Pencil, Plus, Settings2, SquareKanban, Table2, 
 import {
   addView,
   duplicateView,
-  removeView,
   updateView,
   type DatabaseView,
   type PageMeta,
 } from "@revia/core";
-import { createRowInView, filterPrefill, initializeDatabase, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
+import { createRowInView, deleteView, filterPrefill, initializeDatabase, queryViewRows, useDatabaseDoc, useDatabaseState, useRows } from "../../lib/database";
 import { markCreated, MOTION, useLingering } from "../../lib/motion";
 import { usePages } from "../../lib/workspace";
 import { createRowTemplate, instantiate, rowTemplatesOf } from "../../lib/templates";
@@ -63,6 +62,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
     );
   }
 
+  // The id of a deleted view is kept, so undoing the deletion opens the view again.
   const view = state.views.find((v) => v.id === activeViewId) ?? state.views[0]!;
   const rows = queryViewRows(allRows, state.properties, view);
   // The peeked row stays open even when an edit makes it fall out of the filters. Templates
@@ -328,7 +328,7 @@ function ViewTab({
               <MenuItem
                 danger
                 onClick={() => {
-                  record(() => removeView(doc, view.id));
+                  deleteView(databaseId, doc, view);
                   close();
                 }}
               >

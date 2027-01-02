@@ -950,6 +950,7 @@ export const es = {
   "toast.archived": "«{name}» archivado",
   "toast.closeToTrayFailed": "«Cerrar a la bandeja» no funciona. Al cerrar la ventana se saldrá de Revia.",
   "toast.copyFailed": "No se pudo copiar al portapapeles",
+  "toast.deleted": "«{name}» eliminado",
   "toast.deleteFailed": "No se pudo eliminar definitivamente",
   "toast.duplicateFailed": "No se pudo duplicar",
   "toast.exported": "Exportación terminada",

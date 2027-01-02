@@ -936,6 +936,7 @@ export const tr = {
   "toast.archived": "“{name}” arşivlendi",
   "toast.closeToTrayFailed": "Tepsiye kapatma çalışmıyor. Pencereyi kapatmak Revia’dan çıkar.",
   "toast.copyFailed": "Panoya kopyalanamadı",
+  "toast.deleted": "“{name}” silindi",
   "toast.deleteFailed": "Kalıcı olarak silinemedi",
   "toast.duplicateFailed": "Çoğaltılamadı",
   "toast.exported": "Dışa aktarma tamamlandı",

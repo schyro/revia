@@ -5,11 +5,11 @@ import {
   addOption,
   countOptionUses,
   optionColors,
-  removeOption,
   updateOption,
   type PropertyDefinition,
   type SelectOption,
 } from "@revia/core";
+import { deleteOption } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
 import { MenuItem, MenuLabel, MenuSeparator } from "../ui/Popover";
 import { colorHex, nextOptionColor } from "./meta";
@@ -39,7 +39,7 @@ export function OptionEditMenu({
   const isStatus = property.type === "status";
   const record = (fn: () => void, mergeKey?: string) => undoableRows(databaseId, doc, fn, mergeKey ? { mergeKey } : {});
   const remove = (moveTo: string | null) => {
-    record(() => removeOption(doc, property.id, option.id, { moveTo }));
+    deleteOption(databaseId, doc, property.id, option, moveTo);
     close();
   };
 

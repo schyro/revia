@@ -21,6 +21,9 @@ import {
   removeProperty,
   removeRow,
   removeView,
+  restoreOption,
+  restoreProperty,
+  restoreView,
   setDueProperty,
   setValue,
   updateOption,
@@ -560,5 +563,158 @@ describe("settings and complete options", () => {
     setDueProperty(a, "x");
     sync(a, b);
     expect(readDatabaseSettings(b).dueProperty).toBe("x");
+  });
+});
+
+describe("restoring what a removal took away", () => {
+  const value = (doc: Y.Doc, row: string, property: string) => readRows(doc).get(row)?.values[property];
+  const addOptions = (doc: Y.Doc, property: string) =>
+    ["A", "B", "C"].map((name) => addOption(doc, property, { name })) as [string, string, string];
+  /** The doc as another device sees it: a restore must survive a sync, not just work locally. */
+  const synced = (doc: Y.Doc) => {
+    const other = new Y.Doc();
+    for (const name of ["properties", "views", "rows", "settings"]) other.getMap(name);
+    sync(doc, other);
+    return other;
+  };
+
+  it("restoreProperty brings back every field and its references", () => {
+    const doc = new Y.Doc();
+    const first = addProperty(doc, { name: "First", type: "text" });
+    const status = addProperty(doc, { name: "Status", type: "status" });
+    const option = addOption(doc, status, { name: "To do" });
+    addProperty(doc, { name: "Last", type: "text" });
+    const raw = doc.getMap<Y.Map<unknown>>("properties").get(status)!;
+    raw.set("future", { a: 1 });
+    raw.set("nested", new Y.Map([["b", 2]]));
+    addView(doc, { name: "Board", type: "board", groupBy: status });
+    const table = addView(doc, { name: "Table", type: "table" });
+    updateView(doc, table, { hiddenProperties: [first, status] });
+    setDueProperty(doc, status);
+    setValue(doc, "r1", status, option);
+    const before = doc.toJSON();
+
+    const removed = removeProperty(doc, status)!;
+    expect(names(doc)).toEqual(["First", "Last"]);
+    restoreProperty(doc, removed);
+
+    expect(synced(doc).toJSON()).toEqual(before);
+    expect(names(doc)).toEqual(["First", "Status", "Last"]);
+    expect(doc.getMap<Y.Map<unknown>>("properties").get(status)!.get("nested")).toBeInstanceOf(Y.Map);
+  });
+
+  it("restoreProperty keeps a grouping, a due date and a deleted view changed since", () => {
+    const doc = new Y.Doc();
+    const a = addProperty(doc, { name: "A", type: "select" });
+    const b = addProperty(doc, { name: "B", type: "select" });
+    const board = addView(doc, { name: "Board", type: "board", groupBy: a });
+    const gone = addView(doc, { name: "Gone", type: "board", groupBy: a });
+    setDueProperty(doc, a);
+    const removed = removeProperty(doc, a)!;
+    updateView(doc, board, { groupBy: b });
+    setDueProperty(doc, null);
+    removeView(doc, gone);
+    restoreProperty(doc, removed);
+    expect(names(doc)).toEqual(["A", "B"]);
+    expect(readViews(doc).map((v) => [v.id, v.groupBy])).toEqual([[board, b]]);
+    expect(readDatabaseSettings(doc).dueProperty).toBeNull();
+  });
+
+  it("does nothing when the entry is back already, or never existed", () => {
+    const doc = new Y.Doc();
+    const a = addProperty(doc, { name: "A", type: "text" });
+    const removed = removeProperty(doc, a)!;
+    restoreProperty(doc, removed);
+    updateProperty(doc, a, { name: "Renamed" });
+    restoreProperty(doc, removed);
+    expect(names(doc)).toEqual(["Renamed"]);
+    expect(removeProperty(doc, "missing")).toBeNull();
+    expect(removeView(doc, "missing")).toBeNull();
+  });
+
+  it("restoreView brings back the view where it was, with unknown fields", () => {
+    const doc = new Y.Doc();
+    const a = addView(doc, { name: "A", type: "table" });
+    addView(doc, { name: "B", type: "table" });
+    updateView(doc, a, { filters: [{ id: "f", propertyId: "title", op: "contains", value: "x" }] });
+    doc.getMap<Y.Map<unknown>>("views").get(a)!.set("future", true);
+    const before = doc.getMap("views").toJSON();
+    const removed = removeView(doc, a)!;
+    expect(readViews(doc).map((v) => v.name)).toEqual(["B"]);
+    restoreView(doc, removed);
+    expect(synced(doc).getMap("views").toJSON()).toEqual(before);
+    expect(readViews(doc).map((v) => v.name)).toEqual(["A", "B"]);
+  });
+
+  it("restoreOption brings back the option, row values and view filters", () => {
+    const doc = new Y.Doc();
+    const tags = addProperty(doc, { name: "Tags", type: "multiSelect" });
+    const [a, b, c] = addOptions(doc, tags);
+    updateOption(doc, tags, b, { complete: true });
+    setValue(doc, "r1", tags, [b, c]);
+    setValue(doc, "r2", tags, [a]);
+    const view = addView(doc, { name: "Table", type: "table" });
+    updateView(doc, view, { filters: [{ id: "f", propertyId: tags, op: "hasAnyOf", value: [a, b] }] });
+    const state = (d: Y.Doc) => ["properties", "views", "rows"].map((name) => d.getMap(name).toJSON());
+    const before = state(doc);
+    restoreOption(doc, removeOption(doc, tags, b)!);
+    expect(state(synced(doc))).toEqual(before);
+    expect(removeOption(doc, tags, "missing")).toBeNull();
+  });
+
+  it("restoreOption returns rows from the option they moved to, unless they changed since", () => {
+    const doc = new Y.Doc();
+    const status = addProperty(doc, { name: "Status", type: "status" });
+    const [a, b, c] = addOptions(doc, status);
+    for (const row of ["r1", "r2", "r4"]) setValue(doc, row, status, a);
+    setValue(doc, "r3", status, b);
+    const removed = removeOption(doc, status, a, { moveTo: b })!;
+    setValue(doc, "r2", status, c);
+    removeRow(doc, "r4");
+    restoreOption(doc, removed);
+    expect(["r1", "r2", "r3", "r4"].map((row) => value(doc, row, status))).toEqual([a, c, b, undefined]);
+    expect(readProperties(doc)[0]!.options!.map((o) => o.id)).toEqual([a, b, c]);
+  });
+
+  it("restoreOption merges into lists edited since and leaves cleared ones", () => {
+    const doc = new Y.Doc();
+    const tags = addProperty(doc, { name: "Tags", type: "multiSelect" });
+    const [a, b, c] = addOptions(doc, tags);
+    for (const row of ["added", "taken", "cleared"]) setValue(doc, row, tags, [a, b]);
+    const view = addView(doc, { name: "Table", type: "table" });
+    const filter = (id: string, ids: string[]) => ({ id, propertyId: tags, op: "hasAnyOf", value: ids });
+    updateView(doc, view, { filters: [filter("f1", [a]), filter("f2", [a])] });
+    const removed = removeOption(doc, tags, a)!;
+    setValue(doc, "added", tags, [b, c]);
+    setValue(doc, "taken", tags, [c]);
+    setValue(doc, "cleared", tags, undefined);
+    updateView(doc, view, { filters: [filter("f2", [c])] });
+    restoreOption(doc, removed);
+    expect(value(doc, "added", tags)).toEqual([a, b, c]);
+    expect(value(doc, "taken", tags)).toEqual([a, c]);
+    expect(value(doc, "cleared", tags)).toBeUndefined();
+    expect(readViews(doc)[0]!.filters).toEqual([filter("f2", [a, c])]);
+  });
+
+  it("two removed options both come back to a row that had them", () => {
+    const doc = new Y.Doc();
+    const tags = addProperty(doc, { name: "Tags", type: "multiSelect" });
+    const [a, b] = addOptions(doc, tags);
+    setValue(doc, "r", tags, [a, b]);
+    const first = removeOption(doc, tags, a)!;
+    const second = removeOption(doc, tags, b)!;
+    restoreOption(doc, first);
+    expect(value(doc, "r", tags)).toEqual([a]);
+    restoreOption(doc, second);
+    expect(value(doc, "r", tags)).toEqual([b, a]);
+  });
+
+  it("restoreOption does nothing once its property is gone", () => {
+    const doc = new Y.Doc();
+    const status = addProperty(doc, { name: "Status", type: "status" });
+    const removed = removeOption(doc, status, addOption(doc, status, { name: "A" }))!;
+    removeProperty(doc, status);
+    restoreOption(doc, removed);
+    expect(readProperties(doc)).toEqual([]);
   });
 });

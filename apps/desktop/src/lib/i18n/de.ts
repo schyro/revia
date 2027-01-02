@@ -936,6 +936,7 @@ export const de = {
   "toast.archived": "„{name}“ archiviert",
   "toast.closeToTrayFailed": "„In den Infobereich schließen“ funktioniert nicht. Das Schließen des Fensters beendet Revia.",
   "toast.copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
+  "toast.deleted": "„{name}“ gelöscht",
   "toast.deleteFailed": "Endgültiges Löschen fehlgeschlagen",
   "toast.duplicateFailed": "Duplizieren fehlgeschlagen",
   "toast.exported": "Export abgeschlossen",

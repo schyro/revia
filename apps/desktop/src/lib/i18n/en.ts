@@ -934,6 +934,7 @@ export const en = {
   "toast.archived": "“{name}” archived",
   "toast.closeToTrayFailed": "Close to tray is not working. Closing the window will quit Revia.",
   "toast.copyFailed": "Could not copy to the clipboard",
+  "toast.deleted": "“{name}” deleted",
   "toast.deleteFailed": "Could not delete permanently",
   "toast.duplicateFailed": "Could not duplicate",
   "toast.exported": "Export finished",

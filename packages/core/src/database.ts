@@ -11,6 +11,7 @@ import {
   type ViewSort,
 } from "./schema";
 import { rankBetween, sortByRank } from "./order";
+import { copyMapInto } from "./yjs-copy";
 
 // The core tsconfig has neither DOM nor Node typings; every supported runtime provides this global.
 declare const crypto: { randomUUID(): string };
@@ -191,21 +192,87 @@ export function updateProperty(
   });
 }
 
-/** Removes a property and every reference to it from views. Row values are left as is. */
-export function removeProperty(doc: Y.Doc, id: string): void {
+/** A copy of an entry's fields that outlives it. Unknown fields and nested shared types are kept. */
+function detachedCopy(entry: EntryMap): EntryMap {
+  // Shared types can only be read inside a doc, so the copy gets a doc of its own.
+  const copy = new Y.Doc().getMap<unknown>("entry");
+  copyMapInto(entry, copy);
+  return copy;
+}
+
+/** Puts a copied entry back under its id, unless something holds that id again. */
+function restoreEntry(map: Y.Map<EntryMap>, id: string, fields: EntryMap): boolean {
+  if (map.has(id)) return false;
+  const entry: EntryMap = new Y.Map<unknown>();
+  map.set(id, entry);
+  copyMapInto(fields, entry);
+  return true;
+}
+
+/** What `removeProperty` took away, for `restoreProperty`. */
+export type RemovedProperty = {
+  id: string;
+  fields: Y.Map<unknown>;
+  wasDue: boolean;
+  /** Views that grouped by the property. */
+  groupedViews: string[];
+  /** Views that hid the property. */
+  hiddenIn: string[];
+};
+
+/**
+ * Removes a property and every reference to it from views. Row values are left as is.
+ * Returns what `restoreProperty` needs to bring it back, or null when there was none.
+ */
+export function removeProperty(doc: Y.Doc, id: string): RemovedProperty | null {
+  const property = propertiesMap(doc).get(id);
+  const removed: RemovedProperty | null = property
+    ? { id, fields: detachedCopy(property), wasDue: false, groupedViews: [], hiddenIn: [] }
+    : null;
   doc.transact(() => {
     propertiesMap(doc).delete(id);
-    if (settingsMap(doc).get("dueProperty") === id) settingsMap(doc).delete("dueProperty");
-    viewsMap(doc).forEach((view) => {
-      if (view.get("groupBy") === id) view.set("groupBy", null);
+    if (settingsMap(doc).get("dueProperty") === id) {
+      settingsMap(doc).delete("dueProperty");
+      if (removed) removed.wasDue = true;
+    }
+    viewsMap(doc).forEach((view, viewId) => {
+      if (view.get("groupBy") === id) {
+        view.set("groupBy", null);
+        removed?.groupedViews.push(viewId);
+      }
       const hidden = view.get("hiddenProperties");
       if (Array.isArray(hidden) && hidden.includes(id)) {
         view.set(
           "hiddenProperties",
           hidden.filter((h) => h !== id),
         );
+        removed?.hiddenIn.push(viewId);
       }
     });
+  });
+  return removed;
+}
+
+/**
+ * Reverses one `removeProperty`. References come back only where nothing took their place
+ * since: a view grouped by another property, or a newly chosen due date, stays.
+ */
+export function restoreProperty(doc: Y.Doc, removed: RemovedProperty): void {
+  doc.transact(() => {
+    if (!restoreEntry(propertiesMap(doc), removed.id, removed.fields)) return;
+    const settings = settingsMap(doc);
+    if (removed.wasDue && !settings.has("dueProperty")) settings.set("dueProperty", removed.id);
+    for (const viewId of removed.groupedViews) {
+      const view = viewsMap(doc).get(viewId);
+      if (view && view.get("groupBy") === null) view.set("groupBy", removed.id);
+    }
+    for (const viewId of removed.hiddenIn) {
+      const view = viewsMap(doc).get(viewId);
+      if (!view) continue;
+      const raw = view.get("hiddenProperties");
+      const hidden: unknown[] = Array.isArray(raw) ? raw : [];
+      if (!hidden.includes(removed.id)) view.set("hiddenProperties", [...hidden, removed.id]);
+    }
   });
 }
 
@@ -310,16 +377,28 @@ export function moveOption(
   });
 }
 
+/** What `removeOption` took away, for `restoreOption`. Values are as they were stored. */
+export type RemovedOption = {
+  propertyId: string;
+  option: SelectOption;
+  /** Position in the stored array; it orders options without a rank. */
+  index: number;
+  rows: { rowId: string; before: unknown; after: unknown }[];
+  filters: { viewId: string; filterId: unknown; before: unknown[]; after: unknown[] }[];
+};
+
 /**
  * Removes an option. Row values that used it move to `moveTo` (another option of the
- * same property) or are cleared, and view filters stop referring to it.
+ * same property) or are cleared, and view filters stop referring to it. Returns what
+ * `restoreOption` needs to bring it back, or null when there was none.
  */
 export function removeOption(
   doc: Y.Doc,
   propertyId: string,
   optionId: string,
   opts: { moveTo?: string | null } = {},
-): void {
+): RemovedOption | null {
+  let removed: RemovedOption | null = null;
   doc.transact(() => {
     const property = requireEntry(propertiesMap(doc), propertyId, "Property");
     const options = readOptions(property);
@@ -327,37 +406,101 @@ export function removeOption(
       opts.moveTo && opts.moveTo !== optionId && options.some((option) => option.id === opts.moveTo)
         ? opts.moveTo
         : null;
+    const rows: RemovedOption["rows"] = [];
+    const changedFilters: RemovedOption["filters"] = [];
+    const index = options.findIndex((option) => option.id === optionId);
+    const option = options[index];
+    if (option) removed = { propertyId, option, index, rows, filters: changedFilters };
     property.set(
       "options",
       options.filter((option) => option.id !== optionId),
     );
-    rowsMap(doc).forEach((row) => {
+    rowsMap(doc).forEach((row, rowId) => {
       const values = row.get("values");
       if (!(values instanceof Y.Map)) return;
       const value: unknown = values.get(propertyId);
       if (value === optionId) {
         if (moveTo) values.set(propertyId, moveTo);
         else values.delete(propertyId);
+        rows.push({ rowId, before: value, after: moveTo ?? undefined });
       } else if (Array.isArray(value) && value.includes(optionId)) {
         const next: unknown[] = moveTo
           ? [...new Set(value.map((v: unknown) => (v === optionId ? moveTo : v)))]
           : value.filter((v: unknown) => v !== optionId);
         values.set(propertyId, next);
+        rows.push({ rowId, before: value, after: next });
       }
     });
-    viewsMap(doc).forEach((view) => {
+    viewsMap(doc).forEach((view, viewId) => {
       const filters = view.get("filters");
       if (!Array.isArray(filters)) return;
       let changed = false;
       const next = filters.map((filter: unknown) => {
         if (typeof filter !== "object" || filter === null) return filter;
-        const { propertyId: target, value } = filter as { propertyId?: unknown; value?: unknown };
+        const { id, propertyId: target, value } = filter as { id?: unknown; propertyId?: unknown; value?: unknown };
         if (target !== propertyId || !Array.isArray(value) || !value.includes(optionId)) return filter;
         changed = true;
-        return { ...filter, value: value.filter((v: unknown) => v !== optionId) };
+        const rest: unknown[] = value.filter((v: unknown) => v !== optionId);
+        changedFilters.push({ viewId, filterId: id, before: value, after: rest });
+        return { ...filter, value: rest };
       });
       if (changed) view.set("filters", next);
     });
+  });
+  return removed;
+}
+
+/**
+ * `current` with a removal reversed. Single values must still be what the removal left
+ * behind. Lists keep what was added or taken out since, but one that was cleared, or lost
+ * the option the removal moved it to, was given a new value. Undefined: leave as is.
+ */
+function reverseRemoval(before: unknown, after: unknown, current: unknown): unknown {
+  if (!Array.isArray(before) || !Array.isArray(after)) return current === after ? before : undefined;
+  if (!Array.isArray(current)) return undefined;
+  const has = (list: unknown[], v: unknown) => list.includes(v);
+  if (after.some((v: unknown) => !has(before, v) && !has(current, v))) return undefined;
+  const kept = before.filter((v: unknown) => !has(after, v) || has(current, v));
+  return [...new Set<unknown>([...kept, ...current.filter((v: unknown) => !has(after, v))])];
+}
+
+/**
+ * Reverses one `removeOption`: the option, and the row values and view filters that used
+ * it, except the ones changed since.
+ */
+export function restoreOption(doc: Y.Doc, removed: RemovedOption): void {
+  const { propertyId, option } = removed;
+  doc.transact(() => {
+    const property = propertiesMap(doc).get(propertyId);
+    if (!property) return;
+    const options = [...readOptions(property)];
+    if (options.some((o) => o.id === option.id)) return;
+    options.splice(removed.index, 0, option);
+    property.set("options", sortOptions(options));
+
+    for (const { rowId, before, after } of removed.rows) {
+      const values = rowsMap(doc).get(rowId)?.get("values");
+      if (!(values instanceof Y.Map)) continue;
+      const value = reverseRemoval(before, after, values.get(propertyId));
+      if (value !== undefined) values.set(propertyId, value);
+    }
+
+    for (const viewId of new Set(removed.filters.map((f) => f.viewId))) {
+      const view = viewsMap(doc).get(viewId);
+      const filters = view?.get("filters");
+      if (!view || !Array.isArray(filters)) continue;
+      view.set(
+        "filters",
+        filters.map((filter: unknown) => {
+          if (typeof filter !== "object" || filter === null) return filter;
+          const current = filter as { id?: unknown; propertyId?: unknown; value?: unknown };
+          const change = removed.filters.find((f) => f.viewId === viewId && f.filterId === current.id);
+          if (!change || current.propertyId !== propertyId) return filter;
+          const value = reverseRemoval(change.before, change.after, current.value);
+          return value === undefined ? filter : { ...filter, value };
+        }),
+      );
+    }
   });
 }
 
@@ -460,9 +603,24 @@ export function duplicateView(doc: Y.Doc, id: string): string {
   return newId;
 }
 
-export function removeView(doc: Y.Doc, id: string): void {
+/** What `removeView` took away, for `restoreView`. */
+export type RemovedView = { id: string; fields: Y.Map<unknown> };
+
+/** Removes a view. Returns what `restoreView` needs to bring it back, or null when there was none. */
+export function removeView(doc: Y.Doc, id: string): RemovedView | null {
+  const view = viewsMap(doc).get(id);
+  if (!view) return null;
+  const removed = { id, fields: detachedCopy(view) };
   doc.transact(() => {
     viewsMap(doc).delete(id);
+  });
+  return removed;
+}
+
+/** Reverses one `removeView`. */
+export function restoreView(doc: Y.Doc, removed: RemovedView): void {
+  doc.transact(() => {
+    restoreEntry(viewsMap(doc), removed.id, removed.fields);
   });
 }
 

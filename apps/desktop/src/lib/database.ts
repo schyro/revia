@@ -12,8 +12,14 @@ import {
   queryRows,
   readValue,
   readViews,
+  removeOption,
+  removeProperty,
+  removeView,
   restoreFromArchive,
   restoreFromTrash,
+  restoreOption,
+  restoreProperty,
+  restoreView,
   setValue,
   trashPage,
   updatePage,
@@ -21,6 +27,7 @@ import {
   type PageMeta,
   type PropertyDefinition,
   type RowData,
+  type SelectOption,
   type ValueWriter,
 } from "@revia/core";
 import { acquireDoc, syncTarget, useDoc } from "./docs";
@@ -261,4 +268,56 @@ function removeRows(
       ? translate(one, { name: only?.title || translate("common.untitled") })
       : translate(many, { count: rowIds.length });
   withUndoToast(databaseScope(databaseId), message, each(remove), each((id) => restore(workspaceDoc, id)));
+}
+
+/*
+ * Deleting parts of the schema. Each is one entry in the database's undo history, with a
+ * toast that offers to undo it.
+ */
+
+export function deleteProperty(databaseId: string, doc: Y.Doc, property: PropertyDefinition): void {
+  removeSchema(databaseId, doc, property.name, () => removeProperty(doc, property.id), restoreProperty);
+}
+
+export function deleteView(databaseId: string, doc: Y.Doc, view: DatabaseView): void {
+  removeSchema(databaseId, doc, view.name, () => removeView(doc, view.id), restoreView);
+}
+
+/** `moveTo` is the option that rows using the deleted one get instead; null clears them. */
+export function deleteOption(
+  databaseId: string,
+  doc: Y.Doc,
+  propertyId: string,
+  option: SelectOption,
+  moveTo: string | null = null,
+): void {
+  removeSchema(databaseId, doc, option.name, () => removeOption(doc, propertyId, option.id, { moveTo }), restoreOption);
+}
+
+function removeSchema<T>(
+  databaseId: string,
+  doc: Y.Doc,
+  name: string,
+  remove: () => T | null,
+  restore: (doc: Y.Doc, removed: T) => void,
+): void {
+  let removed: T | null = null;
+  const revert = () => {
+    const taken = removed;
+    if (taken === null) return;
+    // The toast outlives the database's screen, and with it possibly the open doc.
+    const current = acquireDoc(docName.database(databaseId));
+    void current.ready
+      .then(() => undoableRows(databaseId, current.doc, () => restore(current.doc, taken)))
+      .catch((error: unknown) => console.error("Could not undo the deletion", error))
+      .finally(() => current.release());
+  };
+  withUndoToast(
+    databaseScope(databaseId),
+    translate("toast.deleted", { name: name || translate("common.untitled") }),
+    () => {
+      removed = undoableRows(databaseId, doc, remove);
+    },
+    revert,
+  );
 }

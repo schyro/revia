@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type * as Y from "yjs";
 import { Check, Plus, Trash } from "lucide-react";
-import { addOption, removeOption, type PropertyDefinition } from "@revia/core";
+import { addOption, type PropertyDefinition } from "@revia/core";
+import { deleteOption } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
 import { nextOptionColor } from "./meta";
 import { OptionChip } from "./OptionChip";
@@ -75,7 +76,7 @@ export function OptionPicker({
               aria-label={t("database.option.deleteNamed", { name: option.name })}
               onClick={(e) => {
                 e.stopPropagation();
-                undoableRows(databaseId, doc, () => removeOption(doc, property.id, option.id));
+                deleteOption(databaseId, doc, property.id, option);
               }}
               className="hidden size-5 place-items-center rounded text-faint group-hover:grid hover:text-danger"
             >

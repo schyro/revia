@@ -5,7 +5,6 @@ import {
   addProperty,
   readDatabaseSettings,
   readProperties,
-  removeProperty,
   resolveDueProperty,
   setDueProperty,
   updateOption,
@@ -20,6 +19,7 @@ import { isOptionType, propertyTypeMeta, selectableTypes } from "./meta";
 import { ColorDot } from "./OptionChip";
 import { useSession } from "../../lib/session";
 import { useTranslation } from "../../lib/i18n";
+import { deleteProperty } from "../../lib/database";
 import { undoableRows } from "../../lib/undo";
 
 /**
@@ -145,7 +145,7 @@ export function PropertyMenu({
           <MenuItem
             danger
             onClick={() => {
-              record(() => removeProperty(doc, property.id));
+              deleteProperty(databaseId, doc, property);
               close();
             }}
           >
