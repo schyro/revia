@@ -2,30 +2,28 @@ import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import {
+  DEFAULT_REMEMBERED,
+  modeOf,
+  rememberTheme,
+  rememberedFrom,
+  resolveTheme,
+  themes,
+  type RememberedThemes,
+  type ThemeMode,
+  type ThemePreference,
+} from "./themes";
+
+export { modeOf, resolveTheme, themes, toggledTheme, type ThemeId, type ThemeMode, type ThemePreference } from "./themes";
 
 /*
  * Per-device appearance preferences. They are UI state, not shared team data, so they
  * live in localStorage: it is synchronous, which lets the inline script in index.html
  * apply them before the first paint. That script duplicates STORAGE_KEY, LEGACY_KEY,
- * the theme ids with their modes, the attribute names and the accepted values; keep both
- * in sync.
+ * the theme ids with their modes (lib/themes.ts), the attribute names and the accepted
+ * values; keep both in sync.
  */
 
-export const themes = [
-  { id: "daylight", labelKey: "settings.theme.daylight", mode: "light" },
-  { id: "paper", labelKey: "settings.theme.paper", mode: "light" },
-  { id: "rose", labelKey: "settings.theme.rose", mode: "light" },
-  { id: "midnight", labelKey: "settings.theme.midnight", mode: "dark" },
-  { id: "dusk", labelKey: "settings.theme.dusk", mode: "dark" },
-  { id: "forest", labelKey: "settings.theme.forest", mode: "dark" },
-  { id: "obsidian", labelKey: "settings.theme.obsidian", mode: "dark" },
-  { id: "plum", labelKey: "settings.theme.plum", mode: "dark" },
-] as const;
-
-export type ThemeId = (typeof themes)[number]["id"];
-export type ThemeMode = "light" | "dark";
-/** "system" follows the OS between Daylight and Midnight. */
-export type ThemePreference = "system" | ThemeId;
 /** Text size of page content (title and editor). The rest of the UI keeps its size. */
 export type TextSize = "small" | "default" | "large";
 /** Width of document pages. Boards and tables always use the full width. */
@@ -46,9 +44,7 @@ const STORAGE_KEY = "revia-appearance";
 /** Before named themes, only the mode was stored here as "system" | "light" | "dark". */
 const LEGACY_KEY = "revia-theme";
 
-const SYSTEM_THEMES: Record<ThemeMode, ThemeId> = { light: "daylight", dark: "midnight" };
-
-type AppearanceState = {
+type AppearanceState = RememberedThemes & {
   theme: ThemePreference;
   textSize: TextSize;
   pageWidth: PageWidth;
@@ -85,13 +81,14 @@ export const useAppearance = create<AppearanceState>()(
   persist(
     (set) => ({
       theme: "system",
+      ...DEFAULT_REMEMBERED,
       textSize: "default",
       pageWidth: "default",
       boardCardStyle: "compact",
       motion: "system",
       scale: 1,
       spellCheck: true,
-      setTheme: (theme) => set({ theme }),
+      setTheme: (theme) => set((state) => ({ theme, ...rememberTheme(state, theme) })),
       setTextSize: (textSize) => set({ textSize }),
       setPageWidth: (pageWidth) => set({ pageWidth }),
       setBoardCardStyle: (boardCardStyle) => set({ boardCardStyle }),
@@ -102,13 +99,15 @@ export const useAppearance = create<AppearanceState>()(
     {
       name: STORAGE_KEY,
       version: 1,
-      partialize: ({ theme, textSize, pageWidth, boardCardStyle, motion, scale, spellCheck }) => ({ theme, textSize, pageWidth, boardCardStyle, motion, scale, spellCheck }),
+      partialize: ({ theme, lastLight, lastDark, textSize, pageWidth, boardCardStyle, motion, scale, spellCheck }) => ({ theme, lastLight, lastDark, textSize, pageWidth, boardCardStyle, motion, scale, spellCheck }),
       // Values written by a newer or older version must not break the app.
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as Partial<Record<keyof AppearanceState, unknown>>;
+        const theme = themeFrom(stored.theme) ?? current.theme;
         return {
           ...current,
-          theme: themeFrom(stored.theme) ?? current.theme,
+          theme,
+          ...rememberedFrom(stored.lastLight, stored.lastDark, theme),
           textSize: textSizes.includes(stored.textSize as TextSize) ? (stored.textSize as TextSize) : current.textSize,
           pageWidth: pageWidths.includes(stored.pageWidth as PageWidth) ? (stored.pageWidth as PageWidth) : current.pageWidth,
           boardCardStyle: boardCardStyles.find((style) => style.value === stored.boardCardStyle)?.value ?? current.boardCardStyle,
@@ -142,15 +141,6 @@ const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
 function subscribeSystem(onChange: () => void) {
   darkQuery.addEventListener("change", onChange);
   return () => darkQuery.removeEventListener("change", onChange);
-}
-
-/** The palette shown for a preference, after resolving "system" against the OS setting. */
-export function resolveTheme(preference: ThemePreference, systemDark: boolean): ThemeId {
-  return preference === "system" ? SYSTEM_THEMES[systemDark ? "dark" : "light"] : preference;
-}
-
-export function modeOf(theme: ThemeId): ThemeMode {
-  return themes.find((t) => t.id === theme)?.mode ?? "light";
 }
 
 /** Light or dark for the theme on screen, for components that only know those two (BlockNote). */

@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { readPages, trashedTreeIds } from "@revia/core";
 import type { ActionId } from "./actions";
-import { modeOf, resolveTheme, useAppearance } from "./appearance";
+import { changeTheme, toggledTheme, useAppearance } from "./appearance";
 import { useCreateActions } from "./create-actions";
 import { toggleFavoritePage } from "./favorites";
 import { copyPageLink } from "./page-link";
@@ -72,9 +72,9 @@ export function useCommandRunners(): CommandRunners {
       "sidebar.toggle": { run: () => useSidebarPrefs.getState().toggleHidden() },
       "theme.toggle": {
         run: () => {
-          const { theme, setTheme } = useAppearance.getState();
+          const { theme, lastLight, lastDark } = useAppearance.getState();
           const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          setTheme(modeOf(resolveTheme(theme, systemDark)) === "dark" ? "daylight" : "midnight");
+          changeTheme(toggledTheme(theme, systemDark, { lastLight, lastDark }));
         },
       },
       "page.toggleFavorite": {
