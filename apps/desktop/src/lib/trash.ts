@@ -24,10 +24,11 @@ import {
 import { acquireDoc, waitForSync } from "./docs";
 import { translate, type MessageKey, type Translate } from "./i18n";
 import { compactLocal } from "./persistence/attach";
-import { currentUserId } from "./session";
+import { activeTeamspace, currentUserId } from "./session";
 import { showToast } from "./toast";
 import { databaseScope, TREE_SCOPE, undoable, undoableTree } from "./undo";
 import { withUndoToast } from "./undo-toast";
+import { pruneViews, removeViews, viewScope } from "./whiteboard-view";
 import { isLocalWorkspace, workspaceDoc, workspaceProvider } from "./workspace";
 
 /** Transaction origin of purges. No undo history tracks it: a purge cannot be undone. */
@@ -140,6 +141,7 @@ export async function deletePermanently(rootIds: string[]): Promise<void> {
   const byId = new Map(pages.map((p) => [p.id, p]));
 
   removePages(workspaceDoc, ids, purgeOrigin);
+  removeViews(localStorage, ids);
 
   const jobs: Array<() => Promise<void>> = [];
   const rowsByDatabase = new Map<string, string[]>();
@@ -165,30 +167,45 @@ export async function deletePermanently(rootIds: string[]): Promise<void> {
   }
 }
 
+/** Whether the workspace doc can be trusted to list every page: always locally, else once synced. */
+async function workspaceSynced(): Promise<boolean> {
+  if (isLocalWorkspace()) return true;
+  const provider = workspaceProvider();
+  return !!provider && (await waitForSync(provider, WORKSPACE_SYNC_TIMEOUT_MS)) && provider.wsconnected;
+}
+
+/** Forgets the saved whiteboard viewports of pages that are gone, e.g. deleted on another device. */
+async function pruneWhiteboardViews(): Promise<void> {
+  const doc = workspaceDoc;
+  const scope = viewScope(activeTeamspace()?.repoId ?? null);
+  // A workspace opened while waiting has its own run.
+  if (!(await workspaceSynced()) || doc !== workspaceDoc) return;
+  pruneViews(localStorage, scope, new Set(readPages(doc).map((p) => p.id)), Date.now());
+}
+
 /**
  * Purges Trash items older than the teamspace's retention period. In a teamspace this
  * only runs once the workspace doc is synced with the relay, so a stale copy cannot purge
  * a page someone else has restored in the meantime. Safe to run on several clients at once.
  */
 export async function purgeExpired(now = Date.now()): Promise<number> {
-  if (!isLocalWorkspace()) {
-    const provider = workspaceProvider();
-    if (!provider || !(await waitForSync(provider, WORKSPACE_SYNC_TIMEOUT_MS)) || !provider.wsconnected) return 0;
-  }
+  if (!(await workspaceSynced())) return 0;
   const retention = trashRetentionDays(readWorkspaceSettings(workspaceDoc));
   const expired = expiredTrashItems(readPages(workspaceDoc), now, retention);
   if (expired.length > 0) await deletePermanently(expired.map((p) => p.id));
   return expired.length;
 }
 
-/** Runs `purgeExpired` now and every hour while the workspace stays open. Returns a stop function. */
+/** Runs `purgeExpired` and the viewport cleanup now and every hour while the workspace stays open. Returns a stop function. */
 export function startAutoPurge(): () => void {
   let stopped = false;
   let running = false;
   const run = () => {
     if (stopped || running) return;
     running = true;
-    void purgeExpired()
+    void pruneWhiteboardViews()
+      .catch((error: unknown) => console.error("Could not clean up whiteboard viewports", error))
+      .then(() => purgeExpired())
       .catch((error: unknown) => console.error("Could not purge the Trash", error))
       .finally(() => {
         running = false;

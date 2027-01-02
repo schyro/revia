@@ -34,8 +34,9 @@ import { translate, useTranslation, type MessageKey } from "../../lib/i18n";
 import { showError, showToast } from "../../lib/toast";
 import { ArrowDownToLine, ArrowUpToLine, BoxSelect, Circle, Copy, Diamond, Frame, Image as ImageIcon, ImagePlus, Lock, LockOpen, Maximize, Square, StickyNote, Trash2, Type } from "lucide-react";
 import { syncTarget, waitForSync } from "../../lib/docs";
-import { useSession } from "../../lib/session";
+import { activeTeamspace, useSession } from "../../lib/session";
 import { actionById, toolActionId } from "../../lib/actions";
+import { loadView, saveView, viewScope } from "../../lib/whiteboard-view";
 import { copyImage, ImageCache, importImage, renderPng, storeImage, type ImageHome } from "./assets";
 import { LiveCursors, type LiveCursorsApi } from "./LiveCursors";
 import {
@@ -165,20 +166,6 @@ const emptyPreview = (): Preview => ({
   bindTarget: null,
 });
 
-function viewKey(pageId: string) {
-  return `revia-whiteboard-view:${pageId}`;
-}
-
-function loadView(pageId: string): Viewport | null {
-  try {
-    const raw = JSON.parse(localStorage.getItem(viewKey(pageId)) ?? "null") as Viewport | null;
-    if (raw && Number.isFinite(raw.x) && Number.isFinite(raw.y) && Number.isFinite(raw.zoom) && raw.zoom > 0) return raw;
-  } catch {
-    // A malformed entry falls back to fitting the content.
-  }
-  return null;
-}
-
 /** A blank element of `type` with defaults filled in, for drafts that are not in the doc yet. */
 function draftElement(fields: NewWhiteboardElement & { id?: string }): WhiteboardElement {
   return {
@@ -256,8 +243,10 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
   const [notice, setNotice] = useState<string | null>(null);
   const [cursor, setCursor] = useState("default");
 
-  const viewRef = useRef<Viewport>(loadView(pageId) ?? { x: 0, y: 0, zoom: 1 });
-  const hadSavedView = useRef(loadView(pageId) !== null);
+  const viewRef = useRef<Viewport>(loadView(localStorage, pageId) ?? { x: 0, y: 0, zoom: 1 });
+  const hadSavedView = useRef(loadView(localStorage, pageId) !== null);
+  // Taken on mount: by the time a delayed save runs, another workspace may be on its way.
+  const [space] = useState(() => viewScope(activeTeamspace()?.repoId ?? null));
   const sizeRef = useRef({ width: 0, height: 0 });
   const gestureRef = useRef<Gesture | null>(null);
   const previewRef = useRef<Preview>(emptyPreview());
@@ -547,9 +536,9 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
       requestDraw();
       sharePointer();
       window.clearTimeout(saveViewTimer.current);
-      saveViewTimer.current = window.setTimeout(() => localStorage.setItem(viewKey(pageId), JSON.stringify(viewRef.current)), 300);
+      saveViewTimer.current = window.setTimeout(() => saveView(localStorage, pageId, viewRef.current, space, Date.now()), 300);
     },
-    [pageId, requestDraw, sharePointer],
+    [pageId, space, requestDraw, sharePointer],
   );
 
   const zoomAt = useCallback(
