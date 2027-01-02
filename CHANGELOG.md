@@ -1,3 +1,27 @@
+# Revia v0.16.0
+
+## Changes
+
+- Ctrl+Z now covers boards and tables as a whole: property values, properties, options, views, filters and sorts. It also works while their menus are open.
+- Deleting a property, a view or an option shows a notice with an undo button.
+- Menus work with the keyboard: arrow keys, Home and End move through them, Right and Left open and close submenus, and typing jumps to an item. Options and people can be picked with the arrow keys and Enter too.
+- Favorites have the full page menu, F2 to rename and Delete to move to the Trash. Reorder them by dragging or with Alt+Up and Alt+Down.
+- Revia opens on the page you had open last. To start on Home instead, change "Open on launch" under Settings > Desktop.
+- Going back to a page returns to where you had scrolled, and a board or table opens on the view you used last.
+- Untitled pages show their first line of text in lists. In a teamspace, search results show when a page was last edited.
+- Muted and faint text is easier to read in every theme, and the editor uses the same font as the rest of the app. Code keeps its own font.
+- The command that switches between light and dark goes back to the light and dark themes you used last.
+- Buttons that delete permanently are red, and rows and buttons react when pressed.
+- The keyboard shortcut list includes the whiteboard and starts with the section of the open page.
+
+## Fixes
+
+- The New button of a board or table no longer slides out of a narrow window.
+- Renaming a page from its right-click menu no longer closes the field right away.
+- Bring to front and send to back work on Turkish keyboards, where they used to go a page back or forward.
+- Ctrl+Z no longer does nothing while a tooltip is showing.
+- The saved position and zoom of deleted whiteboards are removed from the device.
+
 # Revia v0.15.5
 
 ## Changes
