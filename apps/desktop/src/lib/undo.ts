@@ -207,6 +207,19 @@ function appHandlesUndo(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether the topmost open menu or dialog keeps the keys from the app's undo, so that data
+ * behind it does not change. Menus that edit recorded data opt in with `data-app-undo` on
+ * their content. Tooltips are portalled as well, but are no context of their own.
+ */
+function layerBlocksUndo(): boolean {
+  const layers = [...document.querySelectorAll("[data-floating-ui-portal], [role='dialog']")].filter(
+    (layer) => layer.childElementCount > 0 && !layer.querySelector(":scope > * > [role='tooltip']"),
+  );
+  const top = layers[layers.length - 1];
+  return top !== undefined && !top.querySelector("[data-app-undo]");
+}
+
+/**
  * Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z (Cmd on macOS) undo and redo in the scopes the
  * current screen shows. `scopeIds` is read on every key press.
  */
@@ -219,8 +232,7 @@ export function useUndoShortcuts(scopeIds: () => string[], afterReplay?: () => v
       const key = event.key.toLowerCase();
       const direction = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" && !event.shiftKey ? "redo" : null;
       if (!direction || !appHandlesUndo(event.target)) return;
-      // Open menus and dialogs keep their own context; do not change data behind them.
-      if (document.querySelector("[data-floating-ui-portal] > *, [role='dialog']")) return;
+      if (layerBlocksUndo()) return;
       event.preventDefault();
       const { scopeIds, afterReplay } = latest.current;
       if (undoIn(scopeIds(), direction)) afterReplay?.();

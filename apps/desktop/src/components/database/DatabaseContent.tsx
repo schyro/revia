@@ -343,7 +343,7 @@ function ViewTab({
       )}
     >
       {(close) => (
-        <div className="w-56">
+        <div data-app-undo className="w-56">
           <input
             autoFocus
             value={view.name}

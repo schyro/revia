@@ -45,7 +45,8 @@ export function PersonList({ ids, onToggle }: { ids: string[]; onToggle: (id: st
   });
 
   return (
-    <div className="w-60">
+    // While there is search text, Ctrl+Z belongs to the field.
+    <div data-app-undo={query === "" || undefined} className="w-60">
       <input
         autoFocus
         {...inputProps}

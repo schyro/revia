@@ -17,7 +17,7 @@ vi.mock("../../lib/session", () => ({ currentUserId: () => "local", useSession: 
 vi.mock("../../lib/members", () => ({ useMembers: () => [], memberAvatar: vi.fn(), publishMember: vi.fn() }));
 vi.mock("../SyncBadge", () => ({ Avatar: () => null }));
 
-const { databaseScope, undoIn } = await import("../../lib/undo");
+const { databaseScope, undoIn, useUndoShortcuts } = await import("../../lib/undo");
 const { useDatabaseState } = await import("../../lib/database");
 const { ValueEditor } = await import("./PropertyValue");
 
@@ -31,6 +31,7 @@ const undo = () => act(async () => void undoIn([databaseScope("db")], "undo"));
 function Cell() {
   const state = useDatabaseState(doc);
   const current = state?.properties[0];
+  useUndoShortcuts(() => [databaseScope("db")]);
   return current ? <ValueEditor databaseId="db" doc={doc} property={current} rowId="row" raw={state.rows.get("row")?.values[current.id]} /> : null;
 }
 
@@ -148,4 +149,39 @@ test("Enter on the selected option of a single select keeps it and closes", asyn
   await press("Enter");
   expect(value()).toBe(red);
   expect(document.querySelector("main button")!.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("Ctrl+Z in the open list takes back a created option, and a deleted one", async () => {
+  await show("multiSelect", ["Red"]);
+  await open();
+  await type("Blue");
+  // The field's own undo while it holds search text.
+  expect(await press("z", { ctrlKey: true })).toBe(false);
+  await press("Enter");
+  expect(options()).toEqual(["Red", "Blue"]);
+  expect(await press("z", { ctrlKey: true })).toBe(true);
+  expect(options()).toEqual(["Red"]);
+  expect(value()).toBeUndefined();
+
+  await act(async () => document.querySelector<HTMLElement>("[role=option] button")!.click());
+  expect(options()).toEqual([]);
+  await press("z", { ctrlKey: true });
+  expect(options()).toEqual(["Red"]);
+});
+
+test("Ctrl+Z works while a tooltip shows, but not behind another menu", async () => {
+  const [red] = await show("select", ["Red"]);
+  await open();
+  await press("Enter");
+  expect(value()).toBe(red);
+  await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 200))));
+  const portal = document.body.appendChild(document.createElement("div"));
+  portal.setAttribute("data-floating-ui-portal", "");
+  const key = () => act(async () => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })));
+  portal.innerHTML = "<div><div data-menu></div></div>";
+  await key();
+  expect(value()).toBe(red);
+  portal.innerHTML = '<div><div role="tooltip"></div></div>';
+  await key();
+  expect(value()).toBeUndefined();
 });

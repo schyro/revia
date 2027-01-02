@@ -60,7 +60,8 @@ export function OptionPicker({
   const hint = options.length ? t("database.option.searchOrCreate") : t("database.option.createHint");
 
   return (
-    <div className="w-60">
+    // While there is search text, Ctrl+Z belongs to the field.
+    <div data-app-undo={query === "" || undefined} className="w-60">
       <input
         autoFocus
         {...inputProps}

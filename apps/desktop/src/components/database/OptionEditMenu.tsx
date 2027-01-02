@@ -46,7 +46,7 @@ export function OptionEditMenu({
   if (deleting) {
     const others = (property.options ?? []).filter((o) => o.id !== option.id);
     return (
-      <div className="w-64">
+      <div data-app-undo className="w-64">
         <button
           type="button"
           onClick={() => setDeleting(false)}
@@ -76,11 +76,10 @@ export function OptionEditMenu({
   }
 
   return (
-    <div className="w-64">
+    <div data-app-undo className="w-64">
       <input
         autoFocus
         value={option.name}
-        data-app-undo
         onChange={(e) =>
           record(() => updateOption(doc, property.id, option.id, { name: e.target.value }), `option-name:${option.id}`)
         }

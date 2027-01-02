@@ -136,7 +136,7 @@ export function ViewFilterMenu({
       )}
     >
       {() => (
-        <div data-view-filter-menu className="w-[400px] p-1">
+        <div data-view-filter-menu data-app-undo className="w-[400px] p-1">
           {view.filters.length === 0 && (
             <p className="px-2 py-1.5 text-[12.5px] text-faint">{t("database.filter.empty")}</p>
           )}

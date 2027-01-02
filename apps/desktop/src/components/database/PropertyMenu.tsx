@@ -48,7 +48,7 @@ export function PropertyMenu({
   return (
     <Popover contextMenu trigger={(props) => trigger(props)}>
       {(close) => (
-        <div className="w-64">
+        <div data-app-undo className="w-64">
           <input
             autoFocus
             value={property.name}

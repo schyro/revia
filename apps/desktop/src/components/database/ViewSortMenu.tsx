@@ -40,7 +40,7 @@ export function ViewSortMenu({
       )}
     >
       {() => (
-        <div className="w-[340px] p-1">
+        <div data-app-undo className="w-[340px] p-1">
           {view.sorts.length === 0 && (
             <p className="px-2 py-1.5 text-[12.5px] text-faint">{t("database.sort.empty")}</p>
           )}
