@@ -10,7 +10,7 @@ import {
 import { relativeTime } from "../components/InboxPanel";
 import { PageIcon } from "../components/PageIcon";
 import { OnlineAvatars } from "../components/SyncBadge";
-import { Dialog, PrimaryButton, SecondaryButton } from "../components/ui/Dialog";
+import { DangerButton, Dialog, SecondaryButton } from "../components/ui/Dialog";
 import { openAppSettings } from "../components/settings/AppSettings";
 import { windowControlsInset } from "../components/WindowControls";
 import { memberAvatar, useMembers } from "../lib/members";
@@ -240,7 +240,7 @@ export function TrashPage() {
         <p className="text-[13px] leading-relaxed text-muted">{confirmationText}</p>
         <div className="mt-5 flex justify-end gap-2">
           <SecondaryButton onClick={() => setConfirm(null)}>{t("common.cancel")}</SecondaryButton>
-          <PrimaryButton
+          <DangerButton
             onClick={() => {
               const ids = confirm?.ids ?? [];
               setConfirm(null);
@@ -251,7 +251,7 @@ export function TrashPage() {
             }}
           >
             {t("trash.deletePermanently")}
-          </PrimaryButton>
+          </DangerButton>
         </div>
       </Dialog>
     </BinLayout>

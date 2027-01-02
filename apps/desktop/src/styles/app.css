@@ -23,6 +23,7 @@
   --accent-fill: #4d58c5;
   --on-accent: #ffffff;
   --danger: #dc2626;
+  --on-danger: #ffffff;
   --glow:
     radial-gradient(900px 420px at 85% -10%, rgba(120, 140, 255, 0.16), transparent 60%),
     radial-gradient(700px 420px at 0% 110%, rgba(255, 150, 200, 0.12), transparent 60%);
@@ -48,6 +49,7 @@
   --accent-fill: #934a2d;
   --on-accent: #ffffff;
   --danger: #c62828;
+  --on-danger: #ffffff;
   --glow:
     radial-gradient(900px 420px at 85% -10%, rgba(214, 160, 90, 0.14), transparent 60%),
     radial-gradient(700px 420px at 0% 110%, rgba(190, 120, 90, 0.08), transparent 60%);
@@ -73,6 +75,7 @@
   --accent-fill: #a03850;
   --on-accent: #ffffff;
   --danger: #c62828;
+  --on-danger: #ffffff;
   --glow:
     radial-gradient(900px 420px at 85% -10%, rgba(176, 58, 87, 0.14), transparent 60%),
     radial-gradient(700px 420px at 0% 110%, rgba(192, 90, 69, 0.09), transparent 60%);
@@ -98,6 +101,7 @@
   --accent-fill: #465cc3;
   --on-accent: #ffffff;
   --danger: #f87171;
+  --on-danger: #2b0a0a;
   --glow:
     radial-gradient(1100px 500px at 85% -10%, rgba(76, 104, 255, 0.14), transparent 60%),
     radial-gradient(800px 500px at 0% 110%, rgba(155, 107, 255, 0.07), transparent 60%);
@@ -123,6 +127,7 @@
   --accent-fill: #9dafdc;
   --on-accent: #10131b;
   --danger: #f7768e;
+  --on-danger: #2a0a12;
   --glow:
     radial-gradient(1100px 500px at 85% -10%, rgba(122, 162, 247, 0.1), transparent 60%),
     radial-gradient(800px 500px at 0% 110%, rgba(179, 146, 240, 0.06), transparent 60%);
@@ -148,6 +153,7 @@
   --accent-fill: #72c9a4;
   --on-accent: #052015;
   --danger: #f87171;
+  --on-danger: #2b0a0a;
   --glow:
     radial-gradient(1100px 500px at 85% -10%, rgba(62, 207, 142, 0.1), transparent 60%),
     radial-gradient(800px 500px at 0% 110%, rgba(43, 181, 168, 0.06), transparent 60%);
@@ -173,6 +179,7 @@
   --accent-fill: #87bde2;
   --on-accent: #04131f;
   --danger: #f87171;
+  --on-danger: #2b0a0a;
   --glow:
     radial-gradient(1100px 500px at 85% -10%, rgba(108, 196, 255, 0.11), transparent 60%),
     radial-gradient(800px 500px at 0% 110%, rgba(143, 155, 255, 0.065), transparent 60%);
@@ -198,6 +205,7 @@
   --accent-fill: #b9a0dc;
   --on-accent: #1a0b2e;
   --danger: #f87171;
+  --on-danger: #2b0a0a;
   --glow:
     radial-gradient(1100px 500px at 85% -10%, rgba(183, 140, 255, 0.11), transparent 60%),
     radial-gradient(800px 500px at 0% 110%, rgba(238, 127, 208, 0.065), transparent 60%);
@@ -276,6 +284,7 @@
   --color-accent-2: var(--accent-2);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
   --default-transition-duration: var(--motion-fast);
   --default-transition-timing-function: var(--ease-out);
   --radius-card: 14px;

@@ -38,4 +38,8 @@ describe.each(themes.map((t) => t.id))("%s palette", (theme) => {
     expect(muted).toBeGreaterThanOrEqual(4.5);
     expect(muted).toBeGreaterThan(faint);
   });
+
+  it("keeps the label of a danger button readable", () => {
+    expect(contrast(tokens["on-danger"]!, tokens["danger"]!)).toBeGreaterThanOrEqual(4.5);
+  });
 });

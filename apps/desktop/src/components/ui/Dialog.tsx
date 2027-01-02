@@ -122,6 +122,21 @@ export function PrimaryButton({ children, onClick, disabled }: { children: React
   );
 }
 
+/** Confirms something that cannot be undone, such as a permanent delete. Mod+Enter presses it like the primary button. */
+export function DangerButton({ children, onClick, disabled }: { children: ReactNode; onClick?: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      data-dialog-submit
+      onClick={onClick}
+      disabled={disabled}
+      className="m-press inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-danger px-3.5 py-2 text-[13px] font-semibold text-on-danger disabled:opacity-50"
+    >
+      {children}
+    </button>
+  );
+}
+
 export function SecondaryButton({ children, onClick, disabled }: { children: ReactNode; onClick?: () => void; disabled?: boolean }) {
   return (
     <button
