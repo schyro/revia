@@ -896,6 +896,7 @@ export const de = {
   "shortcuts.openCard": "Karte öffnen",
   "shortcuts.selectRow": "Zeile auswählen",
   "shortcuts.moveCard": "Karte in die Nachbarspalte verschieben",
+  "shortcuts.moveFavorite": "Favorit nach oben oder unten verschieben",
   "shortcuts.reorderCard": "Karte nach oben oder unten verschieben",
   "shortcuts.undo": "Rückgängig",
 

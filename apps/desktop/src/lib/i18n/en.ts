@@ -894,6 +894,7 @@ export const en = {
   "shortcuts.openCard": "Open the card",
   "shortcuts.selectRow": "Select the row",
   "shortcuts.moveCard": "Move the card to the next column",
+  "shortcuts.moveFavorite": "Move a favorite up or down",
   "shortcuts.reorderCard": "Move the card up or down",
   "shortcuts.undo": "Undo",
 

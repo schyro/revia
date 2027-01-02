@@ -1,6 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { useFavoritePages, useFavorite } from "../lib/favorites";
+import { useFavoritePages, useFavorite, useReorderFavorites } from "../lib/favorites";
 import { useInbox } from "../lib/inbox";
 import { InboxPanel } from "./InboxPanel";
 import { Archive, CalendarDays, ChevronRight, FileText, Folder, History, House, Inbox as InboxIcon, LayoutTemplate, ListTodo, LogIn, LogOut, PanelLeft, PanelLeftClose, Plus, Presentation, Search, Settings, SquareKanban, Star, Table2, Trash2 } from "lucide-react";
@@ -8,12 +8,11 @@ import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, sidebarToggleHint, useSidebarPref
 import { openQuickSwitcher, quickSwitcherHint } from "./QuickSwitcher";
 import { actionHint } from "../lib/actions";
 import { MenuItem, MenuLabel, MenuSeparator, openContextMenu, Popover, Submenu, type PopoverHandle } from "./ui/Popover";
-import { updatePage, type PageMeta } from "@revia/core";
-import { usePages, workspaceDoc } from "../lib/workspace";
-import { undoableTree } from "../lib/undo";
+import type { PageMeta } from "@revia/core";
+import { usePages } from "../lib/workspace";
 import { createPageTemplate, pageTemplatesOf } from "../lib/templates";
 import { signOut, userColor, useSession } from "../lib/session";
-import { PageTree, RenameInput, TreeNode } from "./PageTree";
+import { DropLine, PageTree, RenameInput, RowMenu, TreeNode, usePageRow } from "./PageTree";
 import { hasOwnIcon, PageIcon } from "./PageIcon";
 import { appSettingsHint, openAppSettings } from "./settings/AppSettings";
 import { openChangelog } from "./ChangelogDialog";
@@ -23,7 +22,7 @@ import { TeamspaceSwitcher } from "./TeamspaceSwitcher";
 import { UpdateBanner } from "./UpdateBanner";
 import { Collapse } from "./ui/Collapse";
 import { Tree } from "./ui/Tree";
-import { markCreated } from "../lib/motion";
+import { flash, markCreated, useFlashing } from "../lib/motion";
 import { useCreateActions } from "../lib/create-actions";
 import { useTranslation } from "../lib/i18n";
 import { showError } from "../lib/toast";
@@ -289,12 +288,19 @@ function ResizeHandle() {
 }
 
 /** Collapsible list of the user's favorite pages; not rendered while there are none. */
-function FavoritesSection() {
+export function FavoritesSection() {
   const t = useTranslation();
+  const pages = usePages();
   const favorites = useFavoritePages();
+  const reorder = useReorderFavorites(favorites);
   const expanded = useSidebarPrefs((s) => !s.collapsed.favorites);
   const setCollapsed = useSidebarPrefs((s) => s.setCollapsed);
   if (favorites.length === 0) return null;
+
+  const move = (id: string, targetId: string, position: "before" | "after") => {
+    reorder(id, targetId, position);
+    flash(favoriteMotionId(id));
+  };
 
   return (
     <div className="mt-4 px-2">
@@ -311,8 +317,17 @@ function FavoritesSection() {
       </div>
       <Collapse open={expanded}>
         <Tree label={t("navigation.favorites")} className="mt-1 flex flex-col gap-px">
-          {favorites.map((page) => (
-            <FavoriteRow key={page.id} page={page} />
+          {favorites.map((page, index) => (
+            <FavoriteRow
+              key={page.id}
+              page={page}
+              pages={pages}
+              onDropFavorite={(id, position) => move(id, page.id, position)}
+              onMove={(step) => {
+                const target = favorites[index + step];
+                if (target) move(page.id, target.id, step === 1 ? "after" : "before");
+              }}
+            />
           ))}
         </Tree>
       </Collapse>
@@ -320,61 +335,111 @@ function FavoritesSection() {
   );
 }
 
-function FavoriteRow({ page }: { page: PageMeta }) {
+/** Apart from the tree's drag type, so a favorite never lands in the tree or a tree page here. */
+const FAVORITE_DRAG_TYPE = "application/x-revia-favorite";
+
+/** The same page can also be in the tree; only the row that moved is tinted. */
+const favoriteMotionId = (pageId: string) => `favorite:${pageId}`;
+
+function FavoriteRow({
+  page,
+  pages,
+  onDropFavorite,
+  onMove,
+}: {
+  page: PageMeta;
+  pages: PageMeta[];
+  /** Another favorite was dropped on this row's upper or lower half. */
+  onDropFavorite: (id: string, position: "before" | "after") => void;
+  onMove: (step: 1 | -1) => void;
+}) {
   const t = useTranslation();
   const navigate = useNavigate();
   const params = useParams({ strict: false });
   const [, toggleFavorite] = useFavorite(page.id);
-  const [renaming, setRenaming] = useState(false);
+  const { rowRef, menuHandle, menu, renaming, startRename, endRename, rename } = usePageRow(page, pages, onMove);
+  const [drop, setDrop] = useState<"before" | "after" | null>(null);
+  const flashing = useFlashing(favoriteMotionId(page.id));
   const active = params.pageId === page.id;
 
-  const rename = (title: string) => {
-    setRenaming(false);
-    const next = title.trim();
-    if (next !== page.title) undoableTree(() => updatePage(workspaceDoc, page.id, { title: next }));
+  const positionFor = (event: DragEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientY < rect.top + rect.height / 2 ? "before" : "after";
   };
 
   return (
     <li role="none">
       <div
+        ref={rowRef}
         role="treeitem"
         aria-label={page.title || t("common.untitled")}
         aria-level={1}
         aria-selected={active}
-        onClick={() => {
-          if (!renaming) void navigate({ to: "/p/$pageId", params: { pageId: page.id } });
+        draggable={!renaming}
+        onDragStart={(event) => {
+          event.dataTransfer.setData(FAVORITE_DRAG_TYPE, page.id);
+          event.dataTransfer.effectAllowed = "move";
         }}
-        className={`group flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 pl-[6px] text-[13.5px] select-none -outline-offset-2 ${
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes(FAVORITE_DRAG_TYPE)) return;
+          event.preventDefault();
+          setDrop(positionFor(event));
+        }}
+        onDragLeave={(event) => {
+          // Moving onto a child of the row is not leaving it; the drop line keeps its place.
+          if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+          setDrop(null);
+        }}
+        onDrop={(event) => {
+          setDrop(null);
+          const id = event.dataTransfer.getData(FAVORITE_DRAG_TYPE);
+          if (!id) return;
+          event.preventDefault();
+          if (id !== page.id) onDropFavorite(id, positionFor(event));
+        }}
+        onContextMenu={openContextMenu(menuHandle)}
+        onClick={(event) => {
+          // React bubbles clicks from this row's menu (rendered in a portal) through here too.
+          if (renaming || !event.currentTarget.contains(event.target as Node)) return;
+          void navigate({ to: "/p/$pageId", params: { pageId: page.id } });
+        }}
+        className={`group relative flex h-8 cursor-pointer items-center gap-1 rounded-control pr-1 pl-[6px] text-[13.5px] select-none -outline-offset-2 ${
           active ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
-        }`}
+        } ${flashing ? "m-flash" : ""}`}
       >
+        {drop && <DropLine position={drop} />}
         {/* Same slot as the page tree's expand chevron, so icons line up with Pages. */}
         <span aria-hidden className="size-5 shrink-0" />
         <span className="grid size-5 shrink-0 place-items-center">
           <PageIcon page={page} />
         </span>
         {renaming ? (
-          <RenameInput initial={page.title} onDone={rename} onCancel={() => setRenaming(false)} />
+          <RenameInput initial={page.title} onDone={rename} onCancel={endRename} />
         ) : (
-          <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>
+          <span className="min-w-0 flex-1 truncate" onDoubleClick={startRename}>
             {page.title || t("common.untitled")}
           </span>
         )}
         {!renaming && (
-          <button
-            type="button"
-            data-tooltip={t("pages.removeFavorite")}
-            aria-label={t("pages.removeFavorite")}
-            onClick={(event) => {
-              event.stopPropagation();
-              toggleFavorite();
-            }}
-            className="hidden size-6 shrink-0 place-items-center rounded-md text-faint group-hover:grid hover:bg-hover hover:text-fg"
-          >
-            <Star className="size-3.5 fill-current" />
-          </button>
+          <span className="hidden shrink-0 items-center group-hover:flex has-[[aria-expanded=true]]:flex">
+            <RowMenu handleRef={menuHandle}>{menu.items}</RowMenu>
+            <button
+              type="button"
+              data-tooltip={t("pages.removeFavorite")}
+              aria-label={t("pages.removeFavorite")}
+              onClick={(event) => {
+                event.stopPropagation();
+                toggleFavorite();
+              }}
+              className="grid size-6 shrink-0 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+            >
+              <Star className="size-3.5 fill-current" />
+            </button>
+          </span>
         )}
       </div>
+
+      {menu.dialogs}
     </li>
   );
 }

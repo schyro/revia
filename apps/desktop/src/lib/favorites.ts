@@ -1,13 +1,13 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { pruneFavorites, readPages, visibleFavorites, type PageMeta } from "@revia/core";
+import { pruneFavorites, readPages, reorderFavorites, visibleFavorites, type PageMeta } from "@revia/core";
 import { useSession } from "./session";
 import { usePages, workspaceDoc } from "./workspace";
 
 /*
  * Personal favorites: page ids the user pinned in the sidebar, per workspace scope (a
  * teamspace's repo id, or "local"). Per user and device, so they live in localStorage and
- * never in the shared Yjs docs. The order is the order they were added.
+ * never in the shared Yjs docs. New ones are added at the end; the user can reorder them.
  */
 
 const STORAGE_KEY = "revia-favorites";
@@ -17,6 +17,7 @@ type FavoritesState = {
   byScope: Record<string, readonly string[]>;
   /** Flips a page; `pages` are the workspace's pages, used to drop ids of pages that were purged. */
   toggle: (scope: string, pageId: string, pages: readonly PageMeta[]) => void;
+  reorder: (scope: string, visibleIds: readonly string[], pageId: string, targetId: string, position: "before" | "after") => void;
 };
 
 /** localStorage that never throws: the app must work when storage is blocked or full. */
@@ -53,6 +54,12 @@ const useFavoritesStore = create<FavoritesState>()(
           const current = pruneFavorites(pages, s.byScope[scope] ?? EMPTY);
           const next = current.includes(pageId) ? current.filter((id) => id !== pageId) : [...current, pageId];
           return { byScope: { ...s.byScope, [scope]: next } };
+        }),
+      reorder: (scope, visibleIds, pageId, targetId, position) =>
+        set((s) => {
+          const current = s.byScope[scope] ?? EMPTY;
+          const next = reorderFavorites(current, visibleIds, pageId, targetId, position);
+          return next === current ? s : { byScope: { ...s.byScope, [scope]: next } };
         }),
     }),
     {
@@ -94,8 +101,17 @@ export function toggleFavoritePage(pageId: string): void {
   useFavoritesStore.getState().toggle(activeRepoId === null ? "local" : String(activeRepoId), pageId, readPages(workspaceDoc));
 }
 
+/** A function that moves a favorite before or after another one; `visible` are the listed favorites. */
+export function useReorderFavorites(
+  visible: readonly PageMeta[],
+): (pageId: string, targetId: string, position: "before" | "after") => void {
+  const scope = useScope();
+  const reorder = useFavoritesStore((s) => s.reorder);
+  return (pageId, targetId, position) => reorder(scope, visible.map((page) => page.id), pageId, targetId, position);
+}
+
 /**
- * Favorite pages of the active workspace that can be opened, in the order they were added.
+ * Favorite pages of the active workspace that can be opened, in the user's order.
  * Ids of purged pages are dropped from storage the next time a favorite is toggled; they
  * are not pruned on load, because the pages may not have synced yet.
  */

@@ -896,6 +896,7 @@ export const tr = {
   "shortcuts.openCard": "Kartı aç",
   "shortcuts.selectRow": "Satırı seç",
   "shortcuts.moveCard": "Kartı komşu sütuna taşı",
+  "shortcuts.moveFavorite": "Favoriyi yukarı veya aşağı taşı",
   "shortcuts.reorderCard": "Kartı yukarı veya aşağı taşı",
   "shortcuts.undo": "Geri al",
 

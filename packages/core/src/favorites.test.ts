@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { createPage, readPages, updatePage } from "./workspace";
 import { trashPage } from "./trash";
-import { pruneFavorites, visibleFavorites } from "./favorites";
+import { pruneFavorites, reorderFavorites, visibleFavorites } from "./favorites";
 
 function setup() {
   const doc = new Y.Doc();
@@ -30,6 +30,30 @@ describe("visibleFavorites", () => {
     const { doc } = setup();
     const folder = createPage(doc, { title: "F", parentId: null, kind: "page", folder: true, createdBy: "u1" });
     expect(visibleFavorites(readPages(doc), [folder])).toEqual([]);
+  });
+});
+
+describe("reorderFavorites", () => {
+  const all = ["a", "b", "c"];
+
+  it("moves a favorite before or after another", () => {
+    expect(reorderFavorites(all, all, "c", "a", "before")).toEqual(["c", "a", "b"]);
+    expect(reorderFavorites(all, all, "a", "b", "after")).toEqual(["b", "a", "c"]);
+    expect(reorderFavorites(all, all, "a", "c", "after")).toEqual(["b", "c", "a"]);
+  });
+
+  it("leaves ids that are not shown in their place", () => {
+    const ids = ["x", "a", "y", "b", "c", "z"];
+    expect(reorderFavorites(ids, all, "c", "a", "before")).toEqual(["x", "c", "y", "a", "b", "z"]);
+    expect(reorderFavorites(ids, all, "a", "b", "after")).toEqual(["x", "b", "y", "a", "c", "z"]);
+  });
+
+  it("returns the same array when nothing changes", () => {
+    expect(reorderFavorites(all, all, "a", "a", "after")).toBe(all);
+    expect(reorderFavorites(all, all, "a", "b", "before")).toBe(all);
+    expect(reorderFavorites(all, all, "b", "a", "after")).toBe(all);
+    expect(reorderFavorites(all, all, "missing", "a", "before")).toBe(all);
+    expect(reorderFavorites(all, ["a", "b"], "a", "c", "after")).toBe(all);
   });
 });
 

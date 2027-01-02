@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { setExpanded } from "../../lib/tree-expanded";
 import { isTypeaheadKey, typeaheadMatch, type Typeahead } from "./typeahead";
 
@@ -43,6 +43,31 @@ export const TREE_RENAME_EVENT = "tree-rename";
 export const TREE_DELETE_EVENT = "tree-delete";
 export const TREE_MENU_EVENT = "tree-menu";
 
+/** Alt+Up/Down, with the step (-1 or 1) as `detail`. A row that moves itself cancels the event. */
+export const TREE_MOVE_EVENT = "tree-move";
+
+type TreeItemActions = { rename: () => void; trash: () => void; menu: () => void; move?: (step: 1 | -1) => void };
+
+/** Runs a row's actions for the tree's F2, Delete, menu and (with `move`) Alt+Up/Down keys. */
+export function useTreeItemKeys(row: RefObject<HTMLElement | null>, actions: TreeItemActions): void {
+  const latest = useRef(actions);
+  latest.current = actions;
+  useEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    const controller = new AbortController();
+    const on = (name: string, run: (event: Event) => void) => element.addEventListener(name, run, { signal: controller.signal });
+    on(TREE_RENAME_EVENT, () => latest.current.rename());
+    on(TREE_DELETE_EVENT, () => latest.current.trash());
+    on(TREE_MENU_EVENT, () => latest.current.menu());
+    on(TREE_MOVE_EVENT, (event) => {
+      if (!latest.current.move) return;
+      event.preventDefault();
+      latest.current.move((event as CustomEvent<1 | -1>).detail);
+    });
+    return () => controller.abort();
+  }, [row]);
+}
 
 function labelOf(item: HTMLElement): string {
   return item.getAttribute("aria-label") ?? item.textContent ?? "";
@@ -51,7 +76,13 @@ function labelOf(item: HTMLElement): string {
 function onKeyDown(event: KeyboardEvent<HTMLUListElement>, typeahead: Typeahead) {
   const item = event.target as HTMLElement;
   // Keys typed in a rename input or pressed on a button inside a row keep their own meaning.
-  if (item.getAttribute("role") !== "treeitem" || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (item.getAttribute("role") !== "treeitem" || event.ctrlKey || event.metaKey) return;
+  if (event.altKey) {
+    if (event.shiftKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    const detail = event.key === "ArrowUp" ? -1 : 1;
+    if (!item.dispatchEvent(new CustomEvent(TREE_MOVE_EVENT, { detail, cancelable: true }))) event.preventDefault();
+    return;
+  }
   const fire = (name: string) => {
     event.preventDefault();
     item.dispatchEvent(new CustomEvent(name));

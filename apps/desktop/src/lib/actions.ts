@@ -76,6 +76,7 @@ export const ACTIONS = [
   { id: "tree.trash", labelKey: "shortcuts.trashPage", group: "sidebar", keys: ["Delete"] },
   { id: "tree.menu", labelKey: "shortcuts.openMenu", group: "sidebar", keys: ["Shift-F10", "ContextMenu"] },
   { id: "tree.jump", labelKey: "shortcuts.jumpToPage", group: "sidebar", keys: ["A–Z"] },
+  { id: "tree.moveFavorite", labelKey: "shortcuts.moveFavorite", group: "sidebar", keys: ["Alt-ArrowUp", "Alt-ArrowDown"] },
 
   // Boards and tables
   { id: "db.move", labelKey: "shortcuts.moveCursor", group: "databases", keys: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] },

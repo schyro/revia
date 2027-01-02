@@ -187,5 +187,5 @@ export function usePageMenu(page: PageMeta, pages: PageMeta[], { onRename }: { o
     </>
   );
 
-  return { items, dialogs, trash };
+  return { items, dialogs, trash, databaseId };
 }

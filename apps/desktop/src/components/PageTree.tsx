@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { useRef, useState, type DragEvent, type MouseEvent, type Ref } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { childrenOf, createPage, descendantIds, movePage, updatePage, type PageMeta } from "@revia/core";
 import { usePages, workspaceDoc } from "../lib/workspace";
 import { currentUserId } from "../lib/session";
 import { setExpanded, useExpanded } from "../lib/tree-expanded";
-import { undoableTree } from "../lib/undo";
+import { databaseScope, TREE_SCOPE, undoable, undoableTree } from "../lib/undo";
 import { IconPicker } from "./IconPicker";
 import { PageIcon } from "./PageIcon";
 import { usePageMenu } from "./PageMenu";
 import { openContextMenu, Popover, type PopoverHandle } from "./ui/Popover";
 import { Collapse } from "./ui/Collapse";
-import { Tree, TREE_DELETE_EVENT, TREE_MENU_EVENT, TREE_RENAME_EVENT } from "./ui/Tree";
+import { Tree, useTreeItemKeys } from "./ui/Tree";
 import { flash, markCreated, useFlashing, useGrowIn } from "../lib/motion";
 import { useTranslation } from "../lib/i18n";
 
@@ -37,37 +37,16 @@ export function PageTree() {
   );
 }
 
-/** One page in the tree, with its sub-pages. Also used for the entries of the Templates section. */
-export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMeta[]; depth: number }) {
-  const t = useTranslation();
-  const navigate = useNavigate();
-  const params = useParams({ strict: false });
-  const expanded = useExpanded(page.id);
-  const expand = (value: boolean) => setExpanded(page.id, value);
-  const [drop, setDrop] = useState<DropPosition | null>(null);
+/**
+ * What the page tree's and the Favorites' rows share: the page menu, renaming in place and the
+ * keyboard actions. `move` makes the row answer to Alt+Up/Down.
+ */
+export function usePageRow(page: PageMeta, pages: PageMeta[], move?: (step: 1 | -1) => void) {
   const [renaming, setRenaming] = useState(false);
-  const menuHandle = useRef<PopoverHandle>(null);
-  const itemRef = useRef<HTMLLIElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
-  useGrowIn(page.id, itemRef);
-  const flashing = useFlashing(page.id);
-  const isDatabase = page.kind === "database";
-  const isFolder = page.folder === true;
-  // A whiteboard holds no pages of its own.
-  const isWhiteboard = page.whiteboard === true;
-  // Database rows live inside the board/table, not in the sidebar.
-  const children = isDatabase || isWhiteboard ? [] : childrenOf(pages, page.id);
-  const active = params.pageId === page.id;
-  const menu = usePageMenu(page, pages, { onRename: () => setRenaming(true) });
-
-  // A folder has no content of its own, so clicking it opens or closes it instead.
-  const open = () => (isFolder ? expand(!expanded) : void navigate({ to: "/p/$pageId", params: { pageId: page.id } }));
-
-  const addChild = () => {
-    const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() })));
-    expand(true);
-    void navigate({ to: "/p/$pageId", params: { pageId: id } });
-  };
+  const menuHandle = useRef<PopoverHandle>(null);
+  const startRename = () => setRenaming(true);
+  const menu = usePageMenu(page, pages, { onRename: startRename });
 
   const endRename = () => {
     setRenaming(false);
@@ -77,34 +56,86 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
   const rename = (title: string) => {
     endRename();
     const next = title.trim();
-    if (next !== page.title) undoableTree(() => updatePage(workspaceDoc, page.id, { title: next }));
+    if (next === page.title) return;
+    // A database row's title belongs to its database's history.
+    const scope = menu.databaseId ? databaseScope(menu.databaseId) : TREE_SCOPE;
+    undoable(scope, [workspaceDoc], () => updatePage(workspaceDoc, page.id, { title: next }));
   };
 
-  // Keyboard actions from the tree: F2, Delete and the menu keys.
-  const keyActions = useRef({ rename: () => {}, trash: () => {}, menu: () => {} });
-  keyActions.current = {
-    rename: () => setRenaming(true),
+  useTreeItemKeys(rowRef, {
+    rename: startRename,
     trash: menu.trash,
     menu: () => {
       const rect = rowRef.current?.getBoundingClientRect();
       if (rect) menuHandle.current?.openAt(rect.left + 28, rect.bottom);
     },
+    move,
+  });
+
+  return { rowRef, menuHandle, menu, renaming, startRename, endRename, rename };
+}
+
+/** The "…" button of a row with the page menu. */
+export function RowMenu({ handleRef, children }: { handleRef: Ref<PopoverHandle>; children: (close: () => void) => React.ReactNode }) {
+  const t = useTranslation();
+  return (
+    <Popover
+      placement="bottom-start"
+      handleRef={handleRef}
+      trigger={(props) => (
+        <button
+          type="button"
+          {...props}
+          data-tooltip={t("common.more")}
+          aria-label={t("common.moreActions")}
+          onClick={(event: MouseEvent) => {
+            event.stopPropagation();
+            (props.onClick as ((e: MouseEvent) => void) | undefined)?.(event);
+          }}
+          className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
+        >
+          <MoreHorizontal className="size-3.5" />
+        </button>
+      )}
+    >
+      {children}
+    </Popover>
+  );
+}
+
+/** Where a dragged row would land. */
+export function DropLine({ position }: { position: "before" | "after" }) {
+  return <span className={`m-drop-line absolute inset-x-2 h-0.5 rounded bg-accent ${position === "before" ? "-top-px" : "-bottom-px"}`} />;
+}
+
+/** One page in the tree, with its sub-pages. Also used for the entries of the Templates section. */
+export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMeta[]; depth: number }) {
+  const t = useTranslation();
+  const navigate = useNavigate();
+  const params = useParams({ strict: false });
+  const expanded = useExpanded(page.id);
+  const expand = (value: boolean) => setExpanded(page.id, value);
+  const [drop, setDrop] = useState<DropPosition | null>(null);
+  const { rowRef, menuHandle, menu, renaming, startRename, endRename, rename } = usePageRow(page, pages);
+  const itemRef = useRef<HTMLLIElement>(null);
+  useGrowIn(page.id, itemRef);
+  const flashing = useFlashing(page.id);
+  const isDatabase = page.kind === "database";
+  const isFolder = page.folder === true;
+  // A whiteboard holds no pages of its own.
+  const isWhiteboard = page.whiteboard === true;
+  // Database rows live inside the board/table, not in the sidebar.
+  const children = isDatabase || isWhiteboard ? [] : childrenOf(pages, page.id);
+  const active = params.pageId === page.id;
+
+  // A folder has no content of its own, so clicking it opens or closes it instead.
+  const open = () => (isFolder ? expand(!expanded) : void navigate({ to: "/p/$pageId", params: { pageId: page.id } }));
+
+  const addChild = () => {
+    const id = markCreated(undoableTree(() => createPage(workspaceDoc, { parentId: page.id, kind: "page", createdBy: currentUserId() })));
+    expand(true);
+    void navigate({ to: "/p/$pageId", params: { pageId: id } });
   };
-  useEffect(() => {
-    const row = rowRef.current;
-    if (!row) return;
-    const rename = () => keyActions.current.rename();
-    const remove = () => keyActions.current.trash();
-    const menu = () => keyActions.current.menu();
-    row.addEventListener(TREE_RENAME_EVENT, rename);
-    row.addEventListener(TREE_DELETE_EVENT, remove);
-    row.addEventListener(TREE_MENU_EVENT, menu);
-    return () => {
-      row.removeEventListener(TREE_RENAME_EVENT, rename);
-      row.removeEventListener(TREE_DELETE_EVENT, remove);
-      row.removeEventListener(TREE_MENU_EVENT, menu);
-    };
-  }, []);
 
   const positionFor = (event: DragEvent<HTMLDivElement>): DropPosition => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -170,8 +201,7 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
           active ? "bg-panel-2 text-fg" : "text-muted hover:bg-hover hover:text-fg"
         } ${drop === "inside" ? "ring-1 ring-accent ring-inset" : ""} ${flashing ? "m-flash" : ""}`}
       >
-        {drop === "before" && <span className="m-drop-line absolute inset-x-2 -top-px h-0.5 rounded bg-accent" />}
-        {drop === "after" && <span className="m-drop-line absolute inset-x-2 -bottom-px h-0.5 rounded bg-accent" />}
+        {(drop === "before" || drop === "after") && <DropLine position={drop} />}
 
         <button
           type="button"
@@ -215,34 +245,14 @@ export function TreeNode({ page, pages, depth }: { page: PageMeta; pages: PageMe
         {renaming ? (
           <RenameInput initial={page.title} onDone={rename} onCancel={endRename} />
         ) : (
-          <span className="min-w-0 flex-1 truncate" onDoubleClick={() => setRenaming(true)}>
+          <span className="min-w-0 flex-1 truncate" onDoubleClick={startRename}>
             {page.title || (isFolder ? t("pages.untitledFolder") : t("common.untitled"))}
           </span>
         )}
 
         {!renaming && (
           <span className="hidden shrink-0 items-center group-hover:flex has-[[aria-expanded=true]]:flex">
-            <Popover
-              placement="bottom-start"
-              handleRef={menuHandle}
-              trigger={(props) => (
-                <button
-                  type="button"
-                  {...props}
-                  data-tooltip={t("common.more")}
-                  aria-label={t("common.moreActions")}
-                  onClick={(event: MouseEvent) => {
-                    event.stopPropagation();
-                    (props.onClick as ((e: MouseEvent) => void) | undefined)?.(event);
-                  }}
-                  className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg"
-                >
-                  <MoreHorizontal className="size-3.5" />
-                </button>
-              )}
-            >
-              {menu.items}
-            </Popover>
+            <RowMenu handleRef={menuHandle}>{menu.items}</RowMenu>
             {!isDatabase && !isWhiteboard && (
               <RowAction label={isFolder ? t("pages.addToFolder") : t("pages.addSubpage")} onClick={addChild}>
                 <Plus className="size-3.5" />

@@ -910,6 +910,7 @@ export const es = {
   "shortcuts.openCard": "Abrir la tarjeta",
   "shortcuts.selectRow": "Seleccionar la fila",
   "shortcuts.moveCard": "Mover la tarjeta a la columna vecina",
+  "shortcuts.moveFavorite": "Mover un favorito hacia arriba o abajo",
   "shortcuts.reorderCard": "Mover la tarjeta arriba o abajo",
   "shortcuts.undo": "Deshacer",
 
