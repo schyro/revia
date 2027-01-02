@@ -45,7 +45,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { isConnector, whiteboardColors, type WhiteboardElement, type WhiteboardFont } from "@revia/core";
-import { actionHint, formatShortcut } from "../../lib/actions";
+import { actionHint, toolActionId } from "../../lib/actions";
 import { useTranslation, type MessageKey } from "../../lib/i18n";
 import { MenuItem, Popover } from "../ui/Popover";
 import { FONT_STACKS, HUES, STICKY_PAPER, stickyPaper } from "./render";
@@ -68,36 +68,32 @@ const TOOLS: {
   tool: Tool;
   Icon: typeof Square;
   label: MessageKey;
-  key: string;
 }[] = [
   {
     tool: "select",
     Icon: MousePointer2,
     label: "whiteboard.tool.select",
-    key: "V",
   },
-  { tool: "hand", Icon: Hand, label: "whiteboard.tool.hand", key: "H" },
+  { tool: "hand", Icon: Hand, label: "whiteboard.tool.hand" },
   {
     tool: "sticky",
     Icon: StickyNote,
     label: "whiteboard.tool.sticky",
-    key: "S",
   },
-  { tool: "text", Icon: Type, label: "whiteboard.tool.text", key: "T" },
-  { tool: "rect", Icon: Square, label: "whiteboard.tool.rect", key: "R" },
-  { tool: "ellipse", Icon: Circle, label: "whiteboard.tool.ellipse", key: "O" },
+  { tool: "text", Icon: Type, label: "whiteboard.tool.text" },
+  { tool: "rect", Icon: Square, label: "whiteboard.tool.rect" },
+  { tool: "ellipse", Icon: Circle, label: "whiteboard.tool.ellipse" },
   {
     tool: "diamond",
     Icon: Diamond,
     label: "whiteboard.tool.diamond",
-    key: "D",
   },
-  { tool: "arrow", Icon: MoveRight, label: "whiteboard.tool.arrow", key: "A" },
-  { tool: "line", Icon: Slash, label: "whiteboard.tool.line", key: "L" },
-  { tool: "draw", Icon: Pencil, label: "whiteboard.tool.draw", key: "P" },
-  { tool: "eraser", Icon: Eraser, label: "whiteboard.tool.eraser", key: "E" },
-  { tool: "frame", Icon: Frame, label: "whiteboard.tool.frame", key: "F" },
-  { tool: "image", Icon: ImagePlus, label: "whiteboard.tool.image", key: "I" },
+  { tool: "arrow", Icon: MoveRight, label: "whiteboard.tool.arrow" },
+  { tool: "line", Icon: Slash, label: "whiteboard.tool.line" },
+  { tool: "draw", Icon: Pencil, label: "whiteboard.tool.draw" },
+  { tool: "eraser", Icon: Eraser, label: "whiteboard.tool.eraser" },
+  { tool: "frame", Icon: Frame, label: "whiteboard.tool.frame" },
+  { tool: "image", Icon: ImagePlus, label: "whiteboard.tool.image" },
 ];
 
 const iconButton = "grid size-8 place-items-center rounded-control text-muted hover:bg-hover hover:text-fg disabled:opacity-40";
@@ -111,13 +107,13 @@ export function Toolbar({ tool, onTool }: { tool: Tool; onTool: (tool: Tool) => 
       aria-label={t("whiteboard.tools")}
       className="flex items-center gap-0.5 rounded-card border border-line bg-panel p-1 shadow-card"
     >
-      {TOOLS.map(({ tool: item, Icon, label, key }, index) => (
+      {TOOLS.map(({ tool: item, Icon, label }, index) => (
         <span key={item} className="flex items-center">
           {(index === 2 || index === 10) && <span className="mx-1 h-5 w-px bg-line" />}
           <button
             type="button"
             data-tooltip={t(label)}
-            data-tooltip-keys={key}
+            data-tooltip-keys={actionHint(toolActionId(item))}
             aria-label={t(label)}
             aria-pressed={tool === item}
             onClick={() => onTool(item)}
@@ -808,7 +804,7 @@ export function ZoomControls({
         <button type="button" className={iconButton} data-tooltip={t("whiteboard.zoomIn")} aria-label={t("whiteboard.zoomIn")} onClick={() => onZoom(1.2)}>
           <Plus className="size-4" />
         </button>
-        <button type="button" className={iconButton} data-tooltip={t("whiteboard.zoomToFit")} data-tooltip-keys={formatShortcut("Shift-1")} aria-label={t("whiteboard.zoomToFit")} onClick={onFit}>
+        <button type="button" className={iconButton} data-tooltip={t("whiteboard.zoomToFit")} data-tooltip-keys={actionHint("board.zoomToFit")} aria-label={t("whiteboard.zoomToFit")} onClick={onFit}>
           <Maximize className="size-4" />
         </button>
         <span className="mx-1 h-5 w-px bg-line" />

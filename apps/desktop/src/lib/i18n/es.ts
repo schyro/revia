@@ -913,6 +913,11 @@ export const es = {
   "shortcuts.moveFavorite": "Mover un favorito hacia arriba o abajo",
   "shortcuts.reorderCard": "Mover la tarjeta arriba o abajo",
   "shortcuts.undo": "Deshacer",
+  "shortcuts.nudge": "Mover la selección",
+  "shortcuts.nudgeFar": "Mover la selección 10 px",
+  "shortcuts.pan": "Desplazar la pizarra (mantener pulsado)",
+  "shortcuts.actualSize": "Zoom al 100 %",
+  "shortcuts.deselect": "Deseleccionar",
 
   "sync.local": "Guardado en este dispositivo",
   "sync.localFailed": "No se guardó, reintentando",

@@ -35,6 +35,7 @@ import { showError, showToast } from "../../lib/toast";
 import { ArrowDownToLine, ArrowUpToLine, BoxSelect, Circle, Copy, Diamond, Frame, Image as ImageIcon, ImagePlus, Lock, LockOpen, Maximize, Square, StickyNote, Trash2, Type } from "lucide-react";
 import { syncTarget, waitForSync } from "../../lib/docs";
 import { useSession } from "../../lib/session";
+import { actionById, toolActionId } from "../../lib/actions";
 import { copyImage, ImageCache, importImage, renderPng, storeImage, type ImageHome } from "./assets";
 import { LiveCursors, type LiveCursorsApi } from "./LiveCursors";
 import {
@@ -2037,22 +2038,12 @@ function parseClipboard(text: string): { space: number | null; elements: NewWhit
   }
 }
 
-const TOOL_KEYS: Record<string, Tool | undefined> = {
-  v: "select",
-  "1": "select",
-  h: "hand",
-  s: "sticky",
-  t: "text",
-  r: "rect",
-  o: "ellipse",
-  d: "diamond",
-  a: "arrow",
-  l: "line",
-  p: "draw",
-  e: "eraser",
-  f: "frame",
-  i: "image",
-};
+const TOOL_NAMES: Tool[] = ["select", "hand", "sticky", "text", "rect", "ellipse", "diamond", "arrow", "line", "draw", "eraser", "frame", "image"];
+
+/** Pressed key (lower case) to the tool it picks, as listed in the action registry. */
+const TOOL_KEYS: Record<string, Tool | undefined> = Object.fromEntries(
+  TOOL_NAMES.flatMap((tool) => (actionById(toolActionId(tool)).keys ?? []).map((key) => [key.toLowerCase(), tool])),
+);
 
 /** What the right-click menu on an empty spot adds. */
 const MENU_ADD: { tool: Tool; Icon: typeof Square; label: MessageKey }[] = [

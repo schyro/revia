@@ -899,6 +899,11 @@ export const tr = {
   "shortcuts.moveFavorite": "Favoriyi yukarı veya aşağı taşı",
   "shortcuts.reorderCard": "Kartı yukarı veya aşağı taşı",
   "shortcuts.undo": "Geri al",
+  "shortcuts.nudge": "Seçimi kaydır",
+  "shortcuts.nudgeFar": "Seçimi 10 px kaydır",
+  "shortcuts.pan": "Tahtayı kaydır (basılı tut)",
+  "shortcuts.actualSize": "%100 yakınlaştırma",
+  "shortcuts.deselect": "Seçimi kaldır",
 
   "sync.local": "Bu cihaza kaydedildi",
   "sync.localFailed": "Kaydedilemedi, yeniden deneniyor",

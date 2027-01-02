@@ -1,4 +1,5 @@
 import { foldText } from "@revia/core";
+import type { Tool } from "../components/whiteboard/Controls";
 import type { MessageKey } from "./i18n";
 
 /*
@@ -8,12 +9,13 @@ import type { MessageKey } from "./i18n";
  *
  * A shortcut is written like BlockNote's badges: keys joined by "-", for example "Mod-Shift-N".
  * "Mod" is Ctrl, or Cmd on macOS. Entries without a `command` flag are shown in the shortcut
- * list only; keys handled elsewhere (the editor, the page tree, boards) are listed for reference.
+ * list only; keys handled elsewhere (the editor, the page tree, boards, whiteboards) are
+ * listed for reference. The whiteboard reads its tool keys from here.
  */
 
 export const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
 
-export type ActionGroup = "general" | "create" | "navigation" | "sidebar" | "databases" | "editor" | "panels";
+export type ActionGroup = "general" | "create" | "navigation" | "sidebar" | "databases" | "whiteboard" | "editor" | "panels";
 
 export type ActionDef = {
   id: string;
@@ -90,6 +92,33 @@ export const ACTIONS = [
   { id: "db.reorderCard", labelKey: "shortcuts.reorderCard", group: "databases", keys: ["Mod-Shift-ArrowUp", "Mod-Shift-ArrowDown"] },
   { id: "db.menu", labelKey: "shortcuts.openMenu", group: "databases", keys: ["Shift-F10", "ContextMenu"] },
 
+  // Whiteboard (keys handled by components/whiteboard/Whiteboard.tsx)
+  { id: "board.tool.select", labelKey: "whiteboard.tool.select", group: "whiteboard", keys: ["V", "1"] },
+  { id: "board.tool.hand", labelKey: "whiteboard.tool.hand", group: "whiteboard", keys: ["H"] },
+  { id: "board.tool.sticky", labelKey: "whiteboard.tool.sticky", group: "whiteboard", keys: ["S"] },
+  { id: "board.tool.text", labelKey: "whiteboard.tool.text", group: "whiteboard", keys: ["T"] },
+  { id: "board.tool.rect", labelKey: "whiteboard.tool.rect", group: "whiteboard", keys: ["R"] },
+  { id: "board.tool.ellipse", labelKey: "whiteboard.tool.ellipse", group: "whiteboard", keys: ["O"] },
+  { id: "board.tool.diamond", labelKey: "whiteboard.tool.diamond", group: "whiteboard", keys: ["D"] },
+  { id: "board.tool.arrow", labelKey: "whiteboard.tool.arrow", group: "whiteboard", keys: ["A"] },
+  { id: "board.tool.line", labelKey: "whiteboard.tool.line", group: "whiteboard", keys: ["L"] },
+  { id: "board.tool.draw", labelKey: "whiteboard.tool.draw", group: "whiteboard", keys: ["P"] },
+  { id: "board.tool.eraser", labelKey: "whiteboard.tool.eraser", group: "whiteboard", keys: ["E"] },
+  { id: "board.tool.frame", labelKey: "whiteboard.tool.frame", group: "whiteboard", keys: ["F"] },
+  { id: "board.tool.image", labelKey: "whiteboard.tool.image", group: "whiteboard", keys: ["I"] },
+  { id: "board.selectAll", labelKey: "whiteboard.selectAll", group: "whiteboard", keys: ["Mod-A"] },
+  { id: "board.duplicate", labelKey: "common.duplicate", group: "whiteboard", keys: ["Mod-D"] },
+  { id: "board.front", labelKey: "whiteboard.bringToFront", group: "whiteboard", keys: ["Mod-]"] },
+  { id: "board.back", labelKey: "whiteboard.sendToBack", group: "whiteboard", keys: ["Mod-["] },
+  { id: "board.delete", labelKey: "whiteboard.delete", group: "whiteboard", keys: ["Delete", "Backspace"] },
+  { id: "board.editText", labelKey: "whiteboard.editText", group: "whiteboard", keys: ["Enter"] },
+  { id: "board.nudge", labelKey: "shortcuts.nudge", group: "whiteboard", keys: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] },
+  { id: "board.nudgeFar", labelKey: "shortcuts.nudgeFar", group: "whiteboard", keys: ["Shift-ArrowUp", "Shift-ArrowDown", "Shift-ArrowLeft", "Shift-ArrowRight"] },
+  { id: "board.pan", labelKey: "shortcuts.pan", group: "whiteboard", keys: ["Space"] },
+  { id: "board.zoomToFit", labelKey: "whiteboard.zoomToFit", group: "whiteboard", keys: ["Shift-1"] },
+  { id: "board.actualSize", labelKey: "shortcuts.actualSize", group: "whiteboard", keys: ["Shift-0"] },
+  { id: "board.deselect", labelKey: "shortcuts.deselect", group: "whiteboard", keys: ["Escape"] },
+
   // Editor
   { id: "editor.insertBlock", labelKey: "shortcuts.insertBlock", group: "editor", keys: ["/"] },
   { id: "editor.mention", labelKey: "shortcuts.mention", group: "editor", keys: ["@"] },
@@ -122,6 +151,11 @@ export function actionById(id: ActionId): ActionDef {
   return byId.get(id)!;
 }
 
+/** The action that picks a whiteboard tool. A tool without one fails to compile where this is used. */
+export function toolActionId(tool: Tool): ActionId {
+  return `board.tool.${tool}`;
+}
+
 /** The order and titles of the shortcut list's sections. */
 export const ACTION_GROUPS: { id: ActionGroup; titleKey: MessageKey }[] = [
   { id: "general", titleKey: "shortcuts.group.general" },
@@ -129,18 +163,32 @@ export const ACTION_GROUPS: { id: ActionGroup; titleKey: MessageKey }[] = [
   { id: "navigation", titleKey: "shortcuts.group.navigation" },
   { id: "sidebar", titleKey: "shortcuts.group.sidebar" },
   { id: "databases", titleKey: "shortcuts.group.databases" },
+  { id: "whiteboard", titleKey: "whiteboard.title" },
   { id: "editor", titleKey: "shortcuts.group.editor" },
   { id: "panels", titleKey: "shortcuts.group.panels" },
 ];
 
-/** The actions that have keys, grouped in display order; `desktop` keeps the desktop-only ones. */
-export function shortcutGroups(desktop: boolean): { id: ActionGroup; titleKey: MessageKey; actions: ActionDef[] }[] {
-  return ACTION_GROUPS.map((group) => ({
-    ...group,
-    actions: (ACTIONS as readonly ActionDef[]).filter(
-      (action) => action.group === group.id && action.keys && action.keys.length > 0 && (desktop || !action.desktopOnly),
-    ),
-  })).filter((group) => group.actions.length > 0);
+/** The shortcut list section that belongs to the open page; null without one. */
+export function shortcutGroupOf(page: { kind: string; whiteboard?: boolean } | undefined): ActionGroup | null {
+  if (!page) return null;
+  if (page.whiteboard) return "whiteboard";
+  return page.kind === "database" ? "databases" : "editor";
+}
+
+/**
+ * The actions that have keys, grouped in display order with `first` moved to the top;
+ * `desktop` keeps the desktop-only ones.
+ */
+export function shortcutGroups(desktop: boolean, first: ActionGroup | null = null): { id: ActionGroup; titleKey: MessageKey; actions: ActionDef[] }[] {
+  const ordered = [...ACTION_GROUPS].sort((a, b) => Number(b.id === first) - Number(a.id === first));
+  return ordered
+    .map((group) => ({
+      ...group,
+      actions: (ACTIONS as readonly ActionDef[]).filter(
+        (action) => action.group === group.id && action.keys && action.keys.length > 0 && (desktop || !action.desktopOnly),
+      ),
+    }))
+    .filter((group) => group.actions.length > 0);
 }
 
 // ---------------------------------------------------------------------------------------

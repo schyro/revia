@@ -899,6 +899,11 @@ export const de = {
   "shortcuts.moveFavorite": "Favorit nach oben oder unten verschieben",
   "shortcuts.reorderCard": "Karte nach oben oder unten verschieben",
   "shortcuts.undo": "Rückgängig",
+  "shortcuts.nudge": "Auswahl verschieben",
+  "shortcuts.nudgeFar": "Auswahl um 10 px verschieben",
+  "shortcuts.pan": "Tafel verschieben (gedrückt halten)",
+  "shortcuts.actualSize": "Auf 100 % zoomen",
+  "shortcuts.deselect": "Auswahl aufheben",
 
   "sync.local": "Auf diesem Gerät gespeichert",
   "sync.localFailed": "Nicht gespeichert, neuer Versuch",

@@ -897,6 +897,11 @@ export const en = {
   "shortcuts.moveFavorite": "Move a favorite up or down",
   "shortcuts.reorderCard": "Move the card up or down",
   "shortcuts.undo": "Undo",
+  "shortcuts.nudge": "Move the selection",
+  "shortcuts.nudgeFar": "Move the selection by 10 px",
+  "shortcuts.pan": "Pan the board (hold)",
+  "shortcuts.actualSize": "Zoom to 100%",
+  "shortcuts.deselect": "Deselect",
 
   "sync.local": "Saved on this device",
   "sync.localFailed": "Couldn't save, retrying",

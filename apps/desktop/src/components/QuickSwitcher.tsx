@@ -46,6 +46,7 @@ const GROUP_ICONS: Record<ActionGroup, LucideIcon> = {
   navigation: ArrowRight,
   sidebar: Command,
   databases: Command,
+  whiteboard: Command,
   editor: Command,
   panels: Command,
 };

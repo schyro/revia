@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIONS, actionHint, formatShortcut, matchCommands, matchesAction, matchesShortcut, shortcutGroups, shortcutKeys, splitShortcut, type ActionDef } from "./actions";
+import { ACTIONS, actionHint, formatShortcut, matchCommands, matchesAction, matchesShortcut, shortcutGroupOf, shortcutGroups, shortcutKeys, splitShortcut, type ActionDef } from "./actions";
 import { en } from "./i18n/en";
 import { tr } from "./i18n/tr";
 import type { MessageKey } from "./i18n";
@@ -42,6 +42,21 @@ describe("action registry", () => {
     expect(desktop).toContain("scale.reset");
     expect(browser).not.toContain("board.new");
     expect(browser).toEqual(expect.arrayContaining(["shortcuts.show", "panel.closeTop", "dialog.submit"]));
+  });
+});
+
+describe("shortcut list order", () => {
+  it("picks the section of the open page", () => {
+    expect(shortcutGroupOf({ kind: "page", whiteboard: true })).toBe("whiteboard");
+    expect(shortcutGroupOf({ kind: "database" })).toBe("databases");
+    expect(shortcutGroupOf({ kind: "page" })).toBe("editor");
+    expect(shortcutGroupOf(undefined)).toBeNull();
+  });
+
+  it("moves that section to the top and keeps the rest in order", () => {
+    const ids = (first?: "whiteboard") => shortcutGroups(false, first).map((g) => g.id);
+    expect(ids("whiteboard")).toEqual(["whiteboard", ...ids().filter((id) => id !== "whiteboard")]);
+    expect(ids()[0]).toBe("general");
   });
 });
 

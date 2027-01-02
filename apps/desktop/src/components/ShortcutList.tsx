@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { useRouterState } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { foldText } from "@revia/core";
-import { matchesAction, shortcutGroups, shortcutKeys } from "../lib/actions";
+import { matchesAction, shortcutGroupOf, shortcutGroups, shortcutKeys, type ActionGroup } from "../lib/actions";
 import { useTranslation } from "../lib/i18n";
+import { usePages } from "../lib/workspace";
 import { Modal } from "./ui/Dialog";
 
 const OPEN_EVENT = "revia:open-shortcut-list";
@@ -19,12 +21,12 @@ function Key({ children }: { children: string }) {
   );
 }
 
-/** The app's keyboard shortcuts by section, from the action registry; `filter` keeps matching rows. */
-export function ShortcutGroups({ filter = "" }: { filter?: string }) {
+/** The app's keyboard shortcuts by section, from the action registry; `filter` keeps matching rows, `first` goes on top. */
+export function ShortcutGroups({ filter = "", first = null }: { filter?: string; first?: ActionGroup | null }) {
   const t = useTranslation();
   const groups = useMemo(() => {
     const words = foldText(filter).split(/\s+/).filter(Boolean);
-    return shortcutGroups(isTauri())
+    return shortcutGroups(isTauri(), first)
       .map((group) => ({
         ...group,
         actions: group.actions.filter((action) => {
@@ -33,7 +35,7 @@ export function ShortcutGroups({ filter = "" }: { filter?: string }) {
         }),
       }))
       .filter((group) => group.actions.length > 0);
-  }, [filter, t]);
+  }, [filter, first, t]);
 
   if (groups.length === 0) return <div className="py-8 text-center text-[13px] text-faint">{t("search.noResults")}</div>;
   return (
@@ -71,6 +73,8 @@ export function ShortcutListDialog() {
   const t = useTranslation();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
+  const pageId = useRouterState({ select: (state) => state.matches.find((match) => match.routeId === "/p/$pageId")?.params.pageId });
+  const page = usePages().find((p) => p.id === pageId);
 
   useEffect(() => {
     const show = () => {
@@ -111,7 +115,7 @@ export function ShortcutListDialog() {
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto border-t border-line px-6 pt-4 pb-6">
-          <ShortcutGroups filter={filter} />
+          <ShortcutGroups filter={filter} first={shortcutGroupOf(page)} />
         </div>
       </div>
     </Modal>
