@@ -20,14 +20,20 @@ import { isOptionType, propertyTypeMeta, selectableTypes } from "./meta";
 import { ColorDot } from "./OptionChip";
 import { useSession } from "../../lib/session";
 import { useTranslation } from "../../lib/i18n";
+import { undoableRows } from "../../lib/undo";
 
-/** Header menu of a property: rename, change type, edit options, hide, delete. */
+/**
+ * Header menu of a property: rename, change type, edit options, hide, delete. Every change
+ * is part of the database's undo history.
+ */
 export function PropertyMenu({
+  databaseId,
   doc,
   property,
   view,
   trigger,
 }: {
+  databaseId: string;
   doc: Y.Doc;
   property: PropertyDefinition;
   view?: DatabaseView;
@@ -35,6 +41,7 @@ export function PropertyMenu({
 }) {
   const t = useTranslation();
   const inTeamspace = useSession((s) => s.activeRepoId !== null);
+  const record = (fn: () => void, mergeKey?: string) => undoableRows(databaseId, doc, fn, mergeKey ? { mergeKey } : {});
   const isDue =
     property.type === "date" &&
     resolveDueProperty(readProperties(doc), readDatabaseSettings(doc))?.id === property.id;
@@ -45,7 +52,7 @@ export function PropertyMenu({
           <input
             autoFocus
             value={property.name}
-            onChange={(e) => updateProperty(doc, property.id, { name: e.target.value })}
+            onChange={(e) => record(() => updateProperty(doc, property.id, { name: e.target.value }), `property-name:${property.id}`)}
             onKeyDown={(e) => e.key === "Enter" && close()}
             aria-label={t("database.property.name")}
             className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none focus:border-accent"
@@ -55,7 +62,13 @@ export function PropertyMenu({
             {selectableTypes(inTeamspace).map((type) => {
               const { labelKey, Icon } = propertyTypeMeta[type];
               return (
-                <MenuItem key={type} active={property.type === type} onClick={() => updateProperty(doc, property.id, { type })}>
+                <MenuItem
+                  key={type}
+                  active={property.type === type}
+                  onClick={() => {
+                    if (type !== property.type) record(() => updateProperty(doc, property.id, { type }));
+                  }}
+                >
                   <Icon className="size-3.5 text-muted" /> {t(labelKey)}
                 </MenuItem>
               );
@@ -65,7 +78,7 @@ export function PropertyMenu({
           {property.type === "date" && (
             <>
               <MenuSeparator />
-              <MenuItem active={isDue} onClick={() => setDueProperty(doc, isDue ? null : property.id)}>
+              <MenuItem active={isDue} onClick={() => record(() => setDueProperty(doc, isDue ? null : property.id))}>
                 <BellRing className="size-3.5 text-muted" /> {t("database.property.useAsDueDate")}
                 {isDue && <Check className="ml-auto size-3.5 text-accent" />}
               </MenuItem>
@@ -85,7 +98,7 @@ export function PropertyMenu({
                     onClick={() => {
                       const index = optionColors.indexOf(option.color as (typeof optionColors)[number]);
                       const next = optionColors[(index + 1) % optionColors.length] ?? "gray";
-                      updateOption(doc, property.id, option.id, { color: next });
+                      record(() => updateOption(doc, property.id, option.id, { color: next }));
                     }}
                     className="grid size-5 place-items-center rounded hover:bg-hover"
                   >
@@ -93,7 +106,9 @@ export function PropertyMenu({
                   </button>
                   <input
                     value={option.name}
-                    onChange={(e) => updateOption(doc, property.id, option.id, { name: e.target.value })}
+                    onChange={(e) =>
+                      record(() => updateOption(doc, property.id, option.id, { name: e.target.value }), `option-name:${option.id}`)
+                    }
                     aria-label={t("database.option.name")}
                     className="min-w-0 flex-1 rounded-[6px] bg-transparent px-1.5 py-1 text-[13px] outline-none hover:bg-hover focus:bg-panel"
                   />
@@ -103,7 +118,7 @@ export function PropertyMenu({
                       data-tooltip={t("database.option.markComplete")}
                       aria-label={t("database.option.completeLabel", { name: option.name })}
                       aria-pressed={option.complete === true}
-                      onClick={() => updateOption(doc, property.id, option.id, { complete: !option.complete })}
+                      onClick={() => record(() => updateOption(doc, property.id, option.id, { complete: !option.complete }))}
                       className={`grid size-6 place-items-center rounded hover:bg-hover ${
                         option.complete ? "text-accent" : "text-faint"
                       }`}
@@ -120,7 +135,7 @@ export function PropertyMenu({
           {view && (
             <MenuItem
               onClick={() => {
-                updateView(doc, view.id, { hiddenProperties: [...view.hiddenProperties, property.id] });
+                record(() => updateView(doc, view.id, { hiddenProperties: [...view.hiddenProperties, property.id] }));
                 close();
               }}
             >
@@ -130,7 +145,7 @@ export function PropertyMenu({
           <MenuItem
             danger
             onClick={() => {
-              removeProperty(doc, property.id);
+              record(() => removeProperty(doc, property.id));
               close();
             }}
           >
@@ -143,7 +158,7 @@ export function PropertyMenu({
 }
 
 /** "+" button that adds a property of the chosen type. */
-export function AddPropertyButton({ doc, className = "" }: { doc: Y.Doc; className?: string }) {
+export function AddPropertyButton({ databaseId, doc, className = "" }: { databaseId: string; doc: Y.Doc; className?: string }) {
   const t = useTranslation();
   const inTeamspace = useSession((s) => s.activeRepoId !== null);
   return (
@@ -163,7 +178,7 @@ export function AddPropertyButton({ doc, className = "" }: { doc: Y.Doc; classNa
               <MenuItem
                 key={type}
                 onClick={() => {
-                  addProperty(doc, { name: t(labelKey), type });
+                  undoableRows(databaseId, doc, () => addProperty(doc, { name: t(labelKey), type }));
                   close();
                 }}
               >

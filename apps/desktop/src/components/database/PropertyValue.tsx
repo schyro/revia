@@ -1,6 +1,7 @@
 import type * as Y from "yjs";
 import { readValue, setValue, type PropertyDefinition } from "@revia/core";
 import { valueWriter } from "../../lib/database";
+import { undoableRows } from "../../lib/undo";
 import { CheckBox } from "../ui/CheckBox";
 import { DatePicker } from "../ui/DatePicker";
 import { Popover } from "../ui/Popover";
@@ -55,20 +56,25 @@ export function ValueView({ property, raw }: { property: PropertyDefinition; raw
 const inputClass =
   "w-full min-w-0 rounded-[6px] bg-transparent px-1.5 py-1 text-[13px] outline-none placeholder:text-faint hover:bg-hover focus:bg-panel focus:ring-1 focus:ring-accent";
 
-/** Editable value for table cells and property lists. */
+/** Editable value for table cells and property lists. Edits go in the database's undo history. */
 export function ValueEditor({
+  databaseId,
   doc,
   property,
   rowId,
   raw,
 }: {
+  databaseId: string;
   doc: Y.Doc;
   property: PropertyDefinition;
   rowId: string;
   raw: unknown;
 }) {
   const t = useTranslation();
-  const set = (value: unknown) => setValue(doc, rowId, property.id, value, valueWriter());
+  const set = (value: unknown, opts?: { mergeKey: string }) =>
+    undoableRows(databaseId, doc, () => setValue(doc, rowId, property.id, value, valueWriter()), opts);
+  /** Typing in a field undoes as a whole, not letter by letter. */
+  const type = (value: unknown) => set(value, { mergeKey: `value:${rowId}:${property.id}` });
   const value = readValue(property, raw);
 
   switch (property.type) {
@@ -76,8 +82,9 @@ export function ValueEditor({
     case "url":
       return (
         <input
+          data-app-undo
           value={(value as string | undefined) ?? ""}
-          onChange={(e) => set(e.target.value === "" ? undefined : e.target.value)}
+          onChange={(e) => type(e.target.value === "" ? undefined : e.target.value)}
           placeholder={t("common.empty")}
           className={inputClass}
         />
@@ -85,17 +92,18 @@ export function ValueEditor({
     case "number":
       return (
         <input
+          data-app-undo
           type="number"
           value={(value as number | undefined) ?? ""}
-          onChange={(e) => set(e.target.value === "" ? undefined : Number(e.target.value))}
+          onChange={(e) => type(e.target.value === "" ? undefined : Number(e.target.value))}
           placeholder={t("common.empty")}
           className={`${inputClass} tabular-nums`}
         />
       );
     case "date":
-      return <DatePicker value={value as string | undefined} onChange={set} />;
+      return <DatePicker value={value as string | undefined} onChange={(next) => set(next)} />;
     case "person":
-      return <PersonEditor ids={(value as string[] | undefined) ?? []} onChange={set} />;
+      return <PersonEditor ids={(value as string[] | undefined) ?? []} onChange={(next) => set(next)} />;
     case "checkbox":
       return (
         <div className="px-1.5 py-1">
@@ -121,6 +129,7 @@ export function ValueEditor({
         >
           {(close) => (
             <OptionPicker
+              databaseId={databaseId}
               doc={doc}
               property={property}
               selected={selected}

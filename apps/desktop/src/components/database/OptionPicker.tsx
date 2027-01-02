@@ -2,6 +2,7 @@ import { useState } from "react";
 import type * as Y from "yjs";
 import { Check, Plus, Trash } from "lucide-react";
 import { addOption, removeOption, type PropertyDefinition } from "@revia/core";
+import { undoableRows } from "../../lib/undo";
 import { nextOptionColor } from "./meta";
 import { OptionChip } from "./OptionChip";
 import { useTranslation } from "../../lib/i18n";
@@ -9,11 +10,13 @@ import { Trans } from "../ui/Trans";
 
 /** Search, pick, create and delete options of a select-like property. */
 export function OptionPicker({
+  databaseId,
   doc,
   property,
   selected,
   onToggle,
 }: {
+  databaseId: string;
   doc: Y.Doc;
   property: PropertyDefinition;
   selected: string[];
@@ -28,9 +31,11 @@ export function OptionPicker({
 
   const create = () => {
     if (!trimmed || exact) return;
-    const color = nextOptionColor(options.length);
-    const id = addOption(doc, property.id, { name: trimmed, color });
-    onToggle(id);
+    // Picking the new option joins this history entry, so one undo takes back both.
+    undoableRows(databaseId, doc, () => {
+      const created = addOption(doc, property.id, { name: trimmed, color: nextOptionColor(options.length) });
+      onToggle(created);
+    });
     setQuery("");
   };
 
@@ -70,7 +75,7 @@ export function OptionPicker({
               aria-label={t("database.option.deleteNamed", { name: option.name })}
               onClick={(e) => {
                 e.stopPropagation();
-                removeOption(doc, property.id, option.id);
+                undoableRows(databaseId, doc, () => removeOption(doc, property.id, option.id));
               }}
               className="hidden size-5 place-items-center rounded text-faint group-hover:grid hover:text-danger"
             >

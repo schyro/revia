@@ -47,8 +47,10 @@ export function ViewSettingsPanel({
   const groupable = properties.filter((p) => p.type === "status" || p.type === "select");
   const groupBy = isBoard ? properties.find((p) => p.id === view.groupBy && isOptionType(p.type) && p.type !== "multiSelect") : undefined;
   const hidden = new Set(view.hiddenProperties);
+  const update = (patch: Parameters<typeof updateView>[2], mergeKey?: string) =>
+    undoableRows(databaseId, doc, () => updateView(doc, view.id, patch), mergeKey ? { mergeKey } : {});
   const toggleHidden = (id: string) =>
-    updateView(doc, view.id, {
+    update({
       hiddenProperties: hidden.has(id) ? view.hiddenProperties.filter((h) => h !== id) : [...view.hiddenProperties, id],
     });
 
@@ -78,8 +80,9 @@ export function ViewSettingsPanel({
       <div className="flex-1 overflow-y-auto px-4 pt-4 pb-16">
         <Section title={t("database.view.name")}>
           <input
+            data-app-undo
             value={view.name}
-            onChange={(e) => updateView(doc, view.id, { name: e.target.value })}
+            onChange={(e) => update({ name: e.target.value }, `view-name:${view.id}`)}
             aria-label={t("database.view.name")}
             className="w-full rounded-[8px] border border-line bg-panel-2 px-2.5 py-1.5 text-[13px] outline-none focus:border-accent"
           />
@@ -98,7 +101,7 @@ export function ViewSettingsPanel({
                     key={p.id}
                     type="button"
                     aria-pressed={view.groupBy === p.id}
-                    onClick={() => updateView(doc, view.id, { groupBy: p.id })}
+                    onClick={() => view.groupBy !== p.id && update({ groupBy: p.id })}
                     className={`rounded-full border px-3 py-1 text-[12.5px] ${
                       view.groupBy === p.id ? "border-accent bg-hover text-fg" : "border-line-strong text-muted hover:bg-hover hover:text-fg"
                     }`}
@@ -126,6 +129,7 @@ export function ViewSettingsPanel({
               return (
                 <div key={property.id} className="flex items-center gap-1">
                   <PropertyMenu
+                    databaseId={databaseId}
                     doc={doc}
                     property={property}
                     trigger={(props) => (
@@ -157,7 +161,7 @@ export function ViewSettingsPanel({
               );
             })}
             <div className="mt-1 flex items-center gap-2 text-[13px] text-faint">
-              <AddPropertyButton doc={doc} className="grid size-7 place-items-center rounded-[6px] hover:bg-hover hover:text-fg" />
+              <AddPropertyButton databaseId={databaseId} doc={doc} className="grid size-7 place-items-center rounded-[6px] hover:bg-hover hover:text-fg" />
               {t("database.addPropertyHint")}
             </div>
           </div>

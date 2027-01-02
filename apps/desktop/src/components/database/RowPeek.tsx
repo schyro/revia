@@ -19,6 +19,7 @@ import { useTranslation } from "../../lib/i18n";
 
 /** Side panel that shows a row's properties and content next to the board or table. */
 export function RowPeek({
+  databaseId,
   rowId,
   doc,
   properties,
@@ -26,6 +27,7 @@ export function RowPeek({
   closing = false,
   onClose,
 }: {
+  databaseId: string;
   rowId: string;
   doc: Y.Doc;
   properties: PropertyDefinition[];
@@ -57,10 +59,6 @@ export function RowPeek({
   }, [page?.archived, onClose]);
 
   if (!page) return null;
-
-  // Rows belong to their database's history; a row template's parent is its database too.
-  const recordRow = (fn: () => void, mergeKey?: string) =>
-    page.parentId ? undoableRows(page.parentId, doc, fn, mergeKey ? { mergeKey } : {}) : fn();
 
   const button = "grid size-7 place-items-center rounded-md text-muted hover:bg-hover hover:text-fg";
 
@@ -113,7 +111,11 @@ export function RowPeek({
           autoFocus={page.title === ""}
           value={page.title}
           data-app-undo
-          onChange={(e) => recordRow(() => updatePage(workspaceDoc, rowId, { title: e.target.value }), `title:${rowId}`)}
+          onChange={(e) =>
+            undoableRows(databaseId, doc, () => updatePage(workspaceDoc, rowId, { title: e.target.value }), {
+              mergeKey: `title:${rowId}`,
+            })
+          }
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -125,7 +127,7 @@ export function RowPeek({
           className="w-full bg-transparent text-[28px] leading-tight font-bold tracking-tight outline-none placeholder:text-faint"
         />
         <div className="mt-5 border-b border-line pb-4">
-          <PropertyList doc={doc} properties={properties} rowId={rowId} values={values} />
+          <PropertyList databaseId={databaseId} doc={doc} properties={properties} rowId={rowId} values={values} />
         </div>
         <div ref={editorAreaRef} className="mt-4">{pageDoc ? <Editor key={rowId} ref={editorRef} doc={pageDoc.doc} provider={pageDoc.provider} /> : null}</div>
       </div>

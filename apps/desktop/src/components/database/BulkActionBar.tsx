@@ -164,11 +164,11 @@ function SetValue({
     case "status": {
       const first = readValue(property, rows[0]?.values[property.id]) as string | undefined;
       const shared = first && rows.every((row) => row.values[property.id] === first) ? [first] : [];
-      editor = <OptionPicker doc={doc} property={property} selected={shared} onToggle={applyAndClose} />;
+      editor = <OptionPicker databaseId={databaseId} doc={doc} property={property} selected={shared} onToggle={applyAndClose} />;
       break;
     }
     case "multiSelect":
-      editor = <OptionPicker doc={doc} property={property} selected={common} onToggle={toggleInAll} />;
+      editor = <OptionPicker databaseId={databaseId} doc={doc} property={property} selected={common} onToggle={toggleInAll} />;
       break;
     case "person":
       editor = <PersonList ids={common} onToggle={toggleInAll} />;

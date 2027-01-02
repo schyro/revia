@@ -95,6 +95,7 @@ export function TableView({
               return (
                 <PropertyMenu
                   key={property.id}
+                  databaseId={databaseId}
                   doc={doc}
                   property={property}
                   view={view}
@@ -113,7 +114,7 @@ export function TableView({
               );
             })}
             <div className="grid place-items-center border-l border-line">
-              <AddPropertyButton doc={doc} className="grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg" />
+              <AddPropertyButton databaseId={databaseId} doc={doc} className="grid size-7 place-items-center rounded-md text-faint hover:bg-hover hover:text-fg" />
             </div>
           </div>
 
@@ -367,7 +368,7 @@ function TableRow({
       </div>
       {shown.map((property) => (
         <div key={property.id} role="gridcell" {...cellProps} className={`flex items-center border-l border-line px-1.5 py-0.5 ${cellFocus}`}>
-          <ValueEditor doc={doc} property={property} rowId={row.page.id} raw={row.values[property.id]} />
+          <ValueEditor databaseId={databaseId} doc={doc} property={property} rowId={row.page.id} raw={row.values[property.id]} />
         </div>
       ))}
       <div role="gridcell" {...cellProps} className={`grid place-items-center border-l border-line ${cellFocus}`}>

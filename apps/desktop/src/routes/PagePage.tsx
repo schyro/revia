@@ -256,7 +256,7 @@ function RowProperties({ databaseId, rowId }: { databaseId: string; rowId: strin
   if (!doc || !state) return null;
   return (
     <div className="mt-5 border-b border-line pb-4">
-      <PropertyList doc={doc} properties={state.properties} rowId={rowId} values={state.rows.get(rowId)?.values ?? {}} />
+      <PropertyList databaseId={databaseId} doc={doc} properties={state.properties} rowId={rowId} values={state.rows.get(rowId)?.values ?? {}} />
     </div>
   );
 }

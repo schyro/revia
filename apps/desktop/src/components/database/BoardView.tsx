@@ -153,7 +153,7 @@ export function BoardView({
               <button
                 key={p.id}
                 type="button"
-                onClick={() => updateView(doc, view.id, { groupBy: p.id })}
+                onClick={() => undoableRows(databaseId, doc, () => updateView(doc, view.id, { groupBy: p.id }))}
                 className="rounded-full border border-line-strong px-3 py-1 text-[13px] text-fg hover:bg-hover"
               >
                 {p.name}

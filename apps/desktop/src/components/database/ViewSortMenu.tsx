@@ -1,15 +1,18 @@
 import type * as Y from "yjs";
 import { ArrowUpDown, Plus, X } from "lucide-react";
 import { TITLE_PROPERTY, updateView, type DatabaseView, type PropertyDefinition, type ViewSort } from "@revia/core";
+import { undoableRows } from "../../lib/undo";
 import { Popover } from "../ui/Popover";
 import { MiniSelect, ToolbarCount } from "./ViewFilterMenu";
 import { useTranslation } from "../../lib/i18n";
 
 export function ViewSortMenu({
+  databaseId,
   doc,
   view,
   properties,
 }: {
+  databaseId: string;
   doc: Y.Doc;
   view: DatabaseView;
   properties: PropertyDefinition[];
@@ -19,7 +22,7 @@ export function ViewSortMenu({
     { id: TITLE_PROPERTY, name: t("common.title") },
     ...properties.map((p) => ({ id: p.id, name: p.name || t("common.untitled") })),
   ];
-  const write = (sorts: ViewSort[]) => updateView(doc, view.id, { sorts });
+  const write = (sorts: ViewSort[]) => undoableRows(databaseId, doc, () => updateView(doc, view.id, { sorts }));
   const patch = (index: number, change: Partial<ViewSort>) =>
     write(view.sorts.map((s, i) => (i === index ? { ...s, ...change } : s)));
 

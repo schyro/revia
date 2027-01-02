@@ -10,6 +10,7 @@ import {
   type ViewFilter,
 } from "@revia/core";
 import { memberAvatar, useMembers } from "../../lib/members";
+import { undoableRows } from "../../lib/undo";
 import { Avatar } from "../SyncBadge";
 import { DatePicker } from "../ui/DatePicker";
 import { Popover } from "../ui/Popover";
@@ -101,19 +102,22 @@ function targetsOf(properties: PropertyDefinition[], t: Translate): Target[] {
 }
 
 export function ViewFilterMenu({
+  databaseId,
   doc,
   view,
   properties,
 }: {
+  databaseId: string;
   doc: Y.Doc;
   view: DatabaseView;
   properties: PropertyDefinition[];
 }) {
   const t = useTranslation();
   const targets = targetsOf(properties, t);
-  const write = (filters: ViewFilter[]) => updateView(doc, view.id, { filters });
-  const patch = (id: string, change: Partial<ViewFilter>) =>
-    write(view.filters.map((f) => (f.id === id ? { ...f, ...change } : f)));
+  const write = (filters: ViewFilter[], mergeKey?: string) =>
+    undoableRows(databaseId, doc, () => updateView(doc, view.id, { filters }), mergeKey ? { mergeKey } : {});
+  const patch = (id: string, change: Partial<ViewFilter>, mergeKey?: string) =>
+    write(view.filters.map((f) => (f.id === id ? { ...f, ...change } : f)), mergeKey);
 
   const add = () => {
     const first = targets[0]!;
@@ -184,7 +188,12 @@ export function ViewFilterMenu({
                 </div>
                 {target && op?.needsValue && (
                   <div className="mt-1.5">
-                    <FilterValue target={target} value={filter.value} onChange={(value) => patch(filter.id, { value })} />
+                    <FilterValue
+                      target={target}
+                      value={filter.value}
+                      onChange={(value) => patch(filter.id, { value })}
+                      onType={(value) => patch(filter.id, { value }, `filter:${filter.id}`)}
+                    />
                   </div>
                 )}
               </div>
@@ -231,10 +240,13 @@ function FilterValue({
   target,
   value,
   onChange,
+  onType,
 }: {
   target: Target;
   value: unknown;
   onChange: (value: unknown) => void;
+  /** Like `onChange`, for typing in a field, which undoes as a whole. */
+  onType: (value: unknown) => void;
 }) {
   const t = useTranslation();
   const members = useMembers();
@@ -244,7 +256,7 @@ function FilterValue({
     return (
       <input
         value={typeof value === "string" ? value : ""}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onType(e.target.value)}
         placeholder={t("common.value")}
         aria-label={t("database.filter.value")}
         className={inputClass}
@@ -256,7 +268,7 @@ function FilterValue({
       <input
         type="number"
         value={typeof value === "number" ? value : ""}
-        onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+        onChange={(e) => onType(e.target.value === "" ? undefined : Number(e.target.value))}
         placeholder={t("common.value")}
         aria-label={t("database.filter.value")}
         className={inputClass}

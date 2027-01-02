@@ -98,7 +98,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
     <>
       <div className="mb-4 flex items-center gap-1 border-b border-line">
         {state.views.map((v) => (
-          <ViewTab key={v.id} view={v} active={v.id === view.id} onSelect={() => setActiveViewId(v.id)} doc={doc} properties={state.properties} canDelete={state.views.length > 1} onDuplicated={setActiveViewId} />
+          <ViewTab key={v.id} view={v} active={v.id === view.id} onSelect={() => setActiveViewId(v.id)} databaseId={page.id} doc={doc} properties={state.properties} canDelete={state.views.length > 1} onDuplicated={setActiveViewId} />
         ))}
         <Popover
           trigger={(props) => (
@@ -117,7 +117,8 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
                     key={type}
                     onClick={() => {
                       const groupBy = state.properties.find((p) => p.type === "status" || p.type === "select")?.id ?? null;
-                      setActiveViewId(addView(doc, { name: type === "board" ? t("database.board.title") : t("database.table.title"), type, groupBy: type === "board" ? groupBy : null }));
+                      const name = type === "board" ? t("database.board.title") : t("database.table.title");
+                      setActiveViewId(undoableRows(page.id, doc, () => addView(doc, { name, type, groupBy: type === "board" ? groupBy : null })));
                       close();
                     }}
                   >
@@ -129,8 +130,8 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
           )}
         </Popover>
         <span className="flex-1" />
-        <ViewFilterMenu doc={doc} view={view} properties={state.properties} />
-        <ViewSortMenu doc={doc} view={view} properties={state.properties} />
+        <ViewFilterMenu databaseId={page.id} doc={doc} view={view} properties={state.properties} />
+        <ViewSortMenu databaseId={page.id} doc={doc} view={view} properties={state.properties} />
         <button
           type="button"
           data-view-settings-toggle
@@ -147,7 +148,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
         {view.hiddenProperties.length > 0 && (
           <button
             type="button"
-            onClick={() => updateView(doc, view.id, { hiddenProperties: [] })}
+            onClick={() => undoableRows(page.id, doc, () => updateView(doc, view.id, { hiddenProperties: [] }))}
             className="mb-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg"
           >
             <Eye className="size-3.5" /> {t("database.settings.showHidden", { count: view.hiddenProperties.length })}
@@ -227,6 +228,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
 
       {peekPage && (
         <RowPeek
+          databaseId={page.id}
           rowId={peekPage.id}
           doc={doc}
           properties={state.properties}
@@ -243,6 +245,7 @@ export function DatabaseContent({ page }: { page: PageMeta }) {
 }
 
 function ViewTab({
+  databaseId,
   view,
   active,
   onSelect,
@@ -251,6 +254,7 @@ function ViewTab({
   canDelete,
   onDuplicated,
 }: {
+  databaseId: string;
   view: DatabaseView;
   active: boolean;
   onSelect: () => void;
@@ -274,6 +278,7 @@ function ViewTab({
   }
 
   const groupable = properties.filter((p) => p.type === "status" || p.type === "select");
+  const record = <T,>(fn: () => T, mergeKey?: string) => undoableRows(databaseId, doc, fn, mergeKey ? { mergeKey } : {});
   return (
     <Popover
       contextMenu
@@ -288,7 +293,7 @@ function ViewTab({
           <input
             autoFocus
             value={view.name}
-            onChange={(e) => updateView(doc, view.id, { name: e.target.value })}
+            onChange={(e) => record(() => updateView(doc, view.id, { name: e.target.value }), `view-name:${view.id}`)}
             onKeyDown={(e) => e.key === "Enter" && close()}
             aria-label={t("database.view.name")}
             className="mb-1 w-full rounded-[8px] border border-line bg-panel px-2.5 py-1.5 text-[13px] outline-none focus:border-accent"
@@ -297,7 +302,13 @@ function ViewTab({
             <>
               <MenuLabel>{t("database.view.groupBy")}</MenuLabel>
               {groupable.map((p) => (
-                <MenuItem key={p.id} active={view.groupBy === p.id} onClick={() => updateView(doc, view.id, { groupBy: p.id })}>
+                <MenuItem
+                  key={p.id}
+                  active={view.groupBy === p.id}
+                  onClick={() => {
+                    if (view.groupBy !== p.id) record(() => updateView(doc, view.id, { groupBy: p.id }));
+                  }}
+                >
                   {p.name}
                 </MenuItem>
               ))}
@@ -306,7 +317,7 @@ function ViewTab({
           <MenuSeparator />
           <MenuItem
             onClick={() => {
-              onDuplicated(duplicateView(doc, view.id));
+              onDuplicated(record(() => duplicateView(doc, view.id)));
               close();
             }}
           >
@@ -317,7 +328,7 @@ function ViewTab({
               <MenuItem
                 danger
                 onClick={() => {
-                  removeView(doc, view.id);
+                  record(() => removeView(doc, view.id));
                   close();
                 }}
               >
