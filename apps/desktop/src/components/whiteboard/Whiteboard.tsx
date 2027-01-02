@@ -1577,9 +1577,11 @@ export function Whiteboard({ page, doc, provider, title }: { page: PageMeta; doc
       duplicateSelection();
       return;
     }
-    if (mod && (event.key === "]" || event.key === "[")) {
+    // Also by physical key, like back and forward: layouts such as Turkish type brackets with AltGr.
+    const front = event.key === "]" || event.code === "BracketRight";
+    if (mod && (front || event.key === "[" || event.code === "BracketLeft")) {
       event.preventDefault();
-      reorder(event.key === "]" ? "front" : "back");
+      reorder(front ? "front" : "back");
       return;
     }
     if (mod || event.altKey) return;
