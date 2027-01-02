@@ -16,8 +16,8 @@
   --line: rgba(20, 24, 40, 0.08);
   --line-strong: rgba(20, 24, 40, 0.14);
   --text: #161a26;
-  --muted: #5f6678;
-  --faint: #9aa0ae;
+  --muted: #525868;
+  --faint: #676e80;
   --accent: #5566ff;
   --accent-2: #a55cf0;
   --accent-fill: #4d58c5;
@@ -41,8 +41,8 @@
   --line: rgba(60, 40, 20, 0.1);
   --line-strong: rgba(60, 40, 20, 0.17);
   --text: #2b251e;
-  --muted: #6e6457;
-  --faint: #a2978a;
+  --muted: #5b5248;
+  --faint: #72675a;
   --accent: #a94f27;
   --accent-2: #b8682c;
   --accent-fill: #934a2d;
@@ -66,8 +66,8 @@
   --line: rgba(110, 30, 50, 0.1);
   --line-strong: rgba(110, 30, 50, 0.17);
   --text: #331c22;
-  --muted: #76535c;
-  --faint: #a8858d;
+  --muted: #63464e;
+  --faint: #7d5961;
   --accent: #b03a57;
   --accent-2: #c05a45;
   --accent-fill: #a03850;
@@ -91,8 +91,8 @@
   --line: rgba(255, 255, 255, 0.07);
   --line-strong: rgba(255, 255, 255, 0.12);
   --text: #eef0f5;
-  --muted: #8a91a0;
-  --faint: #5d6472;
+  --muted: #979dab;
+  --faint: #7c8494;
   --accent: #5b7cff;
   --accent-2: #9b6bff;
   --accent-fill: #465cc3;
@@ -116,8 +116,8 @@
   --line: rgba(255, 255, 255, 0.075);
   --line-strong: rgba(255, 255, 255, 0.13);
   --text: #e2e5ec;
-  --muted: #9aa1b1;
-  --faint: #697184;
+  --muted: #aeb4c1;
+  --faint: #9198a7;
   --accent: #7aa2f7;
   --accent-2: #b392f0;
   --accent-fill: #9dafdc;
@@ -141,8 +141,8 @@
   --line: rgba(220, 255, 235, 0.07);
   --line-strong: rgba(220, 255, 235, 0.12);
   --text: #e3ece6;
-  --muted: #8ea295;
-  --faint: #5d7065;
+  --muted: #97a99d;
+  --faint: #799083;
   --accent: #3ecf8e;
   --accent-2: #2bb5a8;
   --accent-fill: #72c9a4;
@@ -166,8 +166,8 @@
   --line: rgba(255, 255, 255, 0.072);
   --line-strong: rgba(255, 255, 255, 0.125);
   --text: #ededef;
-  --muted: #93939b;
-  --faint: #5f5f67;
+  --muted: #98989f;
+  --faint: #7f7f89;
   --accent: #6cc4ff;
   --accent-2: #8f9bff;
   --accent-fill: #87bde2;
@@ -191,8 +191,8 @@
   --line: rgba(235, 220, 255, 0.072);
   --line-strong: rgba(235, 220, 255, 0.125);
   --text: #ece6f4;
-  --muted: #a496b6;
-  --faint: #6e6280;
+  --muted: #ab9ebb;
+  --faint: #8f84a1;
   --accent: #b78cff;
   --accent-2: #ee7fd0;
   --accent-fill: #b9a0dc;
